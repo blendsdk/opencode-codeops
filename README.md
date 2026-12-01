@@ -27,6 +27,12 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `git-commit` | Guarded commit — verify, stage deliberately, Conventional Commit message |
 | `outcome-review` | Review local opt-in outcome metrics (requires `metrics.enabled: true`) |
 
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `/enhance [--ask] <prompt>` | Improve a question or research prompt — asks what matters, shows the improved prompt, then runs it ([details](#improve-a-prompt-before-running-it-enhance)) |
+
 ## Test-impact selection (opt-in)
 
 Large suites do not have to run in full for every small change. CodeOps can use
@@ -201,6 +207,43 @@ directories abandoned by interrupted runs at startup (older than seven days), so
 accumulate scratch data. Because OpenCode 2 does not expose a session id to shell hooks, concurrent
 sessions served by one instance share this directory, and no session's scratch is deleted while
 others may still use it. The full protocol is in `_shared/workspace-hygiene.md`.
+
+## Improve a prompt before running it: `/enhance`
+
+Type `/enhance <prompt>` when you have a question or research task but are not sure what else
+you should be asking. Before answering, the agent:
+
+1. **Looks around briefly** — reads `AGENTS.md` and any file you name, and runs 1–3 quick web
+   searches when the topic needs current facts.
+2. **Asks what matters** — every question whose answer would change the direction, as multiple
+   choice in one batch, with at most one follow-up batch. It skips this when nothing important is
+   unclear. It is a quick check, not a requirements interview: no files, no decision records.
+3. **Shows the improved prompt** — the real goal, context, considerations you did not mention,
+   related questions you will also want answered, what a good answer looks like, and its
+   assumptions. It keeps your goal and adds angles, never extra work. When `deep-research`,
+   `grill-me`, `make-plan`, or `make-requirements` fits better, it says so in one line without
+   switching.
+4. **Runs it.** `/enhance --ask <prompt>` waits for your go-ahead first.
+
+For example:
+
+```text
+/enhance which local vector database should I use for a small RAG prototype
+```
+
+Instead of answering right away, the agent asks about your language, whether the database should
+run embedded or as a server, the features you need beyond similarity search, what the prototype
+must prove, and what is already in use or ruled out — then shows the improved prompt and answers
+that.
+
+Only a leading `--ask` is the option; `--ask` anywhere else is part of your prompt. Files you
+attach in the composer stay attached. `/enhance` with no prompt replies with its usage line.
+
+The plugin registers the command, so it is available wherever CodeOps is installed (from 4.0.0;
+run `npx opencode-codeops update`); on an OpenCode build without plugin commands, `/enhance` is
+simply absent. If two CodeOps versions are configured at once — for example a global install and
+a local checkout — only one plugin instance loads, so `/enhance` appears only when that instance
+is 4.0.0 or later.
 
 ## Live task progress in the sidebar
 
