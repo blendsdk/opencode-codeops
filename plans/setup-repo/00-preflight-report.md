@@ -1,12 +1,12 @@
 # Preflight Report: setup-repo Plan
 
-> **Status**: 🚧 Iteration 3 complete — 3 new MAJOR and 6 MINOR findings plus 7 incomplete PF2 fixes resolved; iteration 4 (fresh-session) pending
+> **Status**: ✅ PREFLIGHT PASSED WITH NOTES — all critical/major resolved; 10 minor notes (PF4-1…10) handled
 > **Artifact**: Implementation plan at `plans/setup-repo/` — 10 documents (the nine plan documents + this report)
-> **Audited revision**: commit `9aa4078` plus the revision pass (target hash recorded at iteration 2)
+> **Audited revision**: `265478b` (iteration 4); iterations 1–3 audited `9aa4078` … `4a45e77`
 > **Codebase Grounded**: 30+ source, skill, and test files examined; every cited code claim checked
 > **Independence**: uniform-effort — five blind cluster auditors, all same-model; the plan was authored in the same session (⚠️ same-session review, mitigated by independent cluster packets)
 > **Scope**: strict — audit target is the plan folder; RD-08, RD-07, and the code are context
-> **Last Updated**: 2026-12-01 23:00
+> **Last Updated**: 2026-12-01 23:10
 
 ## Codebase Context Summary
 
@@ -83,7 +83,7 @@ findings below (duplicates: fixture migration, GHE/remote, scaffold writer, cons
 ## Resolution Ledger
 
 All findings above were resolved in the revision pass. The decisions are recorded in
-`00-ambiguity-register.md` rows 1–58 (the plan-local design) and in the RD-08 interpretations table
+`00-ambiguity-register.md` rows 1–59 (the plan-local design) and in the RD-08 interpretations table
 in `01-requirements.md` (repair semantics, true mixed-version behavior, Azure 4.1.0).
 
 **Normal-mode authority.** The 2026-12-01 directive (“do everything that is needed for us to start
@@ -151,4 +151,22 @@ No finding was waived.
 
 ## Iteration 4 — Fresh-Session Scoped Re-scan
 
-> **Status**: pending — fresh-session audit of the iteration-3 fixes and their direct dependency surface
+> **Status**: ✅ PASSED WITH NOTES — no critical/major; 10 minor notes handled
+
+**Fix verification:** 20 of 22 iteration-3 items confirmed; 2 minor remnants (AR-2 `--config`, `read`
+not in the re-run), fixed here. The iteration-3 MAJOR fixes (remotes/consent key, scaffold
+containment/order, stored remote) are substantively in place.
+
+| PF4 | Severity | Finding | Handling |
+|-----|----------|---------|----------|
+| PF4-1 | 🟡 | AR-2 still advertised `validate --config` | Removed; `validate --root` only |
+| PF4-2 | 🟡 | The re-run did not invoke `read` | `codeops_config.py read --root .` added to the re-run |
+| PF4-3 | 🟡 | Marker “last → roadmap” was self-contradictory | Order is features → config → roadmap → marker last |
+| PF4-4 | 🟡 | ST-27 did not pin step 0 / marker order | ST-27 extended |
+| PF4-5 | 🟡 | The `analyze-project --without-discovery` writer was unstated | Both flags use `write-config`; `--create` only for with-discovery |
+| PF4-6 | 🟡 | A stored remote missing in a clone had no skill/error row | Step 2 qualifies “when it exists”; fallback + error row |
+| PF4-7 | 🟡 | Report ledger said rows 1–58; AR timestamp stale | Ledger 1–59; timestamp refreshed |
+| PF4-8 | 🟡 | ST-30/ST-32 placement overlapped spec/impl and content/toggle | ST-30 is content-only; ST-32 is the toggle spec; 3.3.1 is code-level |
+| PF4-9 | 🟡 | Report audited revision was stale | `265478b` (range recorded) |
+| PF4-10 | 🟡 | AR-57 still said `host/owner/name` | `{name, host, repository}` |
+

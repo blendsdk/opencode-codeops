@@ -1,7 +1,7 @@
 # setup-repo and Repository Configuration Implementation Plan
 
 > **Feature**: Opt-in repository integration — the `setup-repo` skill, the committed `repo` config section, safe config writes, and per-user auto-create consent
-> **Status**: Planning Complete — Zero-Ambiguity Gate passed; plan preflight pending
+> **Status**: Planning Complete — Zero-Ambiguity Gate passed; plan preflighted (PASSED WITH NOTES); ready for exec-plan
 > **Created**: 2026-12-01
 > **Implements**: RD-08
 > **CodeOps Artifact Schema**: 1
@@ -58,6 +58,7 @@ No Discovery keys (Discovery is not enabled in this repository).
 | #     | Document                                          | Description                                              |
 | ----- | ------------------------------------------------- | -------------------------------------------------------- |
 | AR    | [Ambiguity Register](00-ambiguity-register.md)    | Zero-Ambiguity Gate decisions (audit trail)              |
+| PF    | [Preflight Report](00-preflight-report.md)        | Independent plan audit and resolutions                   |
 | 00    | [Index](00-index.md)                              | This document — overview and navigation                  |
 | 01    | [Requirements](01-requirements.md)                | Delta view of RD-08 for this plan                        |
 | 02    | [Current State](02-current-state.md)              | What exists today and the gaps                           |

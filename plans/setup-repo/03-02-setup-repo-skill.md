@@ -49,9 +49,10 @@ The description satisfies `scripts/skill-descriptions.spec.test.mjs` (trigger fo
 2. **Remote choice.** Compare the remotes on `host/repository`. When `origin` and `upstream`
    disagree, ask which is the issue repository (recommended: `detect`’s choice); otherwise ask
    nothing. The git default is `upstream` when present, else `origin` (ignoring a stored
-   `repo.remote`). On a re-run, the stored `repo.remote` is the chosen remote and is shown to the
-   user; persist it unless the user changes it — never drop a stored remote on a no-op re-run
-   (AR #59). Rerun `detect --remote <name>` (plus `--host` when one is chosen) so the issue
+   `repo.remote`). On a re-run, the stored `repo.remote` is the chosen remote **when it exists in this clone**; show it
+   and persist it unless the user changes it — never drop a stored remote on a no-op re-run
+   (AR #59). If it is missing, warn, use the adapter’s default-detection fallback, and keep the key
+   derived from the detected issue repository. Rerun `detect --remote <name>` (plus `--host` when one is chosen) so the issue
    repository, visibility, and consent key use the chosen remote.
 3. **Host / GHE.** Use the chosen remote’s host. When it is neither `github.com` nor a known Azure
    host, ask exactly *“Is this repository on GitHub Enterprise?”* (recommended: no). Skip the
@@ -119,7 +120,7 @@ The description satisfies `scripts/skill-descriptions.spec.test.mjs` (trigger fo
 
 ### Re-run (AR #8, #56)
 
-Show the current `repo` settings and the stored consent value. Ask only the questions whose answers
+Show the current `repo` settings with `codeops_config.py read --root .` and the stored consent value. Ask only the questions whose answers
 change. Unchanged answers produce `action: "unchanged"` and no diff. Label creation runs only for
 approved labels that are still missing.
 
@@ -158,6 +159,7 @@ approved labels that are still missing.
 | Integration disabled | Write the mappings only; create nothing; no consent question |
 | Consent file malformed | Warn; treat as no consent; tell the user to move it aside; `consent set` refuses until then |
 | Consent write failure | Warn; the config stands; consent unchanged |
+| Stored remote missing in this clone | Warn; use the adapter’s fallback and the detected issue repository for consent |
 | Visibility unknown | Warn; skip the consent question |
 | User declines the write | Nothing written; no labels; consent unchanged |
 

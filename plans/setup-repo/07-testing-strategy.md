@@ -80,12 +80,12 @@ observed in `scripts.tooling`, 2026-12-01.
 |---|------|----------|
 | ST-25 | `skills/setup-repo/SKILL.md` | name `setup-repo`; description starts “Use when”; ≤500 chars; hygiene link; no dangling “issues skill” |
 | ST-26 | The skill flow | names `detect`, `doctor`, `label list`, `label create`, `read`, `write-repo`, `consent get/set`; the Azure stop; the remote-first order; `--host`/`--remote` composed on every rerun; the GHE question (skipped when configured); the distinct-label rule; the priority rule; the stored-remote re-run rule; the payload fields incl. `host`/`remote`; the preview; write-before-create; consent after the write; unknown visibility; the error rows |
-| ST-27 | `setup-codeops` and `analyze-project` | the offer text; `--yes`/`--dry-run` skip; scaffold validates first, leaves a valid existing config unchanged, writes a fresh one through `write-config --create`, and stops on an invalid one; the migration writes `artifacts` through `write-config`; `migration.md` is cited; `analyze-project` calls `write-config` (preview + write) |
+| ST-27 | `setup-codeops` and `analyze-project` | the offer text; `--yes`/`--dry-run` skip; scaffold step 0 refuses a symlinked/non-directory `codeops/` or symlinked config; validates first, leaves a valid existing config unchanged, writes a fresh one through `write-config --create`, stops on an invalid one, and writes the marker last; the migration writes `artifacts` through `write-config`; `migration.md` is cited; `analyze-project` calls `write-config` (preview + write) |
 | ST-28 | `exec-plan` and `preflight` | the exact hint; no hint when `enabled: false`; the three “off” strings stay distinct |
 | ST-29 | `CHANGELOG.md`, `_shared/layout-convention.md`, `README.md` | the durable mixed-version note; the layout mapping; the `setup-repo` row (the release subject is checked at 5.1.4, not in the CHANGELOG) |
-| ST-30 | Cross-file drift | every helper command/flag named in the skill exists; the schema `repo` keys match the skill; the helper imports `validate_config` and defines no second schema validator; the skill keys consent from `detect`’s issue repository |
+| ST-30 | Cross-file drift (content) | the schema `repo` keys match the skill; the skill keys consent from `detect`’s issue repository; the re-run names `read` |
 | ST-31 | `codeops/test-map/content.json` | the two content test files are listed; the sources/dependency match the map |
-| ST-32 | `scripts/discovery-toggle.mjs` | calls `write-config` with a temp payload; writes only on success; an invalid config writes nothing; `--dry-run` passes `--dry-run` and writes nothing |
+| ST-32 | `scripts/discovery-toggle.mjs` (runs in the toggle spec, `scripts.tooling`) | calls `write-config` with a temp payload; writes only on success; an invalid config writes nothing; `--dry-run` passes `--dry-run` and writes nothing |
 
 ### End-to-end (acceptance)
 

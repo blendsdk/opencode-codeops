@@ -80,9 +80,8 @@ After the layout branch and the discovery toggle, on **any successful interactiv
 **step 0** refuses a symlinked/non-directory `codeops/` or a symlinked config before any write.
 Validate the existing config next. If it exists and is valid, leave it unchanged and report it; if
 it is invalid, stop with its errors and change nothing. When it is absent, build the strict-default
-payload and write it through `write-config --create` (validated, contained, atomic). Order: create
-`codeops/features/` → write the config → write the marker **last** → roadmap. A failed config write
-leaves no marker, so the repo never looks half-set-up. No merge is attempted.
+payload and write it through `write-config --create` (validated, contained, atomic). Order: create `codeops/features/` → write the config → write the roadmap → write the marker **last**.
+A failed earlier step leaves no marker, so the repo never looks half-set-up. No merge is attempted.
 
 ### Migration layout
 
@@ -111,9 +110,10 @@ test asserts the three strings stay distinct, and an acceptance run opens `exec-
 <temp>`, and maps a failure to its existing error path. Its `--dry-run` passes `--dry-run` and
 writes nothing (the existing guard stays). `write-config` owns validation, containment,
 mode preservation, and the atomic replace, so the toggle no longer parses-and-writes JSON itself.
-`skills/analyze-project/SKILL.md` calls `write-config` for `--with-discovery`: build the complete
-config, preview with `--dry-run`, then write (with `--create` when the file is missing).
-`--without-discovery` with no config changes no config (the existing contract). It no longer writes
+`skills/analyze-project/SKILL.md` calls `write-config` for both `--with-discovery` and
+`--without-discovery` when a config exists: build the complete config, preview with `--dry-run`, then
+write (`--create` only for `--with-discovery` when the file is missing; `--without-discovery` with no
+config changes no config). It no longer writes
 the JSON itself.
 
 ## Layout mapping owner (AR #43)

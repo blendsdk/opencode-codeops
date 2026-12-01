@@ -1,7 +1,7 @@
 # Ambiguity Register: setup-repo and Repository Configuration (RD-08)
 
 > **Status**: ✅ GATE PASSED — all 59 items resolved (the 2026-12-01 directive delegated the recommendations, including the two additive read-only RD-07 flags); no silent deferral
-> **Last Updated**: 2026-12-01 21:10
+> **Last Updated**: 2026-12-01 23:05
 > **Requirements register**: RD-08 decisions are owned by `requirements/00-ambiguity-register.md`
 > (cited as `AR-n`: AR-33, AR-49, AR-50, AR-64, AR-65, AR-71, AR-80, AR-89, AR-92, AR-97,
 > AR-106, AR-119, AR-120, AR-124, AR-125). Plan-local rows start at 1 here and are cited as
@@ -86,7 +86,7 @@
 ## Resolution notes
 
 **AR-2 (helper surface).** `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py"` with:
-`validate (--root <dir> | --config <file>)`; `read --root <dir>`; `write-repo --root <dir> --payload
+`validate --root <dir>`; `read --root <dir>`; `write-repo --root <dir> --payload
 <file> [--dry-run] [--create]`; `write-config --root <dir> --payload <file> [--dry-run] [--create]`;
 `consent get --root <dir> --host <h> --owner <o> --name <n>`; `consent set --root <dir> … --value
 true|false`. Every command prints one JSON object; validation errors are `{"ok": false, "errors":
@@ -183,7 +183,7 @@ enforces it, and the skill re-asks until they are.
 nothing; the comparison is type-strict so a malformed `enabled: 1` is repaired, not treated as
 equal.
 
-**AR-57 (detect output).** `detect` returns remote names plus structured `host/owner/name`; no raw
+**AR-57 (detect output).** `detect` returns remote names plus `{name, host, repository}` (repository = owner/name); no raw
 URL and therefore no credential can reach the output. A test uses `https://user:token@…`.
 
 **AR-58 (consent timing).** Consent is written after the config write; a declined or failed write

@@ -161,7 +161,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 §Implementation · AR #14
 **Objective**: Keep the skill's commands consistent and install it.
 
-- [ ] 3.3.1 Write implementation tests: every helper command/flag named in the skill exists; the schema keys match; the helper imports the validator and defines no second one; the consent key source — `scripts/setup-repo-content.impl.test.mjs`
+- [ ] 3.3.1 Write implementation tests: every helper command/flag named in the skill exists; the helper imports the validator and defines no second one — `scripts/setup-repo-content.impl.test.mjs` (the content-only drift is ST-30)
 - [ ] 3.3.2 Refresh the local install and confirm `.opencode/skills/setup-repo/SKILL.md` exists
 - [ ] 3.3.3 Phase gate verification
 
@@ -185,7 +185,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-27 … ST-29, ST-32 · 03-03
 **Objective**: Pin the offer, scaffold, migration, hint, toggle, and changelog wording.
 
-- [ ] 4.1.1 [spec-author] Add ST-27 … ST-29, ST-32 to `scripts/setup-repo-content.spec.test.mjs` and the toggle spec
+- [ ] 4.1.1 [spec-author] Add ST-27 … ST-29 to `scripts/setup-repo-content.spec.test.mjs` and ST-32 to the toggle spec
 - [ ] 4.1.2 Red phase: confirm the new cases fail
 
 ### Step 4.2: Implementation
@@ -195,7 +195,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 - [ ] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the validate-first scaffold (leave a valid config unchanged; write a fresh one through `write-config --create`), and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27)
 - [ ] 4.2.2 Add the exact hint to both session entry points — `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` (03-03 §Hints; ST-28)
-- [ ] 4.2.3 Route the toggle and `analyze-project --with-discovery` through `write-config` (including the dry-run path; `--without-discovery` writes nothing when absent), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
+- [ ] 4.2.3 Route the toggle and `analyze-project --with/--without-discovery` through `write-config` (including the dry-run path; `--create` only for with-discovery; `--without-discovery` with no config writes nothing), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
 - [ ] 4.2.4 Add the durable mixed-version note — `CHANGELOG.md` (03-03 §Documentation; ST-29; the release subject is recorded at 5.1.4)
 - [ ] 4.2.5 Green phase: ST-27 … ST-29, ST-32 pass
 
