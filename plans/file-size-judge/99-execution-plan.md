@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:01
-> **Progress**: 2/40 tasks (5%)
+> **Last Updated**: 2026-12-01 16:06
+> **Progress**: 7/40 tasks (18%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -71,11 +71,11 @@ updates this table and the total.
 **Reference**: 03-01 · AR #4, #5, #7, #14, #15, #17, #18, #19
 **Objective**: A stdlib Python 3.8 helper with `measure`, `changed`, `record`.
 
-- [ ] 1.2.1 Path resolution, classification, line count, and `measure` without registry state — `scripts/codeops_file_size.py` (03-01 §Path resolution, §Classification order, §Line count; ST-1 … ST-15, ST-63, ST-64)
-- [ ] 1.2.2 Registry parsing, canonical serialization, percent-encoded paths, fail-closed validation, and row status — `scripts/codeops_file_size.py` (03-01 §Registry format, §Row status; ST-16 … ST-22, ST-25, ST-26, ST-65)
-- [ ] 1.2.3 Rename map and `changed --baseline` reusing `snapshot_worktree` — `scripts/codeops_file_size.py` (03-01 §Rename map, §changed; ST-23, ST-30 … ST-32, ST-66)
-- [ ] 1.2.4 `record`: validation, rename follow then prune, keep-whole insert/replace, split delete/no-op, `--create`, containment, sanitized reason, atomic write — `scripts/codeops_file_size.py` (03-01 §record; ST-16 … ST-20, ST-24, ST-26 … ST-29)
-- [ ] 1.2.5 Green phase: ST-1 … ST-33 and ST-63 … ST-66 pass
+- [x] 1.2.1 Path resolution, classification, line count, and `measure` without registry state — `scripts/codeops_file_size.py` (03-01 §Path resolution, §Classification order, §Line count; ST-1 … ST-15, ST-63, ST-64) ✅ (completed: 2026-12-01 16:06; spec suite 37/37)
+- [x] 1.2.2 Registry parsing, canonical serialization, percent-encoded paths, fail-closed validation, and row status — `scripts/codeops_file_size.py` (03-01 §Registry format, §Row status; ST-16 … ST-22, ST-25, ST-26, ST-65) ✅ (completed: 2026-12-01 16:06; spec suite 37/37)
+- [x] 1.2.3 Rename map and `changed --baseline` reusing `snapshot_worktree` — `scripts/codeops_file_size.py` (03-01 §Rename map, §changed; ST-23, ST-30 … ST-32, ST-66) ✅ (completed: 2026-12-01 16:06; spec suite 37/37)
+- [x] 1.2.4 `record`: validation, rename follow then prune, keep-whole insert/replace, split delete/no-op, `--create`, containment, sanitized reason, atomic write — `scripts/codeops_file_size.py` (03-01 §record; ST-16 … ST-20, ST-24, ST-26 … ST-29) ✅ (completed: 2026-12-01 16:06; spec suite 37/37)
+- [x] 1.2.5 Green phase: ST-1 … ST-33 and ST-63 … ST-66 pass ✅ (completed: 2026-12-01 16:06; 37/37 spec tests pass)
 
 ### Step 1.3: Implementation tests & hardening
 
