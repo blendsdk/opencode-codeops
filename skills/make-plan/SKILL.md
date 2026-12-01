@@ -201,13 +201,13 @@ with one concern, and they are measured at phase end.
 
 A planning-time `split` verdict becomes an ambiguity-register row for the user's ruling, with the
 split preview. Approve → split tasks, sequenced before the feature tasks that touch the file.
-Decline → collapse the user text to one line, replace control characters with spaces (fall back to
-`Split declined by user` if it contains `|`), and record `keep-whole` with
-`Split declined by user: <reason>`. Defer → the split is not performed and the file is recorded as
-`deferred` in `02-current-state.md` §File-size verdicts with the user's reason; it is skipped at
-phase end, and a follow-up mini-plan is offered. No split is recorded
-before the ruling. A planning-time keep-whole is recorded immediately and listed in
-`02-current-state.md`.
+Decline → collapse the user text to one line, replace control characters and any pipe with spaces,
+trim and truncate to 200 characters, and record `keep-whole` with the reason
+`Split declined by user: <collapsed reason>`, or with just `Split declined by user` when nothing
+usable remains. Defer → the split is not performed and the file is recorded as
+`deferred` in `02-current-state.md` §File-size verdicts with the same collapsed user reason; it is
+skipped at phase end, and a follow-up mini-plan is offered. No split is recorded before the ruling.
+A planning-time keep-whole is recorded immediately and listed in `02-current-state.md`.
 
 ### 1.3 Confirm scope
 

@@ -80,9 +80,10 @@ describe("make-plan wiring", () => {
 
   it("should route a planning-time split through a user ruling and a durable defer", () => {
     const content = flat("skills/make-plan/SKILL.md")
-    assert.match(content, /approve/i)
-    assert.match(content, /decline/i)
-    assert.match(content, /defer/i)
+    assert.match(content, /Approve → split tasks/)
+    assert.match(content, /Decline → collapse the user text/)
+    assert.match(content, /Defer → the split is not performed/)
+    assert.match(content, /200 characters/)
     assert.ok(content.includes("02-current-state.md"))
     assert.ok(content.includes("deferred"))
     assert.match(content, /skipped at phase end/i)

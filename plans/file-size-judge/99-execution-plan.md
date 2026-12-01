@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:26
-> **Progress**: 36/40 tasks (90%)
+> **Last Updated**: 2026-12-01 16:32
+> **Progress**: 40/40 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -82,7 +82,7 @@ updates this table and the total.
 **Reference**: 07 §Implementation Tests · 03-01 §Compatibility
 **Objective**: Edge cases, internals, and the Python 3.8 guard.
 
-- [x] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-01 16:07; 14/14 impl tests)
+- [x] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-01 16:32; 15/15 impl tests)
 - [x] 1.3.2 Phase gate verification ✅ (completed: 2026-12-01 16:12; npm run verify 1158 pass)
 
 **Deliverables**:
@@ -186,7 +186,8 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and reg
 
 ## Phase 4: Execution-side wiring
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: d0e93d0b24c008fe3b6c3554eb96870760f3b4d1
+> **Expected modification set**: `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md`, `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md`, `agents/correctness-reviewer.md`, `.opencode/agents/agent-pipeline-reviewer.md`, `scripts/file-size-execution-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
 > **Reasoning**: high — authority rules (reserved split approval) and two regenerated agents
 
 Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and regenerated agents).
@@ -239,10 +240,10 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and re
 **Reference**: 07 §End-to-End Tests · RD-06 AC-1 … AC-13 · 01 Acceptance Criteria
 **Objective**: Prove the judge works as a user runs it and applies its own signal to the plan.
 
-- [ ] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), set `CODEOPS_PLUGIN_ROOT` to this checkout for the helper, start a fresh session/subagent, and confirm `.opencode/skills/assess-file-size/SKILL.md` is visible
-- [ ] 5.1.2 Run the 07 end-to-end scenario in a scratch git repository and record the three outcomes plus the split preview's new files, moved symbols, and resulting imports as the task note
-- [ ] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling (acceptance does not split the plan's own files); list the results in the summary
-- [ ] 5.1.4 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
+- [x] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), set `CODEOPS_PLUGIN_ROOT` to this checkout for the helper, start a fresh session/subagent, and confirm `.opencode/skills/assess-file-size/SKILL.md` is visible ✅ (completed: 2026-12-01 16:32; install refreshed; skill visible)
+- [x] 5.1.2 Run the 07 end-to-end scenario in a scratch git repository and record the three outcomes plus the split preview's new files, moved symbols, and resulting imports as the task note ✅ (completed: 2026-12-01 16:32; keep-whole 751; under-threshold 453; split preview 770)
+- [x] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling (acceptance does not split the plan's own files); list the results in the summary ✅ (completed: 2026-12-01 16:32; 3 assess files keep-whole; rows current)
+- [x] 5.1.4 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict` ✅ (completed: 2026-12-01 16:32; verify 1210 pass; map ok)
 
 **Deliverables**:
 - [ ] RD-06 acceptance criteria 1–13 and the plan-local criteria met

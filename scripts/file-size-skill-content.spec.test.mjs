@@ -132,6 +132,26 @@ describe("invocation and recording", () => {
     assert.ok(content.includes("re-judges"))
     assert.ok(content.includes("waits for the user's ruling"))
     assert.ok(content.includes("02-current-state.md"))
+    assert.match(content, /Standalone records keep-whole and split/)
+    assert.match(content, /continue even when `measure` says `under-threshold` or `current`/)
+    assert.ok(content.includes("not recorded (under-threshold)"))
+  })
+
+  it("should define the output block, the split preview, and the record state", () => {
+    const content = body()
+    for (const phrase of [
+      "## File-size verdict: <path>",
+      "- **Lines:**",
+      "- **Project rule:**",
+      "- **Existing row:**",
+      "- **Evidence:**",
+      "- **Verdict:** keep-whole | split",
+      "- **Preview:**",
+      "public import surface",
+      "- **Recorded:**",
+    ]) {
+      assert.ok(content.includes(phrase), phrase)
+    }
   })
 
   it("should record keep-whole only during planning and never record a split before the ruling", () => {

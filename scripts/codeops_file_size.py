@@ -37,7 +37,6 @@ HISTORY_DAYS = 90
 GENERATED_SCAN_LINES = 20
 BINARY_SCAN_BYTES = 8192
 REASON_MAX = 200
-REGISTRY_RELATIVE = "codeops/file-size-decisions.md"
 
 DOCS_CONFIG_EXTENSIONS = frozenset(
     ".md .mdx .markdown .rst .adoc .txt .yml .yaml .toml .ini .cfg .conf .properties .env".split()
@@ -49,7 +48,7 @@ TEST_SEGMENTS = frozenset({"tests", "test", "__tests__"})
 ATTRIBUTE_SET_VALUES = frozenset({"set", "true"})
 SAFE_PATH_CHARACTERS = "/._-~!$&'()*+,;=:@"
 OBJECT_ID_RE = re.compile(r"[0-9a-f]{40,64}")
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 REGISTRY_TITLE = "# File-size decisions"
 REGISTRY_NOTICE = "> Written only by the `assess-file-size` skill. One row per file; the newest verdict wins."
@@ -90,8 +89,12 @@ def git_stdout(root: Path, args: list) -> bytes:
 
 
 def printf(value: object) -> None:
-    """Print one compact JSON object to standard output."""
-    print(json.dumps(value, ensure_ascii=False, sort_keys=False))
+    """Print one compact JSON object to standard output.
+
+    Escaping non-ASCII keeps the output printable even when a path contains bytes that do not
+    decode cleanly; a JSON parser restores the same string.
+    """
+    print(json.dumps(value, ensure_ascii=True, sort_keys=False))
 
 
 def repository_root(raw_root: str) -> Path:
@@ -131,11 +134,6 @@ def resolve_target(root: Path, argument: str) -> str:
     if not resolved.is_file():
         raise FileSizeError(f"not a regular file: {argument}")
     return resolved.relative_to(root).as_posix()
-
-
-def relative_path(root: Path, path: Path) -> str:
-    """Report a resolved path relative to the repository root using forward slashes."""
-    return path.relative_to(root).as_posix()
 
 
 def is_test_path(relative: str) -> bool:
@@ -241,7 +239,7 @@ def history_counts(root: Path, relative: str) -> dict:
     pathspec = f":(literal){relative}"
     total = git_stdout(root, ["log", "--follow", "--format=%H", "--", pathspec]).count(b"\n")
     recent = git_stdout(
-        root, ["log", "--follow", "--since=90 days ago", "--format=%H", "--", pathspec]
+        root, ["log", "--follow", f"--since={HISTORY_DAYS} days ago", "--format=%H", "--", pathspec]
     ).count(b"\n")
     return {"last90Days": recent, "total": total}
 
@@ -249,7 +247,7 @@ def history_counts(root: Path, relative: str) -> dict:
 def parse_encoded_path(raw: str) -> str:
     """Decode one registry Path cell and reject values that cannot be repository-relative."""
     path = urllib.parse.unquote(raw)
-    if not path or path.startswith("/") or ".." in path.split("/"):
+    if not path or path.startswith("/") or ".." in path.split("/") or "\0" in path:
         raise ValueError("invalid path")
     return path
 
@@ -288,7 +286,7 @@ def registry_directory(root: Path) -> Path:
 
 
 def registry_file(root: Path) -> Path:
-    """Return the registry file path, refusing a symlink or a path outside the root."""
+    """Return the registry file path, refusing a symlink, a non-file, or a path outside the root."""
     directory = registry_directory(root)
     target = directory / "file-size-decisions.md"
     if os.path.lexists(str(target)):
@@ -297,6 +295,8 @@ def registry_file(root: Path) -> Path:
         resolved = Path(os.path.realpath(str(target)))
         if not contained(root, resolved) or resolved.parent != directory:
             raise FileSizeError(f"registry path is not contained: {target}")
+        if not resolved.is_file():
+            raise FileSizeError(f"registry path is not a regular file: {target}")
         return resolved
     return target
 
@@ -379,17 +379,23 @@ def write_registry(root: Path, rows: list, create: bool) -> None:
     mode = 0o644
     if target.exists():
         mode = target.stat().st_mode & 0o7777
-    descriptor, temporary_name = tempfile.mkstemp(prefix=".file-size-decisions-", dir=str(directory))
+    try:
+        descriptor, temporary_name = tempfile.mkstemp(prefix=".file-size-decisions-", dir=str(directory))
+    except OSError as error:
+        raise FileSizeError(f"cannot write registry: {error.strerror}")
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
-            handle.write(render_registry(rows))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary, mode)
-        if target.is_symlink() or not contained(root, Path(os.path.realpath(str(target.parent))) / target.name):
-            raise FileSizeError(f"registry path is not contained: {target}")
-        os.replace(temporary, target)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
+                handle.write(render_registry(rows))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, mode)
+            if target.is_symlink() or not contained(root, Path(os.path.realpath(str(target.parent))) / target.name):
+                raise FileSizeError(f"registry path is not contained: {target}")
+            os.replace(temporary, target)
+        except OSError as error:
+            raise FileSizeError(f"cannot write registry: {error.strerror}")
     finally:
         if temporary.exists():
             temporary.unlink()
@@ -462,7 +468,7 @@ def rename_map(root: Path, base: str, rows: list) -> dict:
                 "HEAD",
             ],
         )
-        for old, new in parse_rename_records(data):
+        for old, new in reversed(parse_rename_records(data)):
             mapping[old] = new
     if head_exists(root):
         try:

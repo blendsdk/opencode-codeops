@@ -428,8 +428,9 @@ describe("measure and classification", () => {
       commit(repo, line)
     }
     write(repo, "pages/[id].tsx", Array.from({ length: 750 }, (_, index) => `route ${index + 1}`).join("\n") + "\n")
+    commit(repo, "route")
     write(repo, "pages/i.tsx", Array.from({ length: 750 }, (_, index) => `sibling ${index + 1}`).join("\n") + "\n")
-    commit(repo, "routes")
+    commit(repo, "sibling")
     lineFile(repo, "src/n.ts", 750)
     assert.deepEqual(measure(repo, "src/a.ts").history, { last90Days: 3, total: 4 })
     assert.deepEqual(measure(repo, "src/n.ts").history, { last90Days: 0, total: 0 })

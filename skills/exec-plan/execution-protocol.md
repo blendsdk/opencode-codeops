@@ -207,9 +207,10 @@ whole-task diff; never for trivial tasks.
      phase gate after the split tasks, before the review. The scoped re-review covers the split
      diff when the split is the fix.
    - Decline → mark the decision task done (note `declined`) and record `keep-whole` with reason
-     `Split declined by user: <reason>`. The reason is collapsed to one line and control characters
-     become spaces; a `|` or a line break falls back to `Split declined by user`. When the prior
-     row's rationale does not fit the 200-character reason, keep it in the phase findings ledger.
+     `Split declined by user: <collapsed reason>`. Collapse the text to one line, replace control
+     characters and any pipe with spaces, trim and truncate to 200 characters, and use just
+     `Split declined by user` when nothing usable remains. When the prior row's rationale does not
+     fit the 200-character reason, keep it in the phase findings ledger.
    - In a T-NN mini-plan, a split marks the task `[!]` and switches to the full standalone-plan
      path, as complexity escalations do.
 6. **split** of a `*.spec.test.*` file: no task, no record, and it keeps the existing row — spec

@@ -228,8 +228,7 @@ describe("rename handling", () => {
     assert.equal(result.renamedFrom, null)
   })
 
-  it("should follow a rename committed earlier on the row date", () => {
-    const repo = initRepo()
+  it("should follow a rename committed earlier on the row date", () => {    const repo = initRepo()
     const now = new Date()
     const early = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 5, 0).toISOString()
     const later = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 6, 0).toISOString()
@@ -241,6 +240,23 @@ describe("rename handling", () => {
     const result = runJson(repo, ["measure", "--root", repo, "src/b.ts"])
     assert.equal(result.status, "current")
     assert.equal(result.renamedFrom, "src/a.ts")
+  })
+
+  it("should let the newest committed destination win across repeated renames", () => {
+    const repo = initRepo()
+    write(repo, "src/a.ts", tagged("parser", 750))
+    write(repo, "codeops/file-size-decisions.md", registry([["src/a.ts", "keep-whole", "One parser", 750, localDate()]]))
+    commit(repo)
+    git(repo, ["mv", "src/a.ts", "src/first.ts"])
+    commit(repo, "first destination")
+    write(repo, "src/a.ts", tagged("parser", 750))
+    commit(repo, "recreate source")
+    git(repo, ["mv", "src/a.ts", "src/second.ts"])
+    commit(repo, "second destination")
+    const second = runJson(repo, ["measure", "--root", repo, "src/second.ts"])
+    assert.equal(second.status, "current")
+    assert.equal(second.renamedFrom, "src/a.ts")
+    assert.equal(runJson(repo, ["measure", "--root", repo, "src/first.ts"]).status, "assess")
   })
 })
 
@@ -346,6 +362,47 @@ describe("registry upkeep", () => {
     assert.deepEqual(result.pruned, [])
     assert.match(readFileSync(join(repo, REGISTRY), "utf8"), /\| src\/gone\.ts \|/)
   })
+
+  it("should fail closed when the registry path is a directory", () => {
+    const repo = initRepo()
+    write(repo, "src/a.ts", tagged("parser", 750))
+    mkdirSync(join(repo, "codeops", "file-size-decisions.md"), { recursive: true })
+    commit(repo)
+    const result = run(repo, ["measure", "--root", repo, "src/a.ts"])
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /^ERROR: registry path is not a regular file/)
+    assert.doesNotMatch(result.stderr, /Traceback/)
+  })
+
+  it("should reject a NUL path cell and a non-ASCII date", () => {
+    const fixtures = [
+      PREAMBLE + `| src/a%00b.ts | keep-whole | One parser | 750 | ${localDate()} |\n`,
+      PREAMBLE + `| src/a.ts | keep-whole | One parser | 750 | ٢٠٢٦-١٢-٠١ |\n`,
+    ]
+    for (const content of fixtures) {
+      const repo = initRepo()
+      write(repo, "src/a.ts", tagged("parser", 750))
+      write(repo, REGISTRY, content)
+      commit(repo)
+      const result = run(repo, ["measure", "--root", repo, "src/a.ts"])
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, /^ERROR: malformed registry at line [0-9]+/)
+      assert.doesNotMatch(result.stderr, /Traceback/)
+    }
+  })
+
+  it("should carry a renamed row into the changed report", () => {
+    const repo = initRepo()
+    write(repo, "src/a.ts", tagged("parser", 750))
+    write(repo, REGISTRY, registry([["src/a.ts", "keep-whole", "One parser", 750, localDate()]]))
+    commit(repo)
+    const baseline = snapshot(repo)
+    git(repo, ["mv", "src/a.ts", "src/b.ts"])
+    const result = runJson(repo, ["changed", "--root", repo, "--baseline", baseline])
+    const file = result.files.find((entry) => entry.path === "src/b.ts")
+    assert.equal(file.status, "current")
+    assert.equal(file.renamedFrom, "src/a.ts")
+  })
 })
 
 describe("symlinks and platform behavior", () => {
@@ -394,5 +451,42 @@ describe("compatibility", () => {
     assert.doesNotMatch(source, /\.is_relative_to\(/)
     assert.doesNotMatch(source, /zoneinfo/)
     assert.doesNotMatch(source, /^\s*match\s+.+:\s*$/m)
+  })
+})
+
+describe("invocation context", () => {
+  it("should resolve a relative path against the root, not the process directory", () => {
+    const repo = initRepo()
+    write(repo, "src/a.ts", tagged("parser", 750))
+    commit(repo)
+    const elsewhere = tempDir("file-size-cwd-")
+    const result = spawnSync("python3", [SCRIPT, "measure", "--root", repo, "src/a.ts"], { cwd: elsewhere, encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(JSON.parse(result.stdout).path, "src/a.ts")
+  })
+
+  it("should print JSON for a non-UTF-8 filename without a traceback", () => {
+    const repo = initRepo()
+    const created = spawnSync(
+      "python3",
+      ["-c", "import os; os.makedirs('src', exist_ok=True); open(os.fsdecode(b'src/bad\\xffname.ts'), 'w').write('line\\n' * 750)"],
+      { cwd: repo, encoding: "utf8" }
+    )
+    assert.equal(created.status, 0, created.stderr)
+    commit(repo)
+    const driver = [
+      "import json, os, subprocess, sys",
+      `script = ${JSON.stringify(SCRIPT)}`,
+      `repo = ${JSON.stringify(repo)}`,
+      "path = os.fsdecode(b'src/bad\\xffname.ts')",
+      "result = subprocess.run([sys.executable, script, 'measure', '--root', '.', path], cwd=repo, capture_output=True)",
+      "payload = json.loads(result.stdout)",
+      "print(result.returncode, payload['status'], payload['lines'])",
+      "print(result.stderr.decode('utf-8', 'replace'), end='')",
+    ].join("\n")
+    const result = spawnSync("python3", ["-c", driver], { encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /^0 assess 750/)
+    assert.equal(result.stderr, "")
   })
 })

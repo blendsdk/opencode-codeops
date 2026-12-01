@@ -84,10 +84,10 @@ function regenerateSpecialist(role) {
 
 describe("workflow helper references", () => {
   it("should name only helper commands the planner can run", () => {
-    const content = read("skills/make-plan/SKILL.md")
-    assert.ok(content.includes("measure"))
+    const named = [...read("skills/make-plan/SKILL.md").matchAll(/helper's `([a-z]+)`/g)].map((match) => match[1])
+    assert.ok(named.includes("measure"), "make-plan must name the helper's measure command")
     const help = helperHelp()
-    for (const command of ["measure", "changed", "record"]) {
+    for (const command of new Set(named)) {
       assert.ok(help.includes(command), `the helper does not expose ${command}`)
     }
   })

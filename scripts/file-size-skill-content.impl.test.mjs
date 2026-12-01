@@ -44,22 +44,18 @@ function help(args) {
 describe("helper drift", () => {
   it("should name only helper commands that exist", () => {
     const content = skill()
-    const named = [...content.matchAll(/codeops_file_size\.py"?\s+(measure|changed|record)\b/g)].map((match) => match[1])
+    const named = [...content.matchAll(/codeops_file_size\.py"?\s+([a-z]+)/g)].map((match) => match[1])
     assert.ok(named.includes("measure"))
     assert.ok(named.includes("record"))
+    const top = help(["--help"])
     for (const command of new Set(named)) {
-      const output = help([command, "--help"])
-      assert.match(output, new RegExp(`usage: codeops_file_size\\.py ${command}`))
+      assert.match(top, new RegExp(`\\b${command}\\b`), `the helper does not expose ${command}`)
+      assert.match(help([command, "--help"]), new RegExp(`usage: codeops_file_size\\.py ${command}`))
     }
   })
 
   it("should name only helper flags that exist", () => {
-    const lines = skill().split("\n")
-    const blocks = []
-    lines.forEach((line, index) => {
-      if (line.includes("codeops_file_size.py")) blocks.push(lines.slice(index, index + 8).join(" "))
-    })
-    const flags = new Set(blocks.flatMap((block) => block.match(/--[a-z][a-z-]*/g) ?? []))
+    const flags = new Set((skill().match(/--[a-z][a-z-]*/g) ?? []).filter((flag) => flag !== "--follow"))
     assert.ok(flags.has("--root"))
     assert.ok(flags.has("--create"))
     const output = [help(["--help"]), help(["measure", "--help"]), help(["changed", "--help"]), help(["record", "--help"])].join("\n")
