@@ -67,25 +67,25 @@ recorded there, not re-litigated here.
 
 RD-07 owns acceptance criteria 1–16. This plan is accepted when:
 
-1. [ ] RD-07 AC-1 … AC-16 pass through the script and its tests. AC-2 is interpreted per PF-001:
+1. [x] RD-07 AC-1 … AC-16 pass through the script and its tests. AC-2 is interpreted per PF-001:
        `detect`/`doctor` exit 0 with a report for Azure/unknown hosts; provider-requiring commands
        exit 3. AC-4 is interpreted per PF-025: a usage error exits 2 with argparse's stderr and no
        JSON object; every non-usage command prints the one envelope object.
-2. [ ] The plan's Ambiguity Register is `✅ GATE PASSED`; every auto-design row has complete
+2. [x] The plan's Ambiguity Register is `✅ GATE PASSED`; every auto-design row has complete
        provenance; the challenger reconciled; no reserved decision is open. The preflight report
        records the PF-001/PF-002/PF-009 user rulings and the auto-design resolutions.
-3. [ ] `scripts/codeops_repo.spec.test.mjs` and `scripts/codeops_repo.impl.test.mjs` pass; the test map's
+3. [x] `scripts/codeops_repo.spec.test.mjs` and `scripts/codeops_repo.impl.test.mjs` pass; the test map's
        `scripts.tooling` group selects them through `scripts/**/*.test.mjs`;
        `node bin/codeops-test.mjs check --strict` passes.
-4. [ ] `README.md` states that `scripts/codeops_repo.py` is the provider adapter and that `gh` is
+4. [x] `README.md` states that `scripts/codeops_repo.py` is the provider adapter and that `gh` is
        required for repository integration, not only for `github-issues`.
-5. [ ] The three `03` documents publish the per-command `result` shapes and payload schemas, the
+5. [x] The three `03` documents publish the per-command `result` shapes and payload schemas, the
        item types, and the doctor check names; `detect`, `doctor`, `issue find/list/get`,
        `pipeline status/watch/logs`, `scrub`, and `issue ref` have no undefined caller contract.
-6. [ ] The seam is a hidden `--test-clock` plus a clamped `CODEOPS_REPO_TEST_TIMEOUT`; it covers the
+6. [x] The seam is a hidden `--test-clock` plus a clamped `CODEOPS_REPO_TEST_TIMEOUT`; it covers the
        per-call timeout, the backoff, and the watch poll/deadline. Production defaults are 60 s per
        call and 10 s/30 s retries; the spec suite guards Python 3.8 syntax and the 3.9+ API list.
-7. [ ] The manual live smoke on the private sandbox is recorded as a release checklist item, not a
+7. [x] The manual live smoke on the private sandbox is recorded as a release checklist item, not a
        plan gate; the release notes record the verified `gh` version (2.103.0).
-8. [ ] The RD-06 failing-test set is recorded before each gate and every gate failure is in it; the
+8. [x] The RD-06 failing-test set is recorded before each gate and every gate failure is in it; the
        exclusion expires when RD-06 lands. `npm run verify` passes once that suite is green.
