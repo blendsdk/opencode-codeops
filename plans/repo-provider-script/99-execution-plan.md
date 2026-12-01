@@ -49,8 +49,8 @@ updates this table and the total.
 >    missing). Before each task/phase gate, record the exact RD-06 failing-test set and require every
 >    gate failure to be in that set. The plan's own spec/impl tests must be green; a new failure is
 >    this plan's failure. The exclusion expires when RD-06 lands and the suite is green.
->    **Recorded baseline (2026-12-01 17:50)**: all 37 cases in
->    `scripts/codeops_file_size.spec.test.mjs`; `npm run verify` = 1180 tests, 1143 pass, 37 fail,
+>    **Recorded baseline (2026-12-01 19:10)**: all 37 cases in
+>    `scripts/codeops_file_size.spec.test.mjs`; `npm run verify` = 1251 tests, 1214 pass, 37 fail,
 >    every failure inside that file. Re-record at each gate.
 
 Failure to keep the marks current means progress is invisible after crashes or handoffs.

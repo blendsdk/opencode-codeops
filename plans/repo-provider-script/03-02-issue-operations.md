@@ -63,7 +63,8 @@ last line `<!-- codeops:fp=v1:<16 hex> -->`.
   label was dropped on a fork is still found (PF-003). If a match exists, nothing is created and the
   result is `{"created": false, "match": {number, state, stateReason}}`; otherwise one create call
   carries `--body-file` and the result is `{"created": true, "number", "url"}`.
-- A duplicate closed with a `Duplicate of #N` marker is followed one hop; a self-reference or an
+- A duplicate closed with a `Duplicate of #N` marker is followed one hop. The marker may sit in the
+  issue body or in a closing comment (the close command writes a comment); a self-reference or an
   already-visited target stops with a warning.
 - `issue update` treats the title as create-only. Body edits preserve the fingerprint line; a full
   body replacement strips any existing fingerprint line and re-appends exactly one. If the title must
@@ -97,12 +98,18 @@ a warning when present (PF-012).
   already-satisfied state is a success with `changed: false`. `issue link` uses
   `gh issue edit <parent> --add-sub-issue <child>` and reads `GET /issues/{parent}/sub_issues` for
   reconciliation (PF-012, PF-018).
-- `issue comment` and `issue update` append a deterministic hidden marker
-  (`<!-- codeops:op=<v1:16 hex> -->`) derived from the payload and target; before a retry the script
-  scans the issue/comments for the marker or an exact body match, and does not post twice.
-- `advisory draft` appends a deterministic marker to the description; before a retry it lists
-  `GET /security-advisories?state=draft` and scans the descriptions for the marker, so a timed-out
-  create is reconciled and reported as `existing: true` (AR #23, PF-005).
+- `issue comment` appends a deterministic hidden marker (`<!-- codeops:op=<v1:16 hex> -->`) derived
+  from the payload and target; before a retry the script scans the issue comments for the marker or
+  an exact body match, and does not post twice. `issue update` is idempotent by comparing the target
+  body and label set instead (a marker would pollute the editable body); a repeated update makes no
+  change.
+- `advisory draft` appends a deterministic marker to the description; the marker covers the summary,
+  description, severity, and vulnerability list, so a corrected retry is not mistaken for the
+  earlier draft. Before a retry it lists `GET /security-advisories?state=draft` and scans the
+  descriptions for the marker, so a timed-out create is reconciled and reported as
+  `existing: true` (AR #23, PF-005).
+- `issue pin` uses `gh issue pin <n>`; the REST API has no issue-pin endpoint. An "already pinned"
+  response is a successful no-op with `changed: false`.
 
 ### Issue commands (FR-8)
 
@@ -119,7 +126,7 @@ a warning when present (PF-012).
 | `issue close <n> --reason completed\|not-planned\|duplicate [--duplicate-of <n>] [--payload]` | yes | `not-planned` maps to `gh`'s `not planned`; `Duplicate of #N` marker |
 | `issue reopen <n>` / `issue pin <n>` / `issue ref <n>` | reopen/pin yes; ref no | state/ref; reopen/pin reconcile |
 | `label list` / `label create --name --color --payload <file>` | create yes | setup only; payload description scrubbed; existing label → warning |
-| `advisory draft --payload <file>` | yes | private draft; POST only; API field mapping; marker in description |
+| `advisory draft --payload <file>` | yes | private draft; POST only; API field mapping; `ghsaId` result; marker in description |
 
 ### Duplicate target (FR-8, FR-13; AR #17)
 

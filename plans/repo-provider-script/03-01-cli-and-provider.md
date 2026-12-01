@@ -119,7 +119,7 @@ fixed order (PF-017):
 | 8 | `issue-permission` | the same metadata `permissions` | `fail` when no read |
 | 9 | `label:<name>` | `GET /labels` | one row per configured kind/provenance; `warn` when missing |
 | 10 | `sub-issues` | `GET /issues/{n}` `sub_issues_summary` on the newest issue | `warn` when not probeable |
-| 11 | `pin` | `GET /issues/{n}` `pinned_comment`/`isPinned` | `warn` when not probeable |
+| 11 | `pin` | `gh issue pin --help` | `warn` when the CLI command is unavailable |
 | 12 | `branch-rules` | `GET /rules/branches/{push-default}` | `warn` when unreadable |
 | 13 | `repo-config` | `codeops/codeops.json` + schema | `warn` when absent; `fail` on an invalid non-`repo` key |
 
@@ -199,7 +199,7 @@ present only with `--format table`; its columns are `Check | Status | Detail` in
 | `pipeline status` / `watch` | `{runs:[Run], required:"rules"|"all"|"unknown", state:RunStatus, truncated:bool}`; `watch` adds `"timed-out"` to `state` |
 | `pipeline logs` | `{jobs:[Job], fullLogPath:string|null, secretTypes?:[string], truncated:bool}` |
 | `scrub` | `{payload:<redacted>, matches:[{type:string, action:"redacted"|"rewritten", location:string}], scrubbed:bool}` |
-| `advisory draft` | `{number:int, url:string, state:"draft", existing:bool}` |
+| `advisory draft` | `{ghsaId:string|null, url:string, state:"draft", existing:bool}` |
 
 Item shapes (types and nullability are part of the contract):
 

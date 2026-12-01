@@ -84,6 +84,11 @@ EXIT_UNKNOWN = 4
 AUTHOR_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
 KINDS = ("bug", "gap", "tech-debt", "task")
 CLOSE_REASONS = {"completed": "completed", "not-planned": "not planned", "duplicate": "duplicate"}
+CLOSE_STATE_REASONS = {
+    "completed": "completed",
+    "not-planned": "not_planned",
+    "duplicate": "duplicate",
+}
 AZURE_WARNING = "Azure DevOps support arrives in CodeOps 4.1.0"
 SETUP_REPO_WARNING = "repository integration is disabled; run setup-repo to enable it"
 
@@ -96,7 +101,6 @@ API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/comments$")),
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/comments$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/labels$")),
-    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/pin$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/sub_issues$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
@@ -150,7 +154,7 @@ ANSI_RE = re.compile(
     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
 )
 CONTROL_RE = re.compile(
-    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f"
+    r"[\x00-\x08\x0b-\x1f\x7f-\x9f"
     r"\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e"
     r"\u2060-\u2064\u2066-\u206f\ufeff]"
 )
@@ -329,9 +333,22 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     shifts: List[int] = []
 
     def rebuild_map() -> None:
-        """Rebuild the ordered current-end and cumulative-shift arrays."""
+        """Rebuild the ordered current-end and cumulative-shift arrays.
+
+        A later rule can replace text that contains an earlier rule's match
+        (for example a token inside a quoted credential). The outer replacement
+        subsumes the nested edit, so nested or overlapping edits are dropped
+        before the arrays are built; otherwise the end positions would not be
+        monotonic and the binary search would map offsets wrongly.
+        """
         nonlocal ends, shifts
-        edits.sort(key=lambda edit: edit[0])
+        ordered = sorted(edits, key=lambda edit: (edit[0], -edit[1]))
+        kept: List[Tuple[int, int, int]] = []
+        for edit in ordered:
+            if kept and edit[0] < kept[-1][1]:
+                continue
+            kept.append(edit)
+        edits[:] = kept
         ends = []
         shifts = []
         shift = 0
@@ -671,6 +688,8 @@ class Runner:
 
     def _check_allowlist(self, method: str, path: str) -> None:
         """Reject any API method or path outside the internal allowlist."""
+        if any(segment in (".", "..") for segment in path.split("/")):
+            raise RepoError("invalid-input", "API path contains a dot segment")
         for allowed_method, pattern in API_TEMPLATES:
             if allowed_method == method and pattern.match(path):
                 return
@@ -842,6 +861,8 @@ def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str],
         name = segments[-1] if len(segments) > 2 else None
     if owner is None and name is None and len(segments) >= 2:
         owner, name = segments[0], segments[1]
+    if owner in (".", "..") or name in (".", ".."):
+        owner, name = None, None
     return provider, host, owner, name
 
 
@@ -1057,6 +1078,8 @@ def require_provider(context: Context) -> None:
         raise RepoError("no-provider", "no supported hosting provider was detected", EXIT_SKIPPED)
     if context.provider == "azure":
         raise RepoError("unsupported-host", AZURE_WARNING, EXIT_SKIPPED, [AZURE_WARNING])
+    if not context.issue_repository:
+        raise RepoError("invalid-input", "the issue repository could not be resolved")
     if not context.cli_path:
         raise RepoError("cli-missing", "gh is not installed", EXIT_SKIPPED)
     if not context.signed_in:
@@ -1251,29 +1274,47 @@ def _lookup_by_fingerprint(context: Context, value: str) -> Optional[Dict[str, A
                 "stateReason": item.get("state_reason"),
             }
             duplicate = DUPLICATE_RE.search(body)
-            if duplicate and int(duplicate.group(1)) != number:
+            if duplicate is None:
                 try:
-                    target = runner.api(
-                        "GET", f"/repos/{context.issue_repository}/issues/{int(duplicate.group(1))}"
-                    )
+                    comments = _all_comments(context, number, cap=FULL_COMMENT_CAP)
                 except RepoError:
-                    return match
-                if isinstance(target, dict):
-                    return {
-                        "number": target.get("number"),
-                        "state": target.get("state"),
-                        "stateReason": target.get("state_reason"),
-                    }
+                    comments = []
+                for comment in comments:
+                    duplicate = DUPLICATE_RE.search(comment["body"])
+                    if duplicate is not None:
+                        break
+            if duplicate is not None:
+                target_number = int(duplicate.group(1))
+                if target_number == number:
+                    context.warnings.append(
+                        f"duplicate target #{target_number} is a self-reference; stopped after one hop"
+                    )
+                else:
+                    try:
+                        target = runner.api(
+                            "GET",
+                            f"/repos/{context.issue_repository}/issues/{target_number}",
+                        )
+                    except RepoError:
+                        return match
+                    if isinstance(target, dict):
+                        return {
+                            "number": target.get("number"),
+                            "state": target.get("state"),
+                            "stateReason": target.get("state_reason"),
+                        }
             return match
     return None
 
 
 def _issue_by_number(context: Context, number: int) -> Dict[str, Any]:
-    """Read one issue or raise the mapped not-found error."""
+    """Read one issue or raise the mapped error for a missing or pull-request number."""
     runner = Runner(context.settings, context)
     raw = runner.api("GET", f"/repos/{context.issue_repository}/issues/{number}")
     if not isinstance(raw, dict):
         raise RepoError("cli-error", "malformed issue response")
+    if "pull_request" in raw:
+        raise RepoError("invalid-input", f"#{number} is a pull request, not an issue")
     return raw
 
 
@@ -1440,10 +1481,30 @@ def command_doctor(context: Context) -> Dict[str, Any]:
         checks.append(_doctor_check("sub-issues", "pass", "supported"))
     else:
         checks.append(_doctor_check("sub-issues", "warn", "not probeable"))
-    if isinstance(probe, dict) and ("pinned_comment" in probe or "isPinned" in probe):
-        checks.append(_doctor_check("pin", "pass", "supported"))
-    else:
-        checks.append(_doctor_check("pin", "warn", "not probeable"))
+    pin_supported = False
+    if context.cli_path:
+        try:
+            completed = subprocess.run(
+                ["gh", "issue", "pin", "--help"],
+                cwd=str(context.settings.root),
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+                timeout=context.settings.call_timeout,
+                check=False,
+                shell=False,
+            )
+            pin_supported = completed.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            pin_supported = False
+    checks.append(
+        _doctor_check(
+            "pin",
+            "pass" if pin_supported else "warn",
+            "supported" if pin_supported else "not probeable",
+        )
+    )
 
     branch = _push_default_branch(runner, context.push_remote, context.branch)
     if context.provider == "github" and context.issue_repository and context.signed_in:
@@ -1498,24 +1559,7 @@ def command_doctor(context: Context) -> Dict[str, Any]:
 
 def _list_labels(context: Context) -> List[str]:
     """Return every label name in the issue repository, up to the page ceiling."""
-    runner = Runner(context.settings, context)
-    names: List[str] = []
-    page = 1
-    while page <= MAX_LABEL_PAGES:
-        raw = runner.api(
-            "GET",
-            f"/repos/{context.issue_repository}/labels",
-            params={"per_page": PER_PAGE, "page": page},
-        )
-        if not isinstance(raw, list):
-            raise RepoError("cli-error", "malformed label listing")
-        for item in raw:
-            if isinstance(item, dict) and item.get("name"):
-                names.append(item["name"])
-        if len(raw) < PER_PAGE:
-            break
-        page += 1
-    return names
+    return [item["name"] for item in _label_objects(context) if item.get("name")]
 
 
 def _version_tuple(value: str) -> Tuple[int, int, int]:
@@ -1557,29 +1601,8 @@ def command_issue_get(context: Context, number: int, full: bool) -> Dict[str, An
     raw = _issue_by_number(context, number)
     issue = map_issue(raw)
     comment_cap = FULL_COMMENT_CAP if full else DEFAULT_COMMENT_CAP
-    comments: List[Dict[str, Any]] = []
-    truncated = False
-    page = 1
-    while True:
-        batch = runner.api(
-            "GET",
-            f"/repos/{context.issue_repository}/issues/{number}/comments",
-            params={"per_page": PER_PAGE, "page": page},
-        )
-        if not isinstance(batch, list):
-            raise RepoError("cli-error", "malformed comment listing")
-        comments.extend(map_comment(item) for item in batch if isinstance(item, dict))
-        if len(comments) > comment_cap:
-            comments = comments[:comment_cap]
-            truncated = True
-            break
-        if len(batch) < PER_PAGE:
-            break
-        if page * PER_PAGE >= comment_cap:
-            truncated = True
-            break
-        page += 1
-    return {"issue": issue, "comments": comments, "truncated": truncated}
+    comments = _all_comments(context, number, cap=comment_cap)
+    return {"issue": issue, "comments": comments, "truncated": len(comments) >= comment_cap}
 
 
 def command_issue_list(
@@ -1607,6 +1630,8 @@ def command_issue_search(context: Context, title: str) -> Dict[str, Any]:
     """Search open and closed issues by normalized local title matching."""
     scrubbed, _ = scrub_text(title, context.settings.root)
     needle = normalize_title(scrubbed)
+    if not needle:
+        raise RepoError("invalid-input", "search title must contain a letter or digit")
     items, truncated = list_issues(context, state="all", cap=DEFAULT_LIST_CAP)
     matched = []
     for item in items:
@@ -1677,21 +1702,10 @@ def command_issue_create(context: Context, payload_path: str, capture: bool) -> 
     runner = Runner(context.settings, context)
     resolved_labels = _resolve_create_labels(context, kind, requested)
     final_body = body_with_fingerprint(scrubbed_body, value)
-    descriptor, body_path = tempfile.mkstemp(
-        prefix="codeops-repo-body-", suffix=".md", dir=_session_temp_root()
-    )
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(final_body)
-        args = ["issue", "create", "--title", scrubbed_title, "--body-file", body_path]
-        for label in resolved_labels:
-            args.extend(["--label", label])
-        output = runner.gh(args, mutation=True)
-    finally:
-        try:
-            os.unlink(body_path)
-        except OSError:
-            pass
+    args = ["issue", "create", "--title", scrubbed_title]
+    for label in resolved_labels:
+        args.extend(["--label", label])
+    output = _run_with_body_file(runner, args, final_body)
     line = ""
     match = None
     for line in reversed(output.splitlines()):
@@ -1703,6 +1717,7 @@ def command_issue_create(context: Context, payload_path: str, capture: bool) -> 
     number = int(match.group(1))
     result: Dict[str, Any] = {
         "created": True,
+        "match": None,
         "number": number,
         "url": line.strip(),
     }
@@ -1725,9 +1740,27 @@ def operation_marker(number: int, body: str) -> str:
     return f"<!-- codeops:op=v1:{digest} -->"
 
 
-def advisory_marker(summary: str, description: str) -> str:
-    """Return the deterministic marker that identifies a draft advisory attempt."""
-    digest = hashlib.sha256(f"{summary}\n{description}".encode("utf-8")).hexdigest()[:16]
+def advisory_marker(
+    summary: str,
+    description: str,
+    severity: str,
+    vulnerabilities: List[Dict[str, Any]],
+) -> str:
+    """Return the deterministic marker for the whole advisory request.
+
+    Severity and the vulnerability list participate in the identity so a retry
+    with a corrected severity or a refined package list is not mistaken for the
+    earlier draft.
+    """
+    identity = "\n".join(
+        (
+            summary,
+            description,
+            severity,
+            json.dumps(vulnerabilities, sort_keys=True, separators=(",", ":")),
+        )
+    )
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
     return f"<!-- codeops:advisory=v1:{digest} -->"
 
 
@@ -1750,11 +1783,11 @@ def _body_file(text: str) -> str:
     return path
 
 
-def _run_with_body_file(runner: Runner, args: List[str], body: str, *, mutation: bool = True) -> str:
-    """Run a provider command with one temporary body file, removing it afterward."""
+def _run_with_body_file(runner: Runner, args: List[str], body: str) -> str:
+    """Run one mutating provider command with a temporary body file."""
     path = _body_file(body)
     try:
-        return runner.gh([*args, "--body-file", path], mutation=mutation)
+        return runner.gh([*args, "--body-file", path], mutation=True)
     finally:
         try:
             os.unlink(path)
@@ -1810,6 +1843,20 @@ def command_issue_update(context: Context, number: int, payload_path: str) -> Di
     return {"issue": _issue_state(raw), "changed": True}
 
 
+def _ensure_comment(context: Context, number: int, body: str) -> bool:
+    """Post a comment unless its marker or exact text is already present."""
+    scrubbed, _ = scrub_text(body, context.settings.root)
+    marker = operation_marker(number, scrubbed)
+    comments = _all_comments(context, number, cap=FULL_COMMENT_CAP)
+    if any(marker in comment["body"] or comment["body"] == scrubbed for comment in comments):
+        return False
+    runner = Runner(context.settings, context)
+    _run_with_body_file(
+        runner, ["issue", "comment", str(number)], f"{scrubbed}\n\n{marker}"
+    )
+    return True
+
+
 def command_issue_comment(context: Context, number: int, payload_path: str, capture: bool) -> Dict[str, Any]:
     """Post a comment once, guarding against a duplicate after an unknown outcome."""
     if capture:
@@ -1817,17 +1864,9 @@ def command_issue_comment(context: Context, number: int, payload_path: str, capt
     payload = _load_payload(payload_path)
     _require_fields(payload, ("body",), ("body",))
     body = _bounded_string(payload, "body", MAX_BODY)
-    scrubbed, _ = scrub_text(body, context.settings.root)
-    runner = Runner(context.settings, context)
     raw = _issue_by_number(context, number)
-    marker = operation_marker(number, scrubbed)
-    comments = _all_comments(context, number, cap=DEFAULT_COMMENT_CAP)
-    if any(marker in comment["body"] or comment["body"] == scrubbed for comment in comments):
-        return {"issue": _issue_state(raw), "changed": False}
-    _run_with_body_file(
-        runner, ["issue", "comment", str(number)], f"{scrubbed}\n\n{marker}"
-    )
-    return {"issue": _issue_state(raw), "changed": True}
+    changed = _ensure_comment(context, number, body)
+    return {"issue": _issue_state(raw), "changed": changed}
 
 
 def _all_comments(context: Context, number: int, cap: int) -> List[Dict[str, Any]]:
@@ -1854,10 +1893,21 @@ def command_issue_link(context: Context, parent: int, child: int) -> Dict[str, A
     """Link a child issue under a parent and reconcile an existing link."""
     runner = Runner(context.settings, context)
     raw = _issue_by_number(context, parent)
-    linked = runner.api("GET", f"/repos/{context.issue_repository}/issues/{parent}/sub_issues")
-    numbers = {
-        item.get("number") for item in linked or [] if isinstance(item, dict)
-    } if isinstance(linked, list) else set()
+    linked: List[Dict[str, Any]] = []
+    page = 1
+    while page <= 10:
+        batch = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/issues/{parent}/sub_issues",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        if not isinstance(batch, list):
+            break
+        linked.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
+    numbers = {item.get("number") for item in linked}
     if child in numbers:
         return {"issue": _issue_state(raw), "changed": False}
     runner.gh(["issue", "edit", str(parent), "--add-sub-issue", str(child)], mutation=True)
@@ -1887,26 +1937,25 @@ def command_issue_close(
         _require_fields(payload, (), ("body",))
         comment_body = _bounded_string(payload, "body", MAX_BODY, required=False)
     raw = _issue_by_number(context, number)
+    comment = comment_body
+    if reason == "duplicate":
+        duplicate_line = f"Duplicate of #{duplicate_of}"
+        comment = f"{comment}\n\n{duplicate_line}" if comment else duplicate_line
     if raw.get("state") == "closed":
-        return {"issue": _issue_state(raw), "changed": False}
+        changed = _ensure_comment(context, number, comment) if comment else False
+        closed = dict(raw)
+        closed["state_reason"] = CLOSE_STATE_REASONS[reason]
+        return {"issue": _issue_state(closed), "changed": changed}
     runner = Runner(context.settings, context)
     args = ["issue", "close", str(number), "--reason", CLOSE_REASONS[reason]]
     if duplicate_of is not None:
         args.extend(["--duplicate-of", str(duplicate_of)])
     runner.gh(args, mutation=True)
-    comment = comment_body
-    if reason == "duplicate":
-        duplicate_line = f"Duplicate of #{duplicate_of}"
-        comment = f"{comment}\n\n{duplicate_line}" if comment else duplicate_line
     if comment:
-        scrubbed, _ = scrub_text(comment, context.settings.root)
-        marker = operation_marker(number, scrubbed)
-        _run_with_body_file(
-            runner, ["issue", "comment", str(number)], f"{scrubbed}\n\n{marker}"
-        )
+        _ensure_comment(context, number, comment)
     closed = dict(raw)
     closed["state"] = "closed"
-    closed["state_reason"] = CLOSE_REASONS[reason]
+    closed["state_reason"] = CLOSE_STATE_REASONS[reason]
     return {"issue": _issue_state(closed), "changed": True}
 
 
@@ -1924,16 +1973,15 @@ def command_issue_reopen(context: Context, number: int) -> Dict[str, Any]:
 
 
 def command_issue_pin(context: Context, number: int) -> Dict[str, Any]:
-    """Pin an issue once, treating an existing pin as a no-op."""
+    """Pin an issue through the CLI, treating an already-pinned issue as a no-op."""
     raw = _issue_by_number(context, number)
-    if raw.get("pinned_comment") or raw.get("isPinned"):
-        return {"issue": _issue_state(raw), "changed": False}
     runner = Runner(context.settings, context)
-    runner.api(
-        "POST",
-        f"/repos/{context.issue_repository}/issues/{number}/pin",
-        mutation=True,
-    )
+    try:
+        runner.gh(["issue", "pin", str(number)], mutation=True)
+    except RepoError as error:
+        if "already pinned" in error.message.lower():
+            return {"issue": _issue_state(raw), "changed": False}
+        raise
     return {"issue": _issue_state(raw), "changed": True}
 
 
@@ -2044,28 +2092,55 @@ def _validate_advisory(payload: Dict[str, Any]) -> Tuple[str, str, str, List[Dic
     return summary, description, severity, vulnerabilities
 
 
+def _advisory_hint(context: Context, error: RepoError) -> RepoError:
+    """Append the SECURITY.md location to a permission or not-found failure."""
+    if error.code in ("permission-denied", "not-found"):
+        path = _security_path(context)
+        if path:
+            return RepoError(
+                error.code,
+                f"{error.message}; report the issue in {path}",
+                error.exit_code,
+                error.warnings,
+            )
+    return error
+
+
 def command_advisory_draft(context: Context, payload_path: str) -> Dict[str, Any]:
     """Create a private draft advisory, reconciling a retried attempt by marker."""
     payload = _load_payload(payload_path)
     summary, description, severity, vulnerabilities = _validate_advisory(payload)
     scrubbed_summary, _ = scrub_text(summary, context.settings.root)
     scrubbed_description, _ = scrub_text(description, context.settings.root)
-    marker = advisory_marker(scrubbed_summary, scrubbed_description)
-    runner = Runner(context.settings, context)
-    drafts = runner.api(
-        "GET",
-        f"/repos/{context.issue_repository}/security-advisories",
-        params={"state": "draft", "per_page": 100},
+    marker = advisory_marker(
+        scrubbed_summary, scrubbed_description, severity, vulnerabilities
     )
-    if isinstance(drafts, list):
-        for draft in drafts:
-            if isinstance(draft, dict) and marker in (draft.get("description") or ""):
-                return {
-                    "number": draft.get("id") or 0,
-                    "url": draft.get("html_url") or "",
-                    "state": "draft",
-                    "existing": True,
-                }
+    runner = Runner(context.settings, context)
+    drafts: List[Dict[str, Any]] = []
+    page = 1
+    while page <= 10:
+        try:
+            batch = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/security-advisories",
+                params={"state": "draft", "per_page": 100, "page": page},
+            )
+        except RepoError as error:
+            raise _advisory_hint(context, error)
+        if not isinstance(batch, list):
+            break
+        drafts.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < 100:
+            break
+        page += 1
+    for draft in drafts:
+        if marker in (draft.get("description") or ""):
+            return {
+                "ghsaId": draft.get("ghsa_id") or None,
+                "url": draft.get("html_url") or "",
+                "state": "draft",
+                "existing": True,
+            }
     body = {
         "summary": scrubbed_summary,
         "description": f"{scrubbed_description}\n\n{marker}",
@@ -2080,19 +2155,10 @@ def command_advisory_draft(context: Context, payload_path: str) -> Dict[str, Any
             mutation=True,
         )
     except RepoError as error:
-        if error.code in ("permission-denied", "not-found"):
-            path = _security_path(context)
-            if path:
-                raise RepoError(
-                    error.code,
-                    f"{error.message}; report the issue in {path}",
-                    error.exit_code,
-                    error.warnings,
-                )
-        raise
+        raise _advisory_hint(context, error)
     created = created if isinstance(created, dict) else {}
     return {
-        "number": created.get("id") or 0,
+        "ghsaId": created.get("ghsa_id") or None,
         "url": created.get("html_url") or "",
         "state": "draft",
         "existing": False,
@@ -2272,19 +2338,26 @@ def _fetch_check_runs(
 ) -> List[Dict[str, Any]]:
     """Read the commit check runs that can satisfy a required context."""
     runner = Runner(context.settings, context)
-    try:
-        raw = runner.api(
-            "GET",
-            f"/repos/{context.issue_repository}/commits/{commit}/check-runs",
-            params={"per_page": PER_PAGE},
-        )
-    except RepoError:
-        return []
-    checks = raw.get("check_runs") if isinstance(raw, dict) else raw
+    collected: List[Dict[str, Any]] = []
+    page = 1
+    while page <= 10:
+        try:
+            raw = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/commits/{commit}/check-runs",
+                params={"per_page": PER_PAGE, "page": page},
+            )
+        except RepoError:
+            break
+        batch = raw.get("check_runs") if isinstance(raw, dict) else raw
+        if not isinstance(batch, list):
+            break
+        collected.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
     mapped: List[Dict[str, Any]] = []
-    for item in checks or []:
-        if not isinstance(item, dict):
-            continue
+    for item in collected:
         mapped.append(
             _map_run_status(
                 {
@@ -2305,18 +2378,27 @@ def _fetch_check_runs(
 def _fetch_statuses(context: Context, commit: str) -> List[Dict[str, Any]]:
     """Read the commit statuses that can satisfy a required context."""
     runner = Runner(context.settings, context)
-    try:
-        raw = runner.api(
-            "GET",
-            f"/repos/{context.issue_repository}/commits/{commit}/status",
-            params={"per_page": PER_PAGE},
-        )
-    except RepoError:
-        return []
-    statuses = raw.get("statuses") if isinstance(raw, dict) else raw
+    collected: List[Dict[str, Any]] = []
+    page = 1
+    while page <= 10:
+        try:
+            raw = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/commits/{commit}/status",
+                params={"per_page": PER_PAGE, "page": page},
+            )
+        except RepoError:
+            break
+        batch = raw.get("statuses") if isinstance(raw, dict) else raw
+        if not isinstance(batch, list):
+            break
+        collected.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
     mapped: List[Dict[str, Any]] = []
-    for item in statuses or []:
-        if not isinstance(item, dict) or not item.get("context"):
+    for item in collected:
+        if not item.get("context"):
             continue
         state = item.get("state") or ""
         mapped.append(
@@ -2340,44 +2422,58 @@ def _fetch_statuses(context: Context, commit: str) -> List[Dict[str, Any]]:
 
 
 def _fetch_jobs_for_runs(
-    context: Context, runs: List[Dict[str, Any]], wanted: List[str]
+    context: Context,
+    runs: List[Dict[str, Any]],
+    wanted: List[str],
+    warnings: List[str],
 ) -> List[Dict[str, Any]]:
     """Read job names for the triggered runs when a context is not found yet."""
     runner = Runner(context.settings, context)
     wanted_set = set(wanted)
     jobs: List[Dict[str, Any]] = []
+    if len(runs) > LOG_JOB_CAP:
+        warnings.append(
+            f"job names were scanned for the first {LOG_JOB_CAP} triggered runs only"
+        )
     for run in runs[:LOG_JOB_CAP]:
         run_id = run.get("id")
         if not run_id:
             continue
-        try:
-            raw = runner.api(
-                "GET",
-                f"/repos/{context.issue_repository}/actions/runs/{int(run_id)}/jobs",
-                params={"per_page": PER_PAGE},
-            )
-        except RepoError:
-            continue
-        batch = raw.get("jobs") if isinstance(raw, dict) else raw
-        for item in batch or []:
-            if not isinstance(item, dict) or item.get("name") not in wanted_set:
-                continue
-            jobs.append(
-                _map_run_status(
-                    {
-                        "id": item.get("id"),
-                        "name": item.get("name"),
-                        "status": item.get("status"),
-                        "conclusion": item.get("conclusion"),
-                        "html_url": item.get("html_url"),
-                        "head_sha": run.get("headSha"),
-                        "created_at": item.get("started_at")
-                        or item.get("completed_at")
-                        or "",
-                    },
-                    [],
+        page = 1
+        while page <= 10:
+            try:
+                raw = runner.api(
+                    "GET",
+                    f"/repos/{context.issue_repository}/actions/runs/{int(run_id)}/jobs",
+                    params={"per_page": PER_PAGE, "page": page},
                 )
-            )
+            except RepoError:
+                break
+            batch = raw.get("jobs") if isinstance(raw, dict) else raw
+            if not isinstance(batch, list):
+                break
+            for item in batch:
+                if not isinstance(item, dict) or item.get("name") not in wanted_set:
+                    continue
+                jobs.append(
+                    _map_run_status(
+                        {
+                            "id": item.get("id"),
+                            "name": item.get("name"),
+                            "status": item.get("status"),
+                            "conclusion": item.get("conclusion"),
+                            "html_url": item.get("html_url"),
+                            "head_sha": run.get("headSha"),
+                            "created_at": item.get("started_at")
+                            or item.get("completed_at")
+                            or "",
+                        },
+                        [],
+                    )
+                )
+            if len(batch) < PER_PAGE:
+                break
+            page += 1
     return jobs
 
 
@@ -2419,7 +2515,7 @@ def _pipeline_status(
             by_name.setdefault(run["name"], []).append(run)
         missing = [name for name in contexts if name not in by_name]
         if missing and runs:
-            for job in _fetch_jobs_for_runs(context, runs, missing):
+            for job in _fetch_jobs_for_runs(context, runs, missing, warnings):
                 by_name.setdefault(job["name"], []).append(job)
         final = list(runs)
         required_ids = set()
@@ -2454,13 +2550,15 @@ def _pipeline_status(
     else:
         for run in runs:
             run["required"] = True
+    state = _aggregate_state(runs)
     if len(runs) > DEFAULT_LIST_CAP:
+        runs.sort(key=lambda run: 0 if run.get("required") else 1)
         runs = runs[:DEFAULT_LIST_CAP]
         truncated = True
     return {
         "runs": runs,
         "required": required,
-        "state": _aggregate_state(runs),
+        "state": state,
         "truncated": truncated,
     }
 
@@ -2610,6 +2708,7 @@ def command_pipeline_logs(
         if len(text) > LOG_FILE_BYTES:
             text = text[:LOG_FILE_BYTES]
             truncated = True
+        text = _strip_control(text)
         if re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", text) and not re.search(
             r"-----END [A-Z ]*PRIVATE KEY-----", text
         ):
@@ -2621,7 +2720,6 @@ def command_pipeline_logs(
                 "the job log contains an unterminated private key and cannot be made safe",
             )
         scrubbed, matches = scrub_text(text, context.settings.root)
-        scrubbed = _strip_control(scrubbed)
         for match in matches:
             if match["action"] == "redacted" and match["type"] not in secret_types:
                 secret_types.append(match["type"])
@@ -2648,7 +2746,7 @@ def command_pipeline_logs(
             }
         )
         header, _ = scrub_text(str(job.get("name") or job_id), context.settings.root)
-        sections.append(f"=== {header} ===\n{scrubbed}")
+        sections.append(f"=== {_strip_control(header)} ===\n{scrubbed}")
     content = "\n".join(sections)
     if len(content.encode("utf-8")) > LOG_FILE_BYTES:
         content = content.encode("utf-8")[:LOG_FILE_BYTES].decode("utf-8", "ignore")

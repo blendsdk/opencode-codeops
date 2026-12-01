@@ -147,7 +147,7 @@ location}], "scrubbed": bool}`; it never sends anything.
 `gh api` is limited to these method + path templates (ids numeric, owner/repo from detection):
 
 - `GET/POST /repos/{owner}/{repo}/issues`, `/issues/{n}`, `/issues/{n}/comments`,
-  `/issues/{n}/labels`; `GET /issues/{n}/sub_issues`; `POST /issues/{n}/pin`
+  `/issues/{n}/labels`; `GET /issues/{n}/sub_issues` (issue pinning uses `gh issue pin`)
 - `GET /repos/{owner}/{repo}/labels`, `POST /labels`
 - `GET /repos/{owner}/{repo}/rules/branches/{branch}`,
   `/branches/{branch}/protection`
@@ -183,8 +183,9 @@ body.
 - `issue create`: the label-agnostic fingerprint lookup (03-02, PF-003).
 - `issue close`/`reopen`/`pin`/`link`: read the current state; an already-satisfied state is
   `changed: false`.
-- `issue comment`/`issue update`: a deterministic hidden marker or exact-body match prevents a
-  duplicate post on retry.
+- `issue comment`: a deterministic hidden marker or exact-body match prevents a duplicate post on
+  retry. `issue update`: the target body and label set are compared, so a repeated update is a
+  no-op.
 - `advisory draft`: list `state=draft`, scan the description marker, and return `existing: true`
   when present (03-02, PF-005).
 - Every other exit-4 result is reported to the user; the caller re-reads before retrying.

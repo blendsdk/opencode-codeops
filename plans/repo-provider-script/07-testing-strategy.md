@@ -21,8 +21,8 @@
   spec file. The RD-06 file-size spec is red in this worktree (`scripts/codeops_file_size.py` is
   absent); before each gate record its exact failing-test set and require every gate failure to be in
   that set. The plan's own tests must be green; the exclusion expires when RD-06 lands.
-  **Recorded 2026-12-01 17:50**: all 37 cases in `scripts/codeops_file_size.spec.test.mjs`;
-  `npm run verify` = 1180 tests, 1143 pass, 37 fail, every failure inside that file.
+  **Recorded 2026-12-01 19:10**: all 37 cases in `scripts/codeops_file_size.spec.test.mjs`;
+  `npm run verify` = 1251 tests, 1214 pass, 37 fail, every failure inside that file.
 
 ## Test Slices & Groups
 
@@ -71,12 +71,12 @@ fake `gh`/`git` first on `PATH`; "today" and paths are deterministic.
 | ST-14 | `issue create` with a fingerprint on a closed issue; no match; a timed-out create then a retry; the same on a fork whose provenance label was dropped | `created: false` + match, no create call; one create with `--body-file`; retry returns `created: false` via the label-agnostic union | RD-07 FR-9, AC-6; AR #21; PF-003 |
 | ST-15 | A 750-character body whose last line is the fingerprint; `issue find --payload` | the full-body scan finds it; the `issue list` display is 500 and `truncated`; `issue get` returns the full body | RD-07 FR-13/FR-16; AR #14; PF-019 |
 | ST-16 | Fork upstream read-only; create returns the issue without the provenance label; a later `issue find` and a create retry | `labelsDropped` per label, warning, `labelsApplied: false`; the full-body marker fallback and the label-agnostic union find it | RD-07 FR-9/FR-13; AR #21; PF-003 |
-| ST-17 | `issue close 7 --reason duplicate` with `--duplicate-of 3`; without a target; a duplicate-of #7 | pass `--duplicate-of`; write `Duplicate of #3`; missing/self → `invalid-input`; FR-13 follows one hop and stops a self/repeat | RD-07 FR-8/FR-13; AR #17 |
+| ST-17 | `issue close 7 --reason duplicate` with `--duplicate-of 3`; without a target; a duplicate-of #7; a retry after the close landed but the comment did not; a marker stored in a comment | pass `--duplicate-of`; write `Duplicate of #3`; missing/self → `invalid-input`; the retry posts the missing comment; FR-13 follows a body or comment marker one hop and stops a self/repeat with a warning | RD-07 FR-8/FR-13; AR #17 |
 | ST-18 | `issue update` with a title, body, labels; a full body replacement; a title-only change | title create-only; body/labels update; exactly one fingerprint line; title change → `invalid-input` | RD-07 FR-8; AR #25; PF-018 |
-| ST-19 | `issue comment` timed out (exit 4) then retried; close already closed; reopen already open; pin already pinned | no duplicate comment (marker/exact-body); close/reopen/pin `changed: false`; no second mutation | RD-07 FR-3/FR-9; AR #32; PF-012 |
+| ST-19 | `issue comment` timed out (exit 4) then retried; an issue with 150 comments and the marker last; close already closed; reopen already open; pin already pinned | no duplicate comment (marker/exact-body, including beyond the first comment page); close/reopen/pin `changed: false`; the pin path uses `gh issue pin` and treats "already pinned" as a no-op; no second mutation | RD-07 FR-3/FR-9; AR #32; PF-012 |
 | ST-20 | `issue search --title "parser"` over open and closed issues; a title containing an email/path | items include both states; local matching on the scrubbed/normalized title; cap/truncated; no search API call | RD-07 FR-8; AR #24; PF-015 |
 | ST-21 | `issue find --title` on argv; `issue find --payload` | argv rejected; payload form works; no title on argv | RD-07 FR-8; AR #26 |
-| ST-22 | `label list` with 45 labels; `advisory draft` with a valid payload (`medium`, `package`/`patched_versions`), a publication field, a 403, a 404, and a timed-out create | all 45 labels; draft POST only with the API field names; publication field → `invalid-input`; 403 → `permission-denied` + `SECURITY.md`; 404 → `not-found`; retry returns `existing: true` from the draft list | RD-07 FR-11/FR-22; AR #22, #23; PF-005 |
+| ST-22 | `label list` with 45 labels; `advisory draft` with a valid payload (`medium`, `package`/`patched_versions`), a publication field, a 403 on the POST and on the draft listing, a 404, a same-payload retry, and a corrected-severity retry | all 45 labels; draft POST only with the API field names; publication field → `invalid-input`; 403 → `permission-denied` + `SECURITY.md`; 404 → `not-found`; the same-payload retry returns `existing: true` with `ghsaId`; the corrected-severity retry creates a new draft | RD-07 FR-11/FR-22; AR #22, #23; PF-005 |
 | ST-41 | `issue link --parent 10 --child 12`; an already-linked child; a non-numeric child | `gh issue edit 10 --add-sub-issue 12`; `changed: true`; already linked → `changed: false`; non-numeric → `invalid-input` | RD-07 FR-8; 03-02; PF-012 |
 | ST-42 | `label create --name codeops --color ff0000 --payload <file with description "deploy token=…">`; an existing label | the payload description is scrubbed; created; existing → warning + `created: false` | RD-07 FR-11; AR #21; PF-012 |
 | ST-43 | `issue reopen` on a closed issue and an already-open issue; a timed-out reopen retry | `changed: true` / `changed: false`; the retry reconciles from the state | RD-07 FR-8; AR #32; PF-012 |

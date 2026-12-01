@@ -48,6 +48,30 @@
 | SA-013 | 3 | MAJOR | log/control-characters | fixed |
 | SA-014 | 3 | MINOR | error-containment | fixed |
 | SA-015 | 3 | MINOR | archive/bounds | fixed |
+| RV-032 | 3 | MAJOR | pipeline/display-cap | fixed |
+| RV-033 | 3 | MINOR | log/header-controls | fixed |
+| RV-034 | 3 | MAJOR | log/strip-order | fixed |
+| RV-035 | 3 | MINOR | checks/pagination | fixed |
+| RV-036 | 3 | MINOR | log/carriage-return | fixed |
+| RV-037 | 3 | MINOR | scrub/nested-edits | fixed |
+| RV-032P | 2 | MAJOR | comment/retry-scan | fixed |
+| RV-033P | 2 | MAJOR | close/comment-retry | fixed |
+| RV-034P | 2 | MAJOR | pin/endpoint | fixed |
+| RV-035P | 2 | MAJOR | duplicate/comment-follow | fixed |
+| RV-036P | 2 | MINOR | state-reason | fixed |
+| RV-037P | 2 | MINOR | advisory/identity | fixed |
+| RV-038P | 2 | MINOR | create/match | fixed |
+| RV-039P | 2 | MINOR | issue-read/pr-filter | fixed |
+| RV-040P | 2 | MINOR | link/pagination | fixed |
+| RV-041P | 2 | MINOR | duplicate/warning | fixed |
+| RV-042P | 2 | MINOR | update/idempotency | fixed |
+| RV-043P | 2 | MINOR | advisory/precheck-hint | fixed |
+| RV-044P | 2 | MINOR | search/empty-needle | fixed |
+| RV-045P | 2 | MINOR | duplication | fixed |
+| SA-016 | 2 | MAJOR | advisory/marker | fixed |
+| SA-017 | 2 | MINOR | comment/retry-cap | fixed |
+| SA-018 | 2 | MINOR | allowlist/dot-segments | fixed |
+| SA-019 | 2 | MINOR | link/pagination | fixed |
 
 The Phase 1 security audit's single major finding was the quoted-credential bypass in the scrub
 detector (SA-001); the eight minor findings were adjacent robustness defects in the same choke

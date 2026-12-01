@@ -475,8 +475,9 @@ describe("lookup and allowlist internals", () => {
         },
       }),
     })
-    const selfMatch = run(fixture, self, ["issue", "find", "--payload", payload]).json().result
-    assert.equal(selfMatch.match.number, 7)
+    const selfEnvelope = run(fixture, self, ["issue", "find", "--payload", payload]).json()
+    assert.equal(selfEnvelope.result.match.number, 7)
+    assert.match(selfEnvelope.warnings.join("\n"), /self-reference/)
   })
 
   it("should search the labeled and unlabeled listings before creating", () => {
