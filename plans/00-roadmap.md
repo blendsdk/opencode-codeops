@@ -3,8 +3,8 @@
 > **Feature-Set**: opencode-codeops
 > **Status**: In Progress
 > **Created**: 2026-10-04
-> **Last Updated**: 2026-12-01 19:10
-> **Progress**: 6 / 11 (55%)
+> **Last Updated**: 2026-12-01 20:30
+> **Progress**: 7 / 11 (64%)
 > **CodeOps Artifact Schema**: 1
 
 ## Legend
