@@ -1,9 +1,9 @@
 # Task T-10: Restore the 2.x process and back-port the quality-neutral 3.x changes (4.0.0, part A)
 
 > **Type**: Task (lightweight) · **CodeOps Artifact Schema**: 1
-> **Progress**: 7/8 tasks (88%)
+> **Progress**: 8/8 tasks (100%)
 > **Reasoning**: high — replaces every shipped protocol; verified by a line-by-line diff against v2.8.1
-> **Last Updated**: 2026-12-01 11:52
+> **Last Updated**: 2026-12-01 12:36
 
 ## Objective
 
@@ -26,6 +26,6 @@ follow the full 2.x process separately.
 - [x] T-10.5 Back-port compaction place-keeping and the `mark` command (no single-document parsing) ✅ (completed: 2026-12-01 11:52)
 - [x] T-10.6 Back-port `/enhance` (README note says 4.0.0) ✅ (completed: 2026-12-01 11:52)
 - [x] T-10.7 Close T-08 lean delivery as withdrawn and record the reason ✅ (completed: 2026-12-01 11:52)
-- [ ] T-10.8 Gate: line-by-line diff against `v2.8.1` shows only the back-ports; `npm run verify`; map check; installer dry run; `agent-pipeline-reviewer` review
+- [x] T-10.8 Gate: line-by-line diff against `v2.8.1` shows only the back-ports; `npm run verify`; map check; installer dry run; `agent-pipeline-reviewer` review ✅ (completed: 2026-12-01 12:36; diff vs v2.8.1 = back-ports only; verify 1106/1106; pipeline + correctness reviews: 7 minor findings fixed)
 
 **Verify**: `npm run verify`

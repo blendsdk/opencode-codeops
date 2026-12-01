@@ -26,7 +26,7 @@
 | T-07 | Specialist awareness: visible checks, proposal split, analyze-project coverage | — | [specialist-awareness](specialist-awareness/99-execution-plan.md) | Done | ✅ | 2026-10-09 | — |
 | T-08 | Lean delivery: far fewer tokens, steps, and verification tasks per standard feature (measured per lever) | — | [lean-delivery](lean-delivery/99-execution-plan.md) | Deferred | ⏸️ | 2026-12-01 11:52 | withdrawn in 4.0.0 (quality first; reverted by T-10) |
 | T-09 | The /enhance command: improve a question or research prompt, then run it | — | [enhance-command](enhance-command/99-execution-plan.md) | Done | ✅ | 2026-11-28 12:17 | — |
-| T-10 | Restore the 2.x process and back-port the quality-neutral 3.x changes (4.0.0 part A) | — | [restore-2x](restore-2x/99-execution-plan.md) | Executing | 🔄 | 2026-12-01 11:52 | — |
+| T-10 | Restore the 2.x process and back-port the quality-neutral 3.x changes (4.0.0 part A) | — | [restore-2x](restore-2x/99-execution-plan.md) | Done | ✅ | 2026-12-01 12:36 | — |
 | REQ-ANALYZE-AGENTS | Active specialist discovery: the analyze-agents skill with durable evidence | — | [analyze-agents](analyze-agents/00-index.md) | Done | ✅ | 2026-10-09 | T-07 |
 | REQ-LIVE-TASK-SIDEBAR | Live CodeOps task progress in the sidebar — foundation slices 0–1 (counting fix + TUI spike) | — | [live-task-sidebar](live-task-sidebar/00-index.md) | Done | ✅ | 2026-10-10 | — |
 | REQ-LIVE-TASK-PROGRESS | Live CodeOps task progress in the sidebar — the full feature (slice 2: progress tool, live state, sidebar view, exec-plan reporting) | — | [live-task-progress](live-task-progress/00-index.md) | Done | ✅ | 2026-10-10 20:39 | — |
