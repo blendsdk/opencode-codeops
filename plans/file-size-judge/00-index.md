@@ -1,7 +1,7 @@
 # File-Size Judge Implementation Plan
 
 > **Feature**: File size becomes an assessment signal judged by the `assess-file-size` skill, with a committed registry of verdicts
-> **Status**: Planning Complete — preflight passed
+> **Status**: Complete — executed and verified (2026-12-01)
 > **Created**: 2026-12-01
 > **Implements**: RD-06
 > **CodeOps Artifact Schema**: 1
