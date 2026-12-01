@@ -80,8 +80,10 @@ After the layout branch and the discovery toggle, on **any successful interactiv
 **step 0** refuses a symlinked/non-directory `codeops/` or a symlinked config before any write.
 Validate the existing config next. If it exists and is valid, leave it unchanged and report it; if
 it is invalid, stop with its errors and change nothing. When it is absent, build the strict-default
-payload and write it through `write-config --create` (validated, contained, atomic). Order: create `codeops/features/` → write the config → write the roadmap → write the marker **last**.
-A failed earlier step leaves no marker, so the repo never looks half-set-up. No merge is attempted.
+payload and write it through `write-config --create` (validated, contained, atomic). Order: validate
+the existing config → create `codeops/features/` → write a fresh config → write the roadmap →
+write the marker **last**. A failed earlier step leaves no marker, so the repo never looks
+half-set-up. No merge is attempted.
 
 ### Migration layout
 

@@ -37,6 +37,6 @@
 | RV-006 | 4 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
 | RV-007 | 4 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
 | RV-008 | 4 | MINOR | skills/setup-codeops/migration.md | fixed |
-| RV-009 | 4 | MINOR | CHANGELOG.md | accepted |
+| RV-009 | 4 | MINOR | CHANGELOG.md | accepted — top section per plan; release inserts above it |
 | RV-010 | 4 | MINOR | scripts/discovery-toggle.mjs | fixed |
 | RV-011 | 4 | MINOR | scripts/discovery-toggle.mjs | fixed |
