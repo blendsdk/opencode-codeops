@@ -232,7 +232,8 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and re
 
 ## Phase 5: Acceptance
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: 30a607b979dda00fd2a2b51ab9376f19835a64e3
+> **Expected modification set**: `codeops/file-size-decisions.md`, `plans/file-size-judge/99-execution-plan.md`, `plans/file-size-judge/05-findings.md` · scope: strict
 > **Reasoning**: medium — manual end-to-end run of finished work and a self-application pass over the plan's own files
 
 ### Step 5.1: Acceptance
