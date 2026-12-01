@@ -75,44 +75,15 @@ SR (domain-specialist-reviewer), each numbered `XX-NNN`. Every finding-producing
 
 | Condition | Effect |
 |-----------|--------|
-| No structured profile | Strict defaults: every non-trivial executed phase's diff gets one correctness review, at the time its plan's verification tier sets (below) |
+| No structured profile | Strict defaults: one correctness review for every non-trivial executed phase |
 | `quality.independentReview: false` | Allowed only outside strict mode; announce that routine independent review is disabled. This never disables a required Complexity Escalation Gate challenger after an escalation is detected. |
-| Independent review on | Post-phase quality review covers **all executed phases and task mini-plans** (whole-task diff), at the time the verification tier sets; trivial tasks are never reviewed |
-| Docs-only diff | Phase reviewer still runs (immediately, or in the completion review when the phase is carried forward); security/perf auditors skip — the skip is logged, never silent |
-| `critical` tier (also: no tier line, or an unknown value) | Every non-trivial phase is reviewed when it ends |
-| `standard` tier | One review round per plan: a phase is reviewed when it ends only if it is risk-tagged; otherwise it is marked `carried forward`. At plan completion — before the plan is reported done, finally pushed, or released — the completion review covers every carried-forward phase as one cumulative diff |
+| Independent review on | Post-phase quality review runs for **all executed phases and task mini-plans** (whole-task diff); trivial tasks are never reviewed |
+| Docs-only diff | Phase reviewer still runs; security/perf auditors skip — the skip is logged, never silent |
 | Security risk tags active | Security auditor dispatches once per phase with the union of applicable checklists and supersedes the reviewer's security lens |
 | Performance-critical tag + code diff | Performance auditor dispatches and supersedes the reviewer's performance lens |
 
 Supersession exists so the same ground is never reviewed twice at different depths: a dedicated
 agent replaces the reviewer's matching add-on lens for that phase.
-
-The verification tier changes **when** a diff is reviewed, never **whether** it is reviewed: the
-completion review satisfies the strict defaults for every carried-forward phase. The tier table
-lives in [spec-first-ordering.md](spec-first-ordering.md) §Verification tiers.
-
-## Finding calibration
-
-These rules apply to every finding raised in exec-plan's post-phase review — by the correctness
-reviewer, every auditor, and every specialist reviewer — at every verification tier. Preflight
-audits keep their own rules. exec-plan applies this section again when it merges findings.
-
-1. **Test-gap severity.** A missing or thin test is 🟡 MINOR — unless an ST-case or acceptance
-   criterion has no test at all, which is 🟠 MAJOR.
-2. **Not findings.** Report none of these:
-   - an issue in code outside the changed lines and the code that directly calls, or is called
-     by, them;
-   - anything the project's linter, formatter, or type checker reports;
-   - a guard for a hypothetical scenario that neither the requirements nor an active security or
-     risk checklist covers;
-   - a test that re-proves behavior an existing test already proves;
-   - a style preference that no written rule states.
-3. **Quoted rule.** A `standards` finding quotes the text of the written rule it relies on.
-   Without a quote it is not a `standards` finding.
-4. **Machinery routing.** A remedy that would add a test harness, validator, gate, guard
-   framework, or other verification support code is not a fix task. Raise it as a complexity
-   escalation under the Complexity Escalation Gate in
-   [zero-ambiguity-gate.md](zero-ambiguity-gate.md).
 
 ## Dispatch packets & header
 
@@ -135,13 +106,12 @@ or response content.
 
 | Agent | Packet contents (the agent receives nothing else and must need nothing else) |
 |-------|------------------------------------------------------------------------------|
-| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts (a `standard` plan: the relevant approved `D-n` rows), the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, the `Finding calibration` section, verify command + last result |
-| phase-reviewer in `Mode: refute` | `Mode: refute` as the first packet-body line after the header; the phase diff; the 🔴/🟠 findings to challenge, verbatim; the ST-cases or acceptance criteria and requirements they cite (when any are cited); the `Finding calibration` section; the refute output contract (one row per finding: `<ID> — Confirmed \| Downgraded → <severity> \| Refuted — <evidence file:line>`) |
-| plan-task-executor, plan-task-executor-opus | Phase task + Deliverable + Verify lines, governing spec/ST/AR excerpts (a `standard` plan: the phase's `AC-n` rows and the relevant `D-n` rows), original goal + smallest viable design, relevant approved complexity PF/RV excerpts, target paths, scope mode (`strict` or `explore`), confirmed scope baseline, phase baseline tree, task and gate verify commands, the phase-report contract |
+| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts, the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, verify command + last result |
+| plan-task-executor, plan-task-executor-opus | Phase task + Deliverable + Verify lines, governing spec/ST/AR excerpts, original goal + smallest viable design, relevant approved complexity PF/RV excerpts, target paths, scope mode (`strict` or `explore`), confirmed scope baseline, verify command |
 | spec-test-author | Spec excerpts + test cases, planned interface signatures from the plan documents, test framework/conventions, the FORBIDDEN implementation-file list, verify command (expected RED) |
 | preflight-auditor | The artifact under audit + ONE assigned cluster — a dimension cluster in `preflight-audit` mode or a category cluster in `coverage-hunt` mode — + original goal + smallest viable design + relevant approved complexity AR/PF/RV excerpts + scope mode (`strict` or `explore`) + confirmed scope baseline |
-| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; the `Finding calibration` section; verify command + last result; the specialist brief excerpt |
-| domain-specialist-executor | Phase task + Deliverable + Verify lines; governing spec/ST/AR excerpts (a `standard` plan: the phase's `AC-n` and relevant `D-n` rows); original goal + smallest viable design; target paths; scope mode + confirmed baseline; verify command; the specialist brief excerpt |
+| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; verify command + last result; the specialist brief excerpt |
+| domain-specialist-executor | Phase task + Deliverable + Verify lines; governing spec/ST/AR excerpts; original goal + smallest viable design; target paths; scope mode + confirmed baseline; verify command; the specialist brief excerpt |
 | design-challenger | Problem + candidate options, **without** the parent's preferred choice (per `_shared/recommendation-hardening.md`) |
 | codebase-scout | The factual questions, search hints, and the facts-only contract |
 
@@ -172,8 +142,7 @@ specialist falls back to a complete dynamic packet with the fallback reported.
   diff — never a third pass.
 - **Scout:** ≤3 codebase-scout dispatches per skill run, enforced by the dispatching parent.
 - **Challenger:** caps live in `_shared/recommendation-hardening.md` and apply unchanged.
-- **Specialist dispatch:** limited to the roles listed in the plan's `## Specialist Agents` table
-  (`00-index.md`, or a `standard` plan's single document);
+- **Specialist dispatch:** limited to the roles listed in the plan's `## Specialist Agents` table;
   no additional fan-out.
 
 ## Model, effort, and agent resolution
@@ -193,4 +162,4 @@ order above is unchanged.
 
 Use `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/install_agents.py" --project . --roles ...` to create optional project agents. Generated agent files carry a CodeOps marker. The installer owns only marked files and preserves every hand-authored file. Use `--check` to detect missing or stale generated agents and `--dry-run` to preview changes. Project specialists are generated with `--custom <role>` from `codeops/specialists/<role>.md` and indexed into `AGENTS.md` with `--sync-agents-md`; their routing policy may also set `reasoning`.
 
-Dynamic packets are the correctness baseline. If a named agent is missing or a model pin is unavailable, spawn a generic subagent with the complete packet; run inline only when the host offers no subagents. Report the fallback and preserve required reviewer independence, sandbox intent, and every ambiguity/readiness/verification gate.
+Dynamic packets are the correctness baseline. If a named agent is missing or a model pin is unavailable, spawn a generic subagent with the complete packet or run inline. Report the fallback and preserve required reviewer independence, sandbox intent, and every ambiguity/readiness/verification gate.

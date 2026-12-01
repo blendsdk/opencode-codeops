@@ -10,7 +10,6 @@ import {
   ensureSessionTmpDir,
 } from "../bin/lib/tmp-hygiene.mjs"
 import {
-  buildCompactionNote,
   createCodeOpsProgress,
   registerCodeOpsProgressTool,
 } from "../bin/lib/codeops-progress.mjs"
@@ -20,7 +19,6 @@ import {
   registerDiscoveryTools,
 } from "../bin/lib/discovery-tools.mjs"
 import { resolveDataDir } from "../bin/lib/discovery-store.mjs"
-import { registerEnhanceCommand } from "../bin/lib/enhance-command.mjs"
 import {
   appendEffortTrace,
   applyEffort,
@@ -307,18 +305,8 @@ export default Plugin.define({
       event.system.push({ type: "text", text: standardsText })
     })
 
-    // When this session owns an unfinished CodeOps run, the compaction request
-    // also carries a short note naming the plan, phase, and task, so the summary
-    // keeps the run's place and the agent re-reads the plan instead of trusting
-    // memory. A failure here never blocks compaction: the standards are already in.
     await ctx.session.hook("compaction", (event) => {
       event.system.push({ type: "text", text: `${STANDARDS_HEADING}\n\n${standardsText}` })
-      try {
-        const note = buildCompactionNote(progress.snapshot(), event.sessionID)
-        if (note !== null) event.system.push({ type: "text", text: note })
-      } catch {
-        warnContentFree("Could not build the CodeOps compaction note.")
-      }
     })
 
     // ---------------------------------------------------------------------
@@ -517,20 +505,6 @@ export default Plugin.define({
       }
     } catch {
       warnContentFree("Could not register the codeops progress tool.")
-    }
-
-    // ---------------------------------------------------------------------
-    // /enhance: improve a question or research prompt, then run it. The
-    // command registers behind feature-detection; a host without the command
-    // API simply has no /enhance.
-    // ---------------------------------------------------------------------
-    try {
-      const registered = await registerEnhanceCommand(ctx)
-      if (!registered) {
-        warnContentFree("The /enhance command is unavailable in this OpenCode build.")
-      }
-    } catch {
-      warnContentFree("Could not register the /enhance command.")
     }
 
     // ---------------------------------------------------------------------

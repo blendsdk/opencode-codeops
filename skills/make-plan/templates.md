@@ -15,70 +15,6 @@ plans/<feature-name>/
 └── 99-execution-plan.md
 ```
 
-A `standard`-tier plan is one document instead — see the next section.
-
----
-
-## Standard single-document plan
-
-At the `standard` tier make-plan writes only `plans/<feature-name>/99-execution-plan.md` (nested:
-`codeops/features/<f>/plans/<plan>/99-execution-plan.md`). It owns everything the 00–07 set would:
-the goal, the decisions, the acceptance criteria (which are the spec cases), and the tasks. Cite
-`D-n` and `AC-n` instead of `AR-n` and `ST-n`; restate nothing.
-
-```markdown
-# Plan: [Feature Name]
-
-> **CodeOps Artifact Schema**: 1
-> **Implements**: [RD-NN | <feature>/RD-NN | REQ-…]
-> **Verification tier**: standard — [one-line reason]
-> **Progress**: 0/[N] tasks (0%)
-> **Last Updated**: [YYYY-MM-DD HH:MM]
-
-## Goal
-
-[The requested outcome in two or three sentences.]
-
-**Smallest viable design:** [the direct solution, reusing named existing patterns]
-
-**Out of scope:** [what this plan deliberately leaves out]
-
-## Specialist Agents
-
-[`None — <evidence>`, or a table: | Phase | Role | Why |]
-
-## Decisions
-
-| # | Decision | Answer | Source |
-|---|---|---|---|
-| D-1 | [the question] | [the answer] | User, [date] \| recommended, accepted [date] |
-
-Runtime ambiguities are added as `(runtime)` rows; a complexity approval carries the full approval
-evidence from the shared gate. A deferral names what is deferred and who approved it.
-
-## Acceptance criteria
-
-| # | Given / when | Then | Phase |
-|---|---|---|---|
-| AC-1 | [input or situation] | [observable result] | 1 |
-
-Each AC is a specification test case (3–8 per phase). Error paths and edge cases appear here only
-when the user or the requirement names them.
-
-## Tasks
-
-### Phase 1 — [Name]
-
-> **Verify (gate)**: `[project verify command]`
-
-- [ ] 1.1.1 Write the spec tests for AC-1..AC-3 in `[feature].spec.test.[ext]` and confirm they fail
-- [ ] 1.1.2 Implement [component] — [file(s)] (per D-2; never cite D-n or AC-n in code comments)
-- [ ] 1.1.3 Implement [component] — [file(s)]; run the phase's spec tests and confirm they pass
-```
-
-The execution-rules block, the Review and Verification balance phase-header lines, and the
-task-size rules are the same as in the `99-execution-plan.md` template below.
-
 ---
 
 ## Reference, don't restate (NON-NEGOTIABLE)
@@ -111,7 +47,6 @@ excerpt at dispatch time — excerpting for a handoff packet is not restatement)
 > **Status**: Planning Complete
 > **Created**: [Date]
 > **Implements**: RD-NN, RD-NN   (one or more RD identifiers; feature-qualify in nested layout)
-> **Verification tier**: [standard|critical] — [one-line reason; see `../../_shared/spec-first-ordering.md` §Verification tiers]
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -380,12 +315,17 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
 
 ### Coverage Goals
 
-- Every ST-case and acceptance criterion has at least one test. Do not set percentage coverage
-  targets by default; at the `critical` tier a plan may record percentage targets as an AR
-  decision.
+| Code type | Target |
+| --------- | ------ |
+| Core business logic | 90% |
+| Supporting modules / services | 80% |
+| UI / glue / configuration | 60% |
+
 - Test names state behavior: `should [expected behavior] when [condition]`.
 - Integration tests cover key workflows when applicable. E2E tests cover complete feature behavior
   when feasible; otherwise record `N/A` and the concrete reason instead of building a new harness.
+- Adjust targets per project in `01-requirements.md` (an AR-referenced decision) — never
+  silently.
 
 ## Test Slices & Groups (optional)
 
@@ -479,7 +419,7 @@ recorded manual/external/N/A acceptance reason.
 - [ ] Specification tests written BEFORE implementation
 - [ ] Specification tests verified to FAIL before implementation (red phase)
 - [ ] All specification tests pass after implementation (green phase)
-- [ ] Implementation tests written (at the `standard` tier: only the error paths and edge cases the specification names)
+- [ ] Implementation tests written for edge cases and internals
 - [ ] All unit / integration / E2E tests pass
 - [ ] No regressions in existing tests
 - [ ] Test coverage meets goals
@@ -526,17 +466,19 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 > The task checkboxes in the phase sections below are the **single source of truth** for
 > progress. Every task line appears exactly once in this document. The executing agent MUST:
 >
-> 1. **Record every transition with one call** — `codeops_plan.py mark --plan <this plan's
->    folder> --task <id> --state implemented` on implementation (`[~]`), `--state done` on verify
->    pass (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes
->    the timestamped status suffix, refreshes the Progress header and Last Updated stamp (only
->    `[x]` counts as complete), and prints the progress bar — never batch or hand-edit updates.
-> 2. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
->    first, else the first `[ ]` task. The plan lifecycle is `Ready`, `Executing`, `Done`, or
->    `Blocked`, derived from these markers.
+> 1. **On implementation:** mark the task `[~]` with a timestamp —
+>    `- [~] 1.1.1 Task description ⏳ (implemented: YYYY-MM-DD HH:MM)`
+> 2. **On verify pass:** promote it to `[x]` —
+>    `- [x] 1.1.1 Task description ✅ (completed: YYYY-MM-DD HH:MM)`
+> 3. **Update the Progress header** (`> **Progress**: X/Y tasks (Z%)`) and the Last Updated
+>    stamp after EVERY task — never batch updates. Only `[x]` counts as complete.
+> 4. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
+>    first, else the first `[ ]` task.
+> 5. **On blocker:** mark the task `[!]` and append `Blocked: <short reason>` on the same line.
+>    The plan lifecycle is `Ready`, `Executing`, `Done`, or `Blocked`, derived from these markers.
 >
-> Failure to keep the marks current means progress is invisible after crashes, context resets, or
-> session handoffs.
+> Timestamps come from `date '+%Y-%m-%d %H:%M'` — never invented. Failure to keep the marks
+> current means progress is invisible after crashes, context resets, or session handoffs.
 
 ---
 
@@ -544,8 +486,6 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill from a temporary-index snapshot of
 > committed, staged, unstaged, and untracked phase-start state)_
-> **Review**: _(recorded by the exec-plan skill: `reviewed <YYYY-MM-DD HH:MM>` or `carried forward`)_
-> **Verification balance**: _(recorded by the exec-plan skill: `<T> test / <P> product lines (<R>:1)`)_
 > **Lenses**: [add-on lenses — include this line only when the target repo carries a quality
 > profile; informational: activation stays profile-driven]
 > **Reasoning**: [advisory level — `low`, `medium`, `high`, `xhigh`, or `max`, with a one-line
@@ -609,16 +549,13 @@ Phase 2
 
 ## Specification-First Task Ordering (NON-NEGOTIABLE)
 
-Every feature implementation phase in `99-execution-plan.md` MUST follow the specification-first
-ordering — `spec tests → red phase → implement → green phase → impl tests → verify` — defined ONCE
-in **[../../_shared/spec-first-ordering.md](../../_shared/spec-first-ordering.md)**. Read it before
-authoring the execution plan; it carries the step structure, the verification tiers, the
-compressed small-feature form, the prohibited/required lists, and the immutable-oracle rule.
-Generated plans must reference `07-testing-strategy.md` ST-cases in spec-test tasks. The red phase
-is a distinct verification task at the `critical` tier; at the `standard` tier it runs inside the
-spec-test task, the green check runs inside the phase's last implementation task, and the phase's
-`**Verify (gate)**` line (or its single `**Verify**` line) is the gate — no separate green-phase or
-gate-verification task.
+Every feature implementation phase in `99-execution-plan.md` MUST follow the three-step
+specification-first ordering — `spec tests → red phase → implement → green phase → impl tests →
+verify` — defined ONCE in **[../../_shared/spec-first-ordering.md](../../_shared/spec-first-ordering.md)**.
+Read it before authoring the execution plan; it carries the full step structure, the compressed
+small-feature form, the prohibited/required lists, and the immutable-oracle rule. Generated plans
+must reference `07-testing-strategy.md` ST-cases in spec-test tasks and include a distinct
+red-phase verification task.
 
 ---
 

@@ -15,12 +15,7 @@ session summary template, and error handling.
 4. Determine the starting point: a `[~]` task is resumed FIRST — re-read its partial-completion
    note, re-run verification, then promote it to `[x]` or continue fixing. Otherwise start at the
    first `[ ]` task.
-5. **Dispatched-phase resume:** a dispatched phase records no marks until its report returns, so a
-   phase whose `Phase baseline tree` is recorded, whose tasks show no marks, and whose snapshot
-   diff against that tree is not empty was interrupted mid-run. Reconcile before re-dispatching:
-   show the user the changed files and ask whether to keep the partial diff (pass it to the new
-   executor as the starting state) or discard it.
-6. **Resume spot-check:** before building on prior work, confirm the most recent `[x]` task's
+5. **Resume spot-check:** before building on prior work, confirm the most recent `[x]` task's
    named files actually exist (branch switches and reverts happen). If they don't, flag the drift
    to the user before continuing.
 
@@ -37,9 +32,8 @@ If the execution plan can't be loaded cleanly, **STOP** and handle as follows:
 
 ### Artifact schema check
 
-Read `00-index.md` (when the plan has one) and `99-execution-plan.md`. A current plan declares one
-or more RDs on its `> **Implements**:` line — in `00-index.md`, or in the header of a `standard`
-single-document plan — and uses `[ ]`, `[~]`, `[x]`, and `[!]` as its complete task-state
+Read `00-index.md` and `99-execution-plan.md`. A current plan declares one or more RDs on its
+`> **Implements**:` line and uses `[ ]`, `[~]`, `[x]`, and `[!]` as its complete task-state
 vocabulary. A legacy `CodeOps Skills Version` stamp or no schema stamp triggers a read-only
 upgrade assessment. Do not execute a legacy plan merely because its task checkbox shape can be
 parsed; the user must approve migration or explicitly accept the recorded compatibility risk.
@@ -93,30 +87,26 @@ profile the session writes the spec tests itself; specification-first ordering i
 either way.
 
 Task completion is **two-stage**: `[~]` = implemented (crash-safe progress mark), `[x]` = verified
-complete. The per-task loop below is how an **inline** phase runs. A **dispatched** phase (§Execution
-mode) runs it inside the executor; the parent records every mark from the phase report and resumes
-an interrupted phase by the dispatched-phase rule in Step 1. For each task, in order:
+complete. For each task, in order:
 
 1. Run the **minimum-sufficient checkpoint** before editing. Compare the intended work with the
-   original goal, established project patterns, relevant approved complexity AR/PF/RV decisions (a
-   `standard` plan: the approved `D-n` rows),
+   original goal, established project patterns, relevant approved complexity AR/PF/RV decisions,
    and the smallest viable implementation. If it triggers the Complexity Escalation Gate in
    `_shared/zero-ambiguity-gate.md`, mark the task `[!]`. For a T-NN mini-plan, preserve the current
    diff without marking it verified and switch to the full standalone-plan path before dispatching
    the challenger, presenting the packet, or accepting a decision; its
-   `00-ambiguity-register.md` owns the decision. A `standard` single-document plan does not switch:
-   it runs the challenger and packet in place and records the decision in its `## Decisions` table.
-   For a full plan, dispatch the required blind
+   `00-ambiguity-register.md` owns the decision. For a full plan, dispatch the required blind
    challenger, present the complete visible stop packet, and wait for explicit user approval.
    Auto-design, auto-commit, or a generic finding ruling cannot approve the larger option.
 2. Implement the task following the technical specifications. **The code and doc comments you
    write must never reference the plan, requirements, `codeops/`, or any RD/AR/task ID** — those
    files are ephemeral; the shipped code must stand on its own (per the standards' Documentation
    ban). Restate any rationale you drew from the plan in plain language instead.
-3. **🚨 Immediately update `99-execution-plan.md`** — `mark --state implemented` (§Update
-   procedure; the progress report for this moment goes in the same step). Do this before running
-   verification or anything else — if the session crashes now, the implementation progress is
-   preserved and the resume session knows the task still needs verification.
+3. **🚨 Immediately update `99-execution-plan.md`** — mark the task `[~]` with a timestamp
+   (`- [~] 1.1.1 … ⏳ (implemented: YYYY-MM-DD HH:MM)`, timestamp via `date '+%Y-%m-%d %H:%M'`)
+   and update the Progress header. Do this before running verification or anything else — if the
+   session crashes now, the implementation progress is preserved and the resume session knows the
+   task still needs verification.
 4. Run verification, with output captured per the **Verify-output capture rule** below. Use the
    task command for a normal task: the plan's validated `**Task verify**` line, or the map's
    `task` gate with `--baseline <phase-baseline-tree>` and `--include <declared-spec-file>` for
@@ -130,16 +120,22 @@ an interrupted phase by the dispatched-phase rule in Step 1. For each task, in o
    - **PASS** → before promoting, run the **documentation-standard self-check** below on the files
      this task changed. Missing documentation and leaked plan references are invisible to
      build+test, so a green verify is NOT sufficient — the self-check is a hard part of the
-     done-criterion. Only when it is clean, promote with `mark --state done` (optionally
-     `--note "<short evidence>"`). Its output is the single `Progress: […] X/Y tasks (Z%)` line:
-     present it in the next commentary update. This display is required after every `[x]`
-     promotion; never estimate it or count `[~]` as complete.
+     done-criterion. Only when it is clean,
+     promote the mark to `[x]` with a completion timestamp
+     (`- [x] 1.1.1 … ✅ (completed: YYYY-MM-DD HH:MM)`).
+     Immediately derive and show the user the current task progress from the selected plan directory:
+
+     ```bash
+     python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" --root . --plan "<selected-plan-directory>" --progress-bar
+     ```
+
+     Present the command's single `Progress: […] X/Y tasks (Z%)` line in the next commentary update.
+     This read-only display is required after every `[x]` promotion; never estimate it or count
+     `[~]` as complete.
    - **FAIL** → the mark STAYS `[~]`. Fix the implementation and re-verify; promote only on pass.
      A task is never `[x]` with a failing verify.
 
-   **Documentation-standard self-check (NON-NEGOTIABLE, before every `[x]`).** In a dispatched
-   phase, the executor's documentation gate plus the parent's spot-check of the reported changed
-   files (the plan-reference grep below) satisfies this check. Read the changed
+   **Documentation-standard self-check (NON-NEGOTIABLE, before every `[x]`).** Read the changed
    code as a junior developer and confirm:
 
    - every public, exported, or external-facing class, interface, method, function, property, type,
@@ -160,7 +156,7 @@ an interrupted phase by the dispatched-phase rule in Step 1. For each task, in o
 
    ```bash
    git diff --name-only | xargs grep -nEI \
-     -e '\b(RD|AR|PA|PF|HR|GATE|AC|ST|ADR|DEF|D)-[0-9]+' \
+     -e '\b(RD|AR|PA|PF|HR|GATE|AC|ST|ADR|DEF)-[0-9]+' \
      -e '\b(codeops|plans|requirements)/[[:alnum:]._/-]*' 2>/dev/null
    ```
 
@@ -175,9 +171,7 @@ an interrupted phase by the dispatched-phase rule in Step 1. For each task, in o
    introduced architectural changes (new components, data entities, API endpoints, integrations,
    or infrastructure), perform an incremental techdocs update via the techdocs skill.
 8. Continue until all tasks are complete. OpenCode auto-compacts context, so there is no
-   manual context-threshold handling — just keep going. Before reporting the plan done, making the
-   final push, or handing off for release, run the **completion review** (below) for every phase
-   still marked `carried forward`.
+   manual context-threshold handling — just keep going.
 
 ### Post-phase quality step (profile-gated)
 
@@ -185,44 +179,12 @@ Runs after a phase's last task verifies — and after a T-NN mini-plan's work ve
 whole-task diff. Activation rules, packets, supersession, and caps are defined in
 `_shared/quality-profile.md`; this section owns the order of operations:
 
-1. **Determine activation and timing.** Strict defaults review every non-trivial phase's diff, at
-   the time the plan's verification tier sets. Adaptive mode may explicitly disable independent
-   review; announce that choice. Trivial tasks are never reviewed. A docs-only diff →
-   phase-reviewer only, and the auditor skip is logged — never silent.
-   - **Verification balance (report-only).** Classify every file in the phase's review diff (the
-     snapshot diff in step 2) and count its lines:
-
-     | Class | Paths |
-     |---|---|
-     | Test | `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.*`, `*Test.*`, `*_spec.*`; any path with a `test/`, `tests/`, `__tests__/`, `spec/`, or `fixtures/` segment; files matched by a test map's test globs |
-     | Excluded | CodeOps artifacts under `plans/`, `requirements/`, and `codeops/`; lockfiles (`*.lock`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`); generated `dist/` and `build/` directories |
-     | Product | Every other changed file — Markdown counts as product |
-
-     Record `> **Verification balance**: <T> test / <P> product lines (<R>:1)` in the phase header
-     and in the phase summary, where T and P are added lines and R = T / P with one decimal (`n/a`
-     when P is 0). At `critical` the balance is report-only: it never blocks, never asks, and never
-     changes a gate result. At `standard`, a phase above 1:1 (R above 1.0) stops before the phase
-     closes: present the STOP packet — the test and product line counts, the largest test
-     additions, and the smallest change that brings the phase back to 1:1 — and wait for the user's
-     decision to keep the tests (with a recorded reason) or trim them; record it as a row in the
-     plan's decision owner. When the diff is unavailable, record
-     `> **Verification balance**: unavailable — <reason>` and review the phase now. This command counts the file conventions above (add a test map's globs by judgment):
-
-     ```bash
-     python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_worktree_snapshot.py" diff --root . \
-       --baseline <phase-baseline-tree> | awk '/^diff --git /{f=$0; sub(/^diff --git "?a\/.* "?b\//,"",f); sub(/"$/,"",f); h=1; c=(f~/^(plans|requirements|codeops)\//||f~/(^|\/)(dist|build)\//||f~/(\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/)?"x":((f~/(^|\/)(test|tests|__tests__|spec|fixtures)\//||f~/(\.test\.|\.spec\.|_test\.|_spec\.|Test\.)/||f~/(^|\/)test_/)?"t":"p"); next} h&&/^(\+\+\+|---) /{next} /^@@/{h=0} /^\+/{a[c]++} /^-/{d[c]++} END{printf "test=%d product=%d changed=%d\n", a["t"], a["p"], a["p"]+d["p"]}'
-     ```
-   - Read the tier from the `> **Verification tier**:` line in `00-index.md`, or in the plan's own
-     header for a single-document plan. A plan with no tier line, or with an unknown value, is
-     `critical`; say so once in the run summary.
-   - `critical`: review the phase now.
-   - `standard`: one review round per plan — the completion review below, with its refute pass.
-     Review a phase now only when it is risk-tagged; otherwise write
-     `> **Review**: carried forward` in its phase header and skip steps 2–6 for this phase.
+1. **Determine activation.** Strict defaults review every non-trivial phase. Adaptive mode may
+   explicitly disable independent review; announce that choice. Trivial tasks are never reviewed.
+   A docs-only diff → phase-reviewer only, and the auditor skip is logged — never silent.
 2. **Dispatch in parallel:** the correctness reviewer, every risk-selected auditor (security,
    financial integrity, concurrency, performance, semantics, or migration), and any specialist
-   reviewer listed in the plan's `## Specialist Agents` table (`00-index.md`, or a `standard`
-   plan's single document), each with the dispatch header on
+   reviewer listed in the plan's `## Specialist Agents` table, each with the dispatch header on
    line 1 of its prompt and its packet (`_shared/quality-profile.md`)
    Create the review diff with:
 
@@ -233,39 +195,23 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
 
    This includes committed, staged, unstaged, and newly created files while excluding changes that
    existed at phase start.
-3. **Merge, calibrate, and refute findings** (RV/SA/PE/SR).
-   - **Scope.** Before merging, apply `_shared/scope-expansion-control.md`: a necessary correction
-     or blocking uncertainty remains a finding, while an optional remediation is omitted in strict
-     scope or moved to a separate `SE-*` proposal in exploration mode. A finding ruling never
-     chooses `Keep`.
-   - **Calibrate.** Apply the `Finding calibration` section of `_shared/quality-profile.md`: drop
-     every finding it lists as not a finding, with a one-line note each, and adjust test-gap
-     severities.
-   - **Refute.** If any 🔴 CRITICAL / 🟠 MAJOR finding remains — of any prefix, at every tier —
-     dispatch one refute pass per review round, so at most one per phase — the completion review
-     sends a single pass for its cumulative diff: a fresh correctness reviewer in `Mode: refute` with the
-     packet from `_shared/quality-profile.md`, on a different model than the finding reviewers when
-     routing offers one. Each finding comes back `Confirmed`, `Downgraded → <severity>`, or
-     `Refuted`. If the refute dispatch fails, or a finding gets no row, that finding counts as
-     `Confirmed`; a reply with no rows at all is reported as "refuter out of date or failed". The
-     refuter raises no new findings, and a refutation is never itself refuted.
-   - **Present** the findings in severity-grouped batches (reuse the preflight skill's batch
-     pacing). In normal mode, `Confirmed` 🔴 CRITICAL / 🟠 MAJOR findings — and findings
-     downgraded to 🟠 — PAUSE execution for the user's ruling in ALL commit modes; a finding
-     downgraded to 🟡 is report-only. `Refuted` findings do not pause: list them under "Refuted"
-     with the refuter's evidence. The user may reinstate any refuted finding at any time; a
-     reinstated finding is handled as `Confirmed`. With active auto-design, an eligible technical
-     fix may be selected and recorded, but risk may never be waived and a critical/major finding is
-     never dismissed silently; reserved decisions pause for the user. 🟡 MINOR findings are
-     report-only.
-   - **Escaped complexity.** First dispatch the blind design challenger and then use the complete
-     visible packet from `_shared/zero-ambiguity-gate.md`. Explicit approval of the named larger
-     machinery resolves the finding without a code change. Choosing the smaller design, revision,
-     or deferral stays blocked until the code changes and passes re-review. For a T-NN mini-plan,
-     stop before presenting or accepting a complexity decision: mark the task `[!]`, preserve the
-     diff without marking it verified, and switch to the full standalone-plan path. The new
-     `00-ambiguity-register.md` owns the packet and decision. Resume only after that plan's gates
-     pass. A `standard` single-document plan records the decision in its `## Decisions` table.
+3. **Merge findings** (RV/SA/PE/SR) and present them in severity-grouped batches (reuse the
+   preflight skill's batch pacing). In normal mode, 🔴 CRITICAL / 🟠 MAJOR findings PAUSE
+   execution for the user's ruling in ALL commit modes. With active auto-design, an eligible
+   technical fix may be selected and recorded, but risk may never be waived and a critical/major
+   finding may never be dismissed automatically; reserved decisions pause for the user. 🟡 MINOR
+   findings are report-only.
+   Before merging, apply `_shared/scope-expansion-control.md`: a necessary correction or blocking
+   uncertainty remains a finding, while an optional remediation is omitted in strict scope or
+   moved to a separate `SE-*` proposal in exploration mode. A finding ruling never chooses `Keep`.
+   For escaped complexity, first dispatch the blind design challenger and then use the complete
+   visible packet from `_shared/zero-ambiguity-gate.md`. Explicit approval of the named larger
+   machinery resolves the finding without a code change. Choosing the smaller design, revision, or
+   deferral stays blocked until the code changes and passes re-review.
+   For a T-NN mini-plan, stop before presenting or accepting a complexity decision: mark the task
+   `[!]`, preserve the diff without marking it verified, and switch to the full standalone-plan
+   path. The new `00-ambiguity-register.md` owns the packet and decision. Resume only after that
+   plan's gates pass.
 4. **Record decisions durably** in the plan's findings ledger after each ruling batch. The ledger
    is `plans/<plan>/05-findings.md` (flat) or
    `codeops/features/<f>/plans/<plan>/05-findings.md` (nested), created lazily on first use, with a
@@ -273,9 +219,7 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
    `| Finding | Phase | Severity | Area | Ruling |` — finding ids use the review prefixes
    `RV-`/`SA-`/`PE-`/`SR-` (for example `RV-001`), followed by the phase number,
    `CRITICAL`/`MAJOR`/`MINOR`, a path or domain token, and
-   `fixed`/`accepted`/`deferred`/`dismissed`/`refuted`/`downgraded` — `downgraded` only for a
-   finding the refute pass downgraded to 🟡; a finding downgraded to 🟠 is recorded at its new
-   severity with the user's ruling; identifiers and area tokens only, never prose. Task
+   `fixed`/`accepted`/`deferred`/`dismissed`; identifiers and area tokens only, never prose. Task
    mini-plans keep their ledger in their own plan folder. When the user approves larger machinery,
    also append a `Technical (complexity escalation)` runtime AR with every approval-evidence field
    required by the shared gate; the RV finding references that AR.
@@ -283,22 +227,11 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
    fix was applied, dispatch ONE re-review scoped to the fix diff — never a third pass. A fix
    the re-review still rejects is reported. Normal mode returns the ruling to the user; active
    auto-design may select one eligible technical correction, but cannot waive the finding.
-6. **Record review evidence** in the plan or its review report, and write
-   `> **Review**: reviewed <YYYY-MM-DD HH:MM>` in the header of every phase this review covered
-   (after the rulings and any re-review). Optionally record a content-free review outcome, then
-   proceed to the next phase.
+6. **Record review evidence** in the plan or its review report, optionally record a content-free
+   review outcome, then proceed to the next phase.
 
 A dispatch that fails or dies mid-loop is reported — the phase completes UNreviewed only on the
 user's explicit say-so.
-
-**Completion review.** At plan completion — before reporting the plan done, making the final push,
-or handing off for release — run steps 2–6 once on a cumulative diff that covers every phase still
-marked `carried forward`, starting from the earliest such phase's baseline tree, then mark each
-covered phase `reviewed`. This applies whatever the size or triviality of the last phase. Per-task
-pushes (`--auto-commit`, or ask-commit "commit and push") do not trigger it. If the earliest
-baseline object no longer exists, start from the earliest carried-forward baseline that still
-exists and report the gap. A run that stops early names every phase still `carried forward` in its
-session summary.
 
 ### Outcome evidence (opt-in)
 
@@ -336,8 +269,7 @@ pass/fail gating are unchanged — and the temp log is read-only evidence, never
 ### Zero-Ambiguity During Execution
 
 If you encounter any implementation detail, behavioral question, edge case, or design choice not
-covered by the plan documents or the plan's decision owner (`00-ambiguity-register.md`, or a
-`standard` plan's `## Decisions` table), first record it and mark affected
+covered by the plan documents or `00-ambiguity-register.md`, first record it and mark affected
 tasks `[!]` with `Blocked: <short reason>` until the owning artifact is resolved.
 
 First determine whether the discovery is an ambiguity inside authorized scope, a necessary
@@ -351,9 +283,8 @@ they are silent in strict scope or use the Scope Expansion Register during explo
 3. **Obtain authority.** Wait for the user's explicit decision when normal mode or reserved
    authority applies. An auto-design resolution must include the policy's complete provenance.
 4. **Record** it in `00-ambiguity-register.md` with the next sequential AR number, tagged
-   `(runtime)` in the Category column, and update the register header to note items added during
-   execution — in a `standard` single-document plan, as the next `D-n` row tagged `(runtime)` in its
-   `## Decisions` table (never create a register file for it).
+   `(runtime)` in the Category column. Update the register header to note items added during
+   execution.
 5. **Only then** update affected plan artifacts, confirm direct entry checks still pass, and
    resume implementation using the authorized decision.
 
@@ -366,49 +297,35 @@ visible stop packet come from `_shared/zero-ambiguity-gate.md`. Record an approv
 
 ---
 
-## Execution mode — phase-scoped dispatch
+## Execution mode — inline first (routing-aware)
 
-Route by PHASE, not by task. The primary session keeps the plan, the decisions, and one short
-summary per phase; the edits and tool output of a phase live in a fresh context that ends with it.
+When `codeops/codeops.json` carries routing policy (see the setup-routing skill), route by PHASE,
+not by task, and prefer inline unless isolation, independence, context control, or a capability
+match materially improves the result:
 
-1. **Dispatch every phase of three or more tasks** to a fresh executor with the phase packet below
-   — at both tiers. A `standard` phase runs on the `executor` role; a `critical` phase runs on the
-   session model, unless routing explicitly pins the `demanding-executor` role, whose pin then
-   wins. Routing picks a role's model and reasoning level; it never keeps a phase of three or more
-   tasks inline. When the phase has `[spec-author]` tasks, the parent dispatches the spec-test
-   author first and confirms the red state from its report, then dispatches the rest of the
-   phase.
-2. **Run a phase of fewer than three tasks inline** (§Inline phases).
+1. **Inline for tightly coupled work.** Keep the primary agent responsible for decisions, durable
+   state, plan/roadmap updates, and work whose tasks share substantial context.
+2. **Dispatch bounded phases.** Use an executor role for a self-contained phase when a fresh
+   context, different capability/effort, or isolation from the decision conversation is useful.
 3. **Parallelize only independent work.** Read-heavy reconnaissance and independent reviews are
    preferred candidates. Parallel writes require disjoint ownership and an explicit merge plan.
-4. **Select reviewers by risk.** Every non-trivial phase's diff gets correctness review, at the
-   time the plan's verification tier sets; add security,
+4. **Select reviewers by risk.** Every non-trivial phase gets correctness review; add security,
    financial-integrity, concurrency, performance, semantics, or migration reviewers from tags.
-
-**The phase report.** The executor returns one structured report and nothing else: for each task,
-its id, the files changed, the verify command it ran with its one-line result (`PASS` with the
-test count, or `FAIL` with the log path), and any blockers; then deviations from the packet and
-open questions. The parent keeps a summary of at most ten lines per phase — never the transcript.
 
 **The phase packet.** When a phase IS dispatched, the parent composes the packet; the executor
 receives nothing else and must not need anything else:
 
 - the phase's task lines, Deliverables, and Verify lines verbatim from `99-execution-plan.md`;
-- the relevant excerpts of the governing `03-XX` spec documents (the excerpts, not filenames; a
-  `standard` plan has none);
-- the applicable ST-cases from `07-testing-strategy.md`, or the phase's `AC-n` rows from a
-  `standard` plan's `## Acceptance criteria`;
-- the AR decisions — or a `standard` plan's relevant `D-n` rows — that bear on the phase and any
-  relevant approved complexity PF/RV decisions (quoted entries, not whole reports);
-- the original goal and smallest viable design from `00-index.md` or the single document's
-  `## Goal`, or the session-derived legacy
+- the relevant excerpts of the governing `03-XX` spec documents (the excerpts, not filenames);
+- the applicable ST-cases from `07-testing-strategy.md`;
+- the AR decisions that bear on the phase and any relevant approved complexity PF/RV decisions
+  (quoted entries, not whole reports);
+- the original goal and smallest viable design from `00-index.md`, or the session-derived legacy
   baseline when the plan predates that section;
 - the scope mode (`strict` or `explore`) and confirmed product scope baseline; missing or invalid
   scope context fails closed to strict mode. Missing or invalid original-goal or smallest-design
   context blocks dispatch;
-- the target file paths, the phase baseline tree, and the task and gate verify commands;
-- the phase-report contract (§The phase report), so a generic fallback subagent returns the same
-  report;
+- the target file paths and the project's verify command;
 - the phase's reasoning marker line (`[codeops-effort: <level>]`), resolved from the run's forced
   `--auto-effort=<level>` level, else the phase's `Reasoning:` suggestion; omitted when neither
   exists.
@@ -436,8 +353,7 @@ commentary, for example `Dispatch: executor — reasoning: medium (phase suggest
 `— reasoning: high (routing default)`, or `— inherited`. Reporting is observational; it never
 gates a dispatch.
 
-**Inline phases.** When a phase runs inline (fewer than three tasks, or the host-without-subagents
-fallback):
+**Inline phases.** When a phase runs inline (the default):
 
 1. Print `Suggested reasoning: <level> — <reason>` before the phase's first task when the phase
    header carries the line.
@@ -449,12 +365,11 @@ fallback):
    session level unchanged.
 4. When `$CODEOPS_TMPDIR` is empty or the helper fails, print an advise-only note and continue.
 
-**Division of labor.** The PARENT — never the executor — records progress: the executor never edits
-`99-execution-plan.md`, the roadmap, or the findings ledger. The executor implements task-by-task,
-runs verify per the Verify-output capture rule, and returns the phase report. From the report the
-parent calls `mark --state implemented` and, for each task whose verify passed (trust the reported
-result and spot-check it), `mark --state done`; it then runs the phase gate itself, computes the
-verification balance from the phase's snapshot diff, and runs the post-phase step.
+**Division of labor.** The PARENT — never the executor — updates `99-execution-plan.md`
+(two-stage marks), the Progress header, and the roadmap. The executor implements task-by-task,
+runs verify per the Verify-output capture rule, and reports per task. Mark `[~]` as the executor
+reports each implementation; verify (or trust the executor's verify run and spot-check it);
+promote to `[x]` on pass.
 
 **Blocker path.** On ambiguity, missing packet context, or a failing SPEC test, the executor
 stops and returns a blocker report. The parent then runs the zero-ambiguity loop above with the
@@ -464,8 +379,8 @@ the shared policy. The parent re-dispatches with the enriched packet. An executo
 user directly, widens delegated authority, or guesses.
 
 **Missing-executor guard.** If a named role is unavailable, spawn a generic subagent with the
-complete packet and report it. Run a phase of three or more tasks inline only when the host offers
-no subagents at all, and report that too. The protocol's guarantees hold either way.
+complete packet or run the phase inline and report why. Dispatch is an optimization — the
+protocol's guarantees hold either way.
 
 ---
 
@@ -496,30 +411,19 @@ agent crashes during verify or commit, the plan already reflects exactly how far
 
 ### Update procedure
 
-Record every transition with one call — the `codeops_progress` report for that moment (§Progress
-Reporting) goes in the same step, as a parallel tool call:
+1. On implementation: change `[ ]` → `[~]` with an implemented-timestamp in the plan's task
+   list — the **phase checkbox lists** (3.3.0 format) or the **Master Progress Checklist**
+   (legacy format); on verify pass: promote `[~]` → `[x]` with a completion timestamp.
+2. Update the Progress counter in the header (e.g., `3/12 tasks (25%)`) — only `[x]` tasks count
+   as complete.
+3. Update the Last Updated timestamp (obtain timestamps via `date '+%Y-%m-%d %H:%M'` — never
+   invent them).
 
-```bash
-python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <plan-dir> --task <id> \
-  --state implemented|done|blocked [--note "<short evidence or reason>"]
-```
-
-1. On implementation: `--state implemented` (`[ ]` → `[~]`); on verify pass: `--state done`
-   (`[~]` → `[x]`); on a blocker: `--state blocked --note "<reason>"` (`[!]`, the visible reason
-   the parser requires).
-2. `mark` takes the timestamp from the system clock, replaces the task's status suffix, refreshes
-   the header Progress counter (only `[x]` counts) and the Last Updated stamp, and prints the
-   progress bar. It touches only the counted task line — never fenced or quoted examples — and
-   repeating a transition changes nothing. No separate `date`, hand edit, or progress-bar step.
-3. The same call serves a legacy (≤3.2.0) plan: its **Master Progress Checklist** lines are the
-   plan's counted task lines (its phase sections carry task tables), so `mark` edits exactly them.
-
-Task mark formats (what `mark` writes):
+Task mark formats:
 
 ```markdown
 - [~] 1.1.1 Task description ⏳ (implemented: YYYY-MM-DD HH:MM)
 - [x] 1.1.1 Task description ✅ (completed: YYYY-MM-DD HH:MM)
-- [!] 1.1.1 Task description 🚫 (Blocked: <reason>; YYYY-MM-DD HH:MM)
 ```
 
 ### Native progress mirror (visibility aid)
@@ -546,7 +450,7 @@ Never suggest an upgrade on format grounds (AR-5, plans/plan-token-efficiency).
 
 ### Hard gate
 
-Before running verification you MUST have already marked the task `[~]` (via `mark`). Before
+Before running verification you MUST have already marked the task `[~]` with a timestamp. Before
 committing, proceeding to the next task, ending a session, or presenting a session summary, the
 task's final state MUST be recorded truthfully — `[x]` (with timestamp) only if its verify passed,
 otherwise still `[~]` — with the progress counter and Last Updated stamp current.
@@ -577,8 +481,7 @@ Report at these moments; `plan` is the plan folder name, and every call carries 
 | Waiting (before pausing for an explicit user decision) | `{ plan, activity: "waiting" }` |
 | Run done (all tasks complete) | `{ plan, activity: "done" }` |
 
-One call per listed moment, no other calls (noise control); a moment that coincides with a `mark`
-transition is reported in the same step as that call. A reporting failure or a host without
+One call per listed moment, no other calls (noise control). A reporting failure or a host without
 the tool never blocks, delays, or changes any step.
 
 ---
@@ -614,7 +517,6 @@ the tool never blocks, delays, or changes any step.
 - [ ] Phase X, Task X.X.X: [description]
 - [ ] Phase Y: [phase description]
 
-**Carried forward:** [phases still awaiting the completion review | none]
 **Execution Plan Updated:** ✅ `99-execution-plan.md` reflects all completed work
 **Verification:** [Status — e.g., "All tests passing", "Build successful"]
 **Commit Mode:** [ask-commit | no-commit | auto-commit]
@@ -652,9 +554,8 @@ A deviation is by definition territory the plan doesn't cover — route it by ma
 - **Material deviation** (different approach, different files, different behavior than the plan
   specifies): run the Zero-Ambiguity loop above — STOP, present the deviation with options in
   normal mode, or apply active auto-design to an eligible technical choice and escalate a reserved
-  choice. Record the authorized resolution in `00-ambiguity-register.md` tagged `(runtime)` (a
-  `standard` plan: a `(runtime)` `D-n` row in its `## Decisions` table) and update the task
-  description. If it changes artifacts outside the selected plan, obtain approval
+  choice. Record the authorized resolution in `00-ambiguity-register.md` tagged `(runtime)` and
+  update the task description. If it changes artifacts outside the selected plan, obtain approval
   for the exact expanded modification set before editing, then continue.
 - **Mechanical correction** (typo'd path, renamed symbol, an import the plan forgot): note it in
   the execution plan and continue — no user round-trip needed.

@@ -15,14 +15,9 @@ Commit using the `git-commit` skill (commit only) or the `git-commit` skill in p
 
 | Mode | Flag | Behavior |
 |------|------|----------|
-| **Ask (default)** | *(no flag)* or `--ask-commit` | After each verified task (a dispatched phase: after the phase), ask the user whether/how to commit. |
+| **Ask (default)** | *(no flag)* or `--ask-commit` | After each verified task, ask the user whether/how to commit. |
 | **No-commit** | `--no-commit` | Never commit, never ask. Pure implementation. The user handles git. |
-| **Auto-commit** | `--auto-commit` | Automatically commit + push via the `git-commit` skill in push mode after each verified task (a dispatched phase: after the phase). No prompts. |
-
-**Dispatched phases commit once.** A phase that runs in an executor (§Execution mode in
-execution-protocol.md) lands all its task diffs together, so it commits once — after every task is
-`[x]` and the phase gate passes — with a message that lists the task ids. Per-task commits apply to
-inline phases.
+| **Auto-commit** | `--auto-commit` | Automatically commit + push via the `git-commit` skill in push mode after each verified task. No prompts. |
 
 The commit step is only triggered when ALL of these are true:
 
@@ -37,8 +32,8 @@ verified), or the mode is `--no-commit`.
 **Quality-loop interaction (profile-gated).** When the repo's quality profile activates the
 post-phase quality step (see [execution-protocol.md](execution-protocol.md)), fixes accepted
 from review findings are committed as **follow-up commits** under the same rules as task
-commits. A `Confirmed` 🔴 CRITICAL / 🟠 MAJOR finding, or one the refute pass downgraded to 🟠,
-pauses execution for the user's ruling in EVERY mode — auto-commit automates the git operation, never the ruling.
+commits. A 🔴 CRITICAL / 🟠 MAJOR finding pauses execution for the user's ruling in EVERY
+mode — auto-commit automates the git operation, never the ruling.
 
 ---
 
@@ -88,8 +83,8 @@ When `--no-commit` is specified:
 When `--auto-commit` is specified:
 
 - ✅ After each verified task, automatically commit + push via the `git-commit` skill in push mode.
-- ✅ No prompts — fully automated. **Exception:** a quality-gate pause (a `Confirmed` 🔴/🟠 finding,
-  or one downgraded to 🟠, from the post-phase quality step) still stops for the user's ruling; auto-commit resumes after it.
+- ✅ No prompts — fully automated. **Exception:** a quality-gate pause (🔴/🟠 finding from the
+  post-phase quality step) still stops for the user's ruling; auto-commit resumes after it.
 - ✅ Follow the commit message format below.
 - ✅ End-of-plan: changes are already committed per-task — no additional commit action needed.
 
