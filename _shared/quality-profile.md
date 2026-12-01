@@ -120,6 +120,9 @@ the agent creates temporary files only under that root and deletes its own befor
 `_shared/workspace-hygiene.md`). A parent never deletes a subagent's artifacts while its dispatch
 is still in flight.
 
+A stored row is `current` when `measure` reports `current`; a stale row is reported by `measure` as
+`assess`, which is what the packet shows. A reviewer never re-measures to decide.
+
 ## Project specialists
 
 A project may define specialist roles on top of the catalog (see `_shared/specialist-agents.md`).

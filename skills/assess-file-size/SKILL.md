@@ -29,7 +29,7 @@ lower than the file's line count.
 ## Procedure
 
 1. **Facts and the project rule.** Run
-   `"${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" measure --root . <path>`, where `<path>`
+   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" measure --root . <path>`, where `<path>`
    is repository-relative. Read the project's `AGENTS.md` for a file-size rule **before** stopping.
    An `excluded` file → report `Excluded: <value>` and stop; record nothing. If a project maximum
    applies and the file exceeds it, continue even when `measure` says `under-threshold` or
@@ -61,7 +61,7 @@ lower than the file's line count.
 6. **Split preview.** Name the new files, the moved symbols, the resulting imports, and confirm
    that the original module's public import surface still resolves. No file is touched.
 7. **Record.** Run
-   `"${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" record --root . --path <path> --verdict
+   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" record --root . --path <path> --verdict
    <verdict> [--reason <text>]`. A keep-whole always passes its one-line reason; a split needs no
    reason. A split with no matching row is a successful no-op. Never pass an `under-threshold` or
    `excluded` file to `record`, even when a project maximum drove the verdict. Standalone records

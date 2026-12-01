@@ -175,7 +175,7 @@ Runs after the phase's last task verifies and before the quality step's activati
 commit mode and every quality profile. A T-NN mini-plan runs it after its work verifies, on the
 whole-task diff; never for trivial tasks.
 
-1. Run `"${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" changed --root . --baseline
+1. Run `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" changed --root . --baseline
    <phase-baseline-tree>`. Files with status `assess`, and files over a project maximum in
    `AGENTS.md` even when `current` or `under-threshold`, go to the judge; other `current`,
    `under-threshold`, and `excluded` files do not. Documentation and configuration files are

@@ -23,3 +23,7 @@
 | SR-P3-1 | 3 | MINOR | scripts/file-size-wiring.impl.test.mjs | fixed |
 | SR-P3-2 | 3 | MINOR | scripts/file-size-planning-content.spec.test.mjs | fixed |
 | SR-P3-3 | 3 | MINOR | skills/make-plan/SKILL.md | fixed |
+| SR-P4-1 | 4 | CRITICAL | scripts/file-size-wiring.impl.test.mjs | fixed |
+| SR-P4-2 | 4 | CRITICAL | skills/exec-plan/execution-protocol.md | fixed |
+| SR-P4-3 | 4 | MINOR | plans/file-size-judge | fixed |
+| SR-P4-4 | 4 | MINOR | scripts/file-size-execution-content.spec.test.mjs | fixed |

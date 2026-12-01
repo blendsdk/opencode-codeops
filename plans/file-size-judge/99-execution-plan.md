@@ -141,7 +141,7 @@ install the skill before Phase 4 relies on it.
 ## Phase 3: Planning-side wiring
 
 > **Phase baseline tree**: 0cafd68a37030ec0382593241486ddf2d29708ae
-> **Expected modification set**: `standards/coding-standards.md`, `standards/coding-standards-full.md`, `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md`, `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md`, `scripts/file-size-planning-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
+> **Expected modification set**: `standards/coding-standards.md`, `standards/coding-standards-full.md`, `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md`, `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md`, `scripts/file-size-planning-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json`, `codeops/file-size-decisions.md` · scope: strict
 > **Reasoning**: high — changes the always-injected standard and an agent template whose generated agent must stay byte-identical
 
 Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and regenerated agent).
@@ -187,7 +187,7 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and reg
 ## Phase 4: Execution-side wiring
 
 > **Phase baseline tree**: d0e93d0b24c008fe3b6c3554eb96870760f3b4d1
-> **Expected modification set**: `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md`, `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md`, `agents/correctness-reviewer.md`, `.opencode/agents/agent-pipeline-reviewer.md`, `scripts/file-size-execution-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
+> **Expected modification set**: `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md`, `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md`, `agents/correctness-reviewer.md`, `.opencode/agents/agent-pipeline-reviewer.md`, `scripts/file-size-execution-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json`, `codeops/file-size-decisions.md` · scope: strict
 > **Reasoning**: high — authority rules (reserved split approval) and two regenerated agents
 
 Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and regenerated agents).

@@ -101,7 +101,7 @@ describe("phase-end check", () => {
     assert.ok(content.includes("6. **Phase-end file-size check:**"))
     assert.ok(content.includes("7. **Post-phase quality step"))
     const flattened = content.replace(/\s+/g, " ")
-    assert.match(flattened, /codeops_file_size\.py"? changed --root \. --baseline <phase-baseline-tree>/)
+    assert.match(flattened, /python3 "\$\{CODEOPS_PLUGIN_ROOT\}\/scripts\/codeops_file_size\.py" changed --root \. --baseline <phase-baseline-tree>/)
     assert.match(flattened, /every quality profile/i)
   })
 
@@ -119,8 +119,7 @@ describe("split ruling", () => {
   it("should route a split through a blocked decision task that reserved authority cannot settle", () => {
     const content = flat("skills/exec-plan/execution-protocol.md")
     assert.ok(content.includes("Resolve file-size verdict for"))
-    assert.ok(content.includes("blocked"))
-    assert.ok(content.includes("split proposed"))
+    assert.ok(content.includes("mark it `blocked` with note `split proposed`"))
     assert.ok(content.includes("preview"))
     assert.match(content, /approve/i)
     assert.match(content, /decline/i)
