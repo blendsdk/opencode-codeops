@@ -598,7 +598,10 @@ def _consent_base(root: Path) -> Path:
 
 
 def _consent_key(host: str, owner: str, name: str) -> str:
-    """Build the `<lowercased host>/<owner>/<name>` consent key.
+    """Build the `<normalized host>/<owner>/<name>` consent key.
+
+    The host is lowercased and `www.github.com` folds to `github.com`, so a
+    detection and a direct consent call always name the same repository.
 
     Raises:
         ConfigError: When one identity part is empty or malformed.

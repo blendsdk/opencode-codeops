@@ -21,3 +21,4 @@
 | SA-001 | 2 | MAJOR | scripts/codeops_repo.py | fixed |
 | SA-002 | 2 | MINOR | scripts/codeops_repo.py | fixed |
 | SA-003 | 2 | MINOR | scripts/codeops_repo.py | fixed |
+| RV-006 | 2 | MINOR | scripts/codeops_config.py | fixed |
