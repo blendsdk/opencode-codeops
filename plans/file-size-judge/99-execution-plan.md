@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:12
-> **Progress**: 9/40 tasks (22%)
+> **Last Updated**: 2026-12-01 16:20
+> **Progress**: 16/40 tasks (40%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -97,7 +97,8 @@ updates this table and the total.
 
 ## Phase 2: Judge skill
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: 01bb29a50c1a0dcfad65e3b9f3dec56250ccefab
+> **Expected modification set**: `skills/assess-file-size/SKILL.md`, `README.md`, `_shared/layout-convention.md`, `scripts/file-size-skill-content.spec.test.mjs`, `scripts/file-size-skill-content.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
 > **Reasoning**: medium — one Markdown skill on a finished helper, with fixed evidence and output contracts
 
 ### Step 2.1: Specification tests
@@ -105,17 +106,17 @@ updates this table and the total.
 **Reference**: 07 ST-34 … ST-43, ST-61, ST-62 · 03-02
 **Objective**: Pin the skill's contract.
 
-- [ ] 2.1.1 [spec-author] Write specification tests ST-34 … ST-43, ST-61, ST-62 — `scripts/file-size-skill-content.spec.test.mjs`
-- [ ] 2.1.2 Red phase: run only `scripts/file-size-skill-content.spec.test.mjs`; confirm the cases fail
+- [x] 2.1.1 [spec-author] Write specification tests ST-34 … ST-43, ST-61, ST-62 — `scripts/file-size-skill-content.spec.test.mjs` ✅ (completed: 2026-12-01 16:19)
+- [x] 2.1.2 Red phase: run only `scripts/file-size-skill-content.spec.test.mjs`; confirm the cases fail ✅ (completed: 2026-12-01 16:19)
 
 ### Step 2.2: Implementation
 
 **Reference**: 03-02 · 03-03 §Documentation · AR #3, #7, #11, #14–#16, #22, #24, #25
 **Objective**: The judge skill and its documentation entries.
 
-- [ ] 2.2.1 Write the skill — `skills/assess-file-size/SKILL.md` (03-02 §Frontmatter, §Invocation modes, §Procedure, §Output; the hygiene link)
-- [ ] 2.2.2 Add the skills-table row and the registry path row — `README.md`, `_shared/layout-convention.md` (03-03 §Documentation)
-- [ ] 2.2.3 Green phase: ST-34 … ST-43, ST-61, ST-62 pass, and `scripts/skill-descriptions.spec.test.mjs` passes
+- [x] 2.2.1 Write the skill — `skills/assess-file-size/SKILL.md` (03-02 §Frontmatter, §Invocation modes, §Procedure, §Output; the hygiene link) ✅ (completed: 2026-12-01 16:19)
+- [x] 2.2.2 Add the skills-table row and the registry path row — `README.md`, `_shared/layout-convention.md` (03-03 §Documentation) ✅ (completed: 2026-12-01 16:19)
+- [x] 2.2.3 Green phase: ST-34 … ST-43, ST-61, ST-62 pass, and `scripts/skill-descriptions.spec.test.mjs` passes ✅ (completed: 2026-12-01 16:19)
 
 ### Step 2.3: Implementation tests & hardening
 
@@ -123,8 +124,8 @@ updates this table and the total.
 **Objective**: Keep the skill's commands consistent with the helper, register the tests, and
 install the skill before Phase 4 relies on it.
 
-- [ ] 2.3.1 Write implementation tests: every `codeops_file_size.py` subcommand and flag named in the skill exists in the helper's `--help`; the hygiene link is present — `scripts/file-size-skill-content.impl.test.mjs`
-- [ ] 2.3.2 Add `scripts/file-size-skill-content.spec.test.mjs` and `scripts/file-size-skill-content.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install (`node bin/index.mjs update --project --no-plugin`) and confirm `.opencode/skills/assess-file-size/SKILL.md` exists; phase gate verification
+- [x] 2.3.1 Write implementation tests: every `codeops_file_size.py` subcommand and flag named in the skill exists in the helper's `--help`; the hygiene link is present — `scripts/file-size-skill-content.impl.test.mjs` ✅ (completed: 2026-12-01 16:19)
+- [x] 2.3.2 Add `scripts/file-size-skill-content.spec.test.mjs` and `scripts/file-size-skill-content.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install (`node bin/index.mjs update --project --no-plugin`) and confirm `.opencode/skills/assess-file-size/SKILL.md` exists; phase gate verification ✅ (completed: 2026-12-01 16:20; npm run verify 1175 pass; skill installed)
 
 **Deliverables**:
 - [ ] `skills/assess-file-size/SKILL.md`; README and layout-convention rows
