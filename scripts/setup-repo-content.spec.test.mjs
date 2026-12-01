@@ -85,6 +85,21 @@ function containsAll(text, phrases, label) {
 }
 
 /**
+ * Return the text between two markers.
+ *
+ * @param {string} text - Markdown text.
+ * @param {string} start - Opening marker.
+ * @param {string} end - Closing marker.
+ * @returns {string} The section text.
+ */
+function section(text, start, end) {
+  const from = text.indexOf(start)
+  const to = text.indexOf(end, from + 1)
+  assert.ok(from !== -1 && to !== -1, `the skill must order ${start} before ${end}`)
+  return text.slice(from, to)
+}
+
+/**
  * Fold a skill's `description:` frontmatter value.
  *
  * @param {string} text - Skill Markdown.
@@ -171,6 +186,16 @@ describe("ST-26 skill flow", () => {
     assert.match(text, /write nothing/)
   })
 
+  it("stops only on Azure in detect and resolves an unknown host through the GHE question", () => {
+    const text = skill()
+    const detect = flat(section(text, "**Detect.**", "**Remote choice.**"))
+    assert.match(detect, /Azure support arrives in 4\.1\.0/)
+    assert.doesNotMatch(detect, /no supported provider/)
+    const host = flat(section(text, "**Host / GHE.**", "**Doctor.**"))
+    assert.match(host, /Is this repository on GitHub Enterprise\?/)
+    assert.match(host, /no supported provider was found/)
+  })
+
   it("composes --host and --remote on every rerun and keys consent from the chosen remote", () => {
     containsAll(
       skill(),
@@ -192,12 +217,13 @@ describe("ST-26 skill flow", () => {
     )
   })
 
-  it("builds the complete payload with every repo field", () => {
+  it("builds the complete payload with every repo field and excludes secrets", () => {
     containsAll(
       skill(),
       ["`enabled`", "`provider`", "`host`", "`remote`", "`labels`", "`priorityLabels`", "`pinDashboard`"],
       SKILL,
     )
+    assert.match(flat(skill()), /No payload contains a URL, token, visibility, or issue number/)
   })
 
   it("previews with write-repo --dry-run and writes before it creates labels", () => {
@@ -211,8 +237,12 @@ describe("ST-26 skill flow", () => {
   })
 
   it("writes consent only after a successful config write and skips unknown visibility", () => {
+    const text = skill()
+    const write = text.indexOf("**Write the config.**")
+    const consent = text.indexOf("**Write consent.**")
+    assert.ok(write !== -1 && consent !== -1 && write < consent, "consent must follow the config write")
     containsAll(
-      skill(),
+      text,
       [
         "config write succeeded",
         "skip the consent question",
@@ -221,6 +251,14 @@ describe("ST-26 skill flow", () => {
       ],
       SKILL,
     )
+    const get = text.split("\n").find((line) => line.includes("consent get"))
+    const set = text.split("\n").find((line) => line.includes("consent set"))
+    assert.ok(get && set, "both consent commands must be shown")
+    for (const flag of ["--host", "--owner", "--name"]) {
+      assert.ok(get.includes(flag), `consent get must carry ${flag}`)
+      assert.ok(set.includes(flag), `consent set must carry ${flag}`)
+    }
+    assert.ok(set.includes("--value"), "consent set must carry --value")
   })
 
   it("documents the error rows", () => {

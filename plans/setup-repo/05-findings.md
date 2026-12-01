@@ -22,3 +22,9 @@
 | SA-002 | 2 | MINOR | scripts/codeops_repo.py | fixed |
 | SA-003 | 2 | MINOR | scripts/codeops_repo.py | fixed |
 | RV-006 | 2 | MINOR | scripts/codeops_config.py | fixed |
+| RV-001 | 3 | MAJOR | skills/setup-repo/SKILL.md | fixed |
+| RV-002 | 3 | MAJOR | skills/setup-repo/SKILL.md | fixed |
+| RV-003 | 3 | MINOR | skills/setup-repo/SKILL.md | fixed |
+| RV-004 | 3 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
+| RV-005 | 3 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
+| RV-006 | 3 | MINOR | scripts/setup-repo-content.impl.test.mjs | fixed |

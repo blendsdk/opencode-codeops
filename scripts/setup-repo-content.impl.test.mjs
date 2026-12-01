@@ -60,22 +60,41 @@ describe("setup-repo skill command inventory", () => {
     }
   })
 
-  it("only names flags that a command actually accepts", () => {
+  it("only names flags that a command actually accepts, on the command that takes them", () => {
     const text = readFileSync(SKILL, "utf8")
+    const cases = [
+      [ADAPTER, ["detect"], ["--host", "--remote"]],
+      [ADAPTER, ["doctor"], ["--host", "--remote", "--format"]],
+      [ADAPTER, ["label", "list"], ["--host", "--remote", "--ignore-repo-config"]],
+      [ADAPTER, ["label", "create"], ["--name", "--color", "--payload"]],
+      [HELPER, ["read"], []],
+      [HELPER, ["write-repo"], ["--dry-run", "--create", "--payload"]],
+      [HELPER, ["write-config"], ["--dry-run", "--create"]],
+      [HELPER, ["consent", "get"], ["--host", "--owner", "--name"]],
+      [HELPER, ["consent", "set"], ["--host", "--owner", "--name", "--value"]],
+    ]
+    const outputs = []
+    for (const [script, path, flags] of cases) {
+      const output = help(script, path)
+      outputs.push(output)
+      for (const flag of flags) {
+        assert.ok(output.includes(flag), `${path.join(" ")} must accept ${flag}`)
+      }
+    }
     const named = new Set([...text.matchAll(/--[a-z][a-z-]+/g)].map((match) => match[0]))
-    const outputs = [
-      help(ADAPTER, ["detect"]),
-      help(ADAPTER, ["doctor"]),
-      help(ADAPTER, ["label", "list"]),
-      help(ADAPTER, ["label", "create"]),
-      help(HELPER, ["read"]),
-      help(HELPER, ["write-repo"]),
-      help(HELPER, ["write-config"]),
-      help(HELPER, ["consent", "get"]),
-      help(HELPER, ["consent", "set"]),
-    ].join("\n")
     for (const flag of named) {
-      assert.ok(outputs.includes(flag), `the skill names ${flag}, but no command accepts it`)
+      assert.ok(outputs.join("\n").includes(flag), `the skill names ${flag}, but no command accepts it`)
+    }
+    for (const [command, flags] of [
+      ["consent get", ["--host", "--owner", "--name"]],
+      ["consent set", ["--host", "--owner", "--name", "--value"]],
+      ["label create", ["--name", "--color", "--payload"]],
+    ]) {
+      const line = text.split("\n").find((entry) => entry.includes(`${command} --`))
+      assert.ok(line, `the skill must show ${command} with its flags`)
+      for (const flag of flags) {
+        assert.ok(line.includes(flag), `${command} must show ${flag}`)
+      }
     }
   })
 })

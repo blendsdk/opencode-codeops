@@ -20,8 +20,10 @@ shared config.
 - Adapter: `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" <command> --root .`
 - Config helper: `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" <command> --root .`
 
-Every command prints one JSON object. `ok: false` with `errors` is a stop; show the errors and
-write nothing unless the flow below says the error is repairable.
+Every command prints one JSON object. The adapter prints `{ok, provider, result, error: {code,
+message}, warnings}`; the config helper prints `{ok, errors, ...}`. `ok: false` is a stop: show
+`error.message` and `warnings` for the adapter and `errors` for the helper, and write nothing
+unless the flow below says the error is repairable.
 
 ## Flow
 
@@ -30,8 +32,9 @@ write nothing unless the flow below says the error is repairable.
    `[{name, host, repository}]` (`repository` is `owner/name`), the chosen `issueRemote`,
    visibility, the CLI version, and sign-in state. No remote URLs are returned.
 
-   On Azure, say **Azure support arrives in 4.1.0** and **write nothing**; stop. On GitLab or any
-   other unknown host, say no supported provider was found and write nothing.
+   On Azure, say **Azure support arrives in 4.1.0** and **write nothing**; stop. Any other host
+   continues to the remote and host questions below; the host question decides whether the provider
+   is reachable.
 
 2. **Remote choice.** Compare the remotes on `host/repository`. When `origin` and `upstream`
    disagree, ask which is the issue repository (recommended: `detect`'s choice); otherwise ask
@@ -50,9 +53,10 @@ write nothing unless the flow below says the error is repairable.
 
    Skip the question only when the existing config has `repo.provider: github` and `repo.host`
    and the stored host equals the chosen remote's host (case-insensitive); otherwise ask or
-   confirm. No means no supported provider was found: write nothing and stop. Yes means ask for
-   the bare host (no port), normalize it, and rerun `detect --host <host> --remote <name>`;
-   `--host` implies `provider: github`.
+   confirm. No means no supported provider was found: say so, write nothing, and stop — this keeps
+   the exact GitLab message for a non-GitHub Enterprise host. Yes means ask for the bare host (no
+   port), normalize it, and rerun `detect --host <host> --remote <name>`; `--host` implies
+   `provider: github`.
 
 4. **Doctor.** Run `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" doctor --format
    table --host <host> --remote <remote>` and show the table. A failing `cli-present` or
@@ -84,10 +88,11 @@ write nothing unless the flow below says the error is repairable.
 7. **Other questions.** Ask whether the dashboard issue may be pinned (default no) and whether
    integration is enabled (default yes).
 
-   On a private repository only, read the auto-create consent with `consent get`, show the
-   stored value, and ask whether to change it, recommending **no**. Do not write consent yet.
-   When visibility is unknown, warn and skip the consent question; when integration is
-   disabled, skip it too.
+   On a private repository only, read the auto-create consent with
+   `consent get --host <host> --owner <owner> --name <name>` (the owner and name come from the
+   chosen issue repository), show the stored value, and ask whether to change it, recommending
+   **no**. Do not write consent yet. When visibility is unknown, warn and skip the consent
+   question; when integration is disabled, skip it too.
 
 8. **Build the payload.** Write `$CODEOPS_TMPDIR/repo.json` with exactly `enabled`, `provider`,
    `host` (only for a non-`github.com` host), `remote`, `labels` (all five), `priorityLabels`
@@ -106,13 +111,13 @@ write nothing unless the flow below says the error is repairable.
     agreed). The file is meant to be committed.
 
 11. **Create labels.** Only when integration is enabled, the config write succeeded, and the
-    `label-write` check passed: create the approved missing labels through `label create` with
-    the fixed colours and descriptions and the label's `description` payload. A failure is a
-    warning; the config stands, and capture skips the missing label.
+    `label-write` check passed: create the approved missing labels through
+    `label create --name <label> --color <hex> --payload <file>` with the fixed colours and
+    descriptions. A failure is a warning; the config stands, and capture skips the missing label.
 
 12. **Write consent.** Only if the user changed it and the config write succeeded, run
-    `consent set --value true|false`. A failure is a warning; the config stands. A declined or
-    failed config write leaves consent unchanged.
+    `consent set --host <host> --owner <owner> --name <name> --value true|false`. A failure is a
+    warning; the config stands. A declined or failed config write leaves consent unchanged.
 
 13. **Report.** Show what was written, the labels created or skipped, the consent state, and the
     next step (issue capture arrives with a later change).
