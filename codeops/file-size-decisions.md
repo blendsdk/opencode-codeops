@@ -8,3 +8,6 @@
 | scripts/codeops_file_size.impl.test.mjs | keep-whole | One implementation suite for one helper; the rename, registry, and platform cases share the same fixtures; splitting would duplicate the harness | 543 | 2026-12-01 |
 | scripts/codeops_file_size.py | keep-whole | One CLI helper; measure, changed, and record share the path resolver, registry, and rename map; a split would export internals or duplicate state | 731 | 2026-12-01 |
 | scripts/codeops_file_size.spec.test.mjs | keep-whole | One specification suite for one helper; every case shares the same git fixture, runner, and registry builders, so a split would duplicate the harness | 756 | 2026-12-01 |
+| scripts/codeops_repo.impl.test.mjs | keep-whole | One implementation suite for the same adapter; it shares the fake CLI harness and covers internals that the spec suite deliberately leaves open. | 779 | 2026-12-01 |
+| scripts/codeops_repo.py | keep-whole | One provider adapter is the contract: every command shares one envelope, one allowlist, and one scrub choke point; a split would scatter the security boundary. | 3091 | 2026-12-01 |
+| scripts/codeops_repo.spec.test.mjs | keep-whole | One specification oracle for one adapter; the cases share the fake CLI harness and one test-map group, so a split would duplicate the harness. | 2731 | 2026-12-01 |
