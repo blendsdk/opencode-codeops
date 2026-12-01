@@ -86,9 +86,10 @@ Add `--dry-run` to preview. The script validates the JSON, refuses symlinked `co
 `CODEOPS-PROJECT` block exists. If `AGENTS.md` is absent or has no managed block, the config still
 changes; report that guidance should be refreshed with `analyze-project`.
 
-A fresh scaffold starts enabled. Passing `--disable-discovery` during scaffold turns it off; passing
-`--enable-discovery` is idempotent. Without either flag, an existing project keeps its current
-setting and a fresh scaffold stays enabled.
+A fresh scaffold that writes a new config starts enabled. Passing `--disable-discovery` during
+scaffold turns it off; passing `--enable-discovery` is idempotent. Without either flag, an existing
+project keeps its current setting, and a scaffold that preserves an existing config keeps that
+file's setting.
 
 ## Offer the repository step
 

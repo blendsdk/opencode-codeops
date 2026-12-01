@@ -74,7 +74,9 @@ exit 1; usage errors exit 2; success exits 0.
 `--dry-run` returns the merged object and the action without writing; `--dry-run --create` is
 allowed and creates nothing. An unchanged payload returns `unchanged` and writes nothing. `--create`
 is required to create an absent `codeops/`; without it the command errors with `codeops/ is missing;
-rerun with --create after the user agrees`.
+rerun with --create after the user agrees`. `--create` is create-only for the config file: an
+existing target is refused. `write-config` validates an existing target before replacing it, so an
+invalid file is never overwritten.
 
 ### Write contract (AR #13, #25, #48)
 
@@ -127,6 +129,8 @@ reserializes; AC-7 applies to `write-repo` only.
 | Malformed `repo` | Repairable: the pre-check ignores it; the merged object must validate |
 | Duplicate top-level `repo` (plain or escaped key) | `ERROR: duplicate "repo" key`, no write |
 | Missing `codeops/` without `--create` | `ERROR`, exit 1 |
+| Existing config with `--create` | `ERROR: codeops/codeops.json exists; --create only creates`, no write |
+| Invalid existing config on `write-config` | Schema errors, exit 1, byte-identical file |
 | Symlinked or non-regular `codeops/`/config | `ERROR: config path is not contained`, no write (also for `--dry-run`) |
 | Consent base inside the root | `ERROR`, no write |
 | Consent file malformed | `get` → `ok:false`; `set` refuses |

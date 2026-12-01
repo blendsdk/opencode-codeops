@@ -1,7 +1,7 @@
 # Ambiguity Register: setup-repo and Repository Configuration (RD-08)
 
-> **Status**: ✅ GATE PASSED — all 60 items resolved (59 at the gate; item 60 is a runtime interpretation recorded under `--auto-design`); no silent deferral
-> **Last Updated**: 2026-12-01 22:29
+> **Status**: ✅ GATE PASSED — all 61 items resolved (59 at the gate; items 60–61 are runtime additions recorded under `--auto-design`); no silent deferral
+> **Last Updated**: 2026-12-01 23:40
 > **Requirements register**: RD-08 decisions are owned by `requirements/00-ambiguity-register.md`
 > (cited as `AR-n`: AR-33, AR-49, AR-50, AR-64, AR-65, AR-71, AR-80, AR-89, AR-92, AR-97,
 > AR-106, AR-119, AR-120, AR-124, AR-125). Plan-local rows start at 1 here and are cited as
@@ -69,6 +69,7 @@
 | 58 | Data & state | The consent write can happen before the user confirms the config write | A write consent only after the config write succeeds; a declined or failed write leaves it unchanged / B write it during the questions | ✅ Resolved — A. The preview shows the pending value; a decline or failure leaves consent untouched | ✅ Resolved |
 | 59 | Data & state | A stored `repo.remote` can be dropped on a no-op re-run | A persist it when it differs from the git default (upstream else origin, ignoring `repo.remote`) or when the existing config stores it and the user keeps it / B omit whenever it equals the default | ✅ Resolved — A. A second run must not change the issue repository or drop the field | ✅ Resolved |
 | 60 | Technical (runtime) | The ST-4 table lists `a\\nb` as an invalid remote, but the approved pattern `^[^:/@\\s]+\\Z` accepts a literal backslash; the table and the pattern disagree | A keep the approved pattern and read the entry as an actual newline (already rejected) / B add a backslash to the excluded set | ✅ Resolved — A (AI — delegated by `--auto-design`). A remote name is a git name, not a URL; the value becomes a dict key and one argv element, never a path or shell string. The ST-4 wording now names an embedded or trailing newline explicitly. See the AR-60 note | ✅ Resolved |
+| 61 | Technical (runtime) | The security review proved `write-config` could replace an existing config without validating it, and `--create` did not mean create-only | A validate the existing config before replacement and refuse `--create` on an existing target / B leave the guard to the calling prose | ✅ Resolved — A (AI — delegated by `--auto-design`). Data preservation is a security mechanism inside the approved policy; the toggle, migration, and scaffold callers never pass `--create` for an existing file. The helper is the last line of defense. See the AR-61 note | ✅ Resolved |
 
 ## Coverage Map
 
@@ -206,4 +207,20 @@ Hardening: Not required (low-impact, easily reversible interpretation)
 Policy version: 1
 Root invocation ID: setup-repo-exec-1
 Reopen triggers: A consumer treats the remote as a path or shell fragment, or a real remote name with a backslash breaks a provider call
+```
+
+**AR-61 (runtime, auto-design).**
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: Implementation-level write-safety mechanism inside the approved data-preservation policy
+Objective: Never replace an existing config without validating it
+Decision: `write-config` validates an existing target before replacing it, and `--create` refuses an existing target
+Evidence: The security review reproduced a silent replacement of a valid and of an invalid existing config; the scaffold/migration prose cannot be the only guard
+Rejected alternatives: Leaving the check to the caller prose (reproduced overwrite); a separate force flag (more surface for the same guarantee)
+Strongest counterargument: The scaffold validates first, so the helper check is redundant on the happy path — but it is the last line of defense on every recovery path and costs one validation
+Confidence: High — the helper is the only writer of the committed config
+Hardening: Not required (the security review supplied the reproduction and fix)
+Policy version: 1
+Root invocation ID: setup-repo-exec-1
+Reopen triggers: A caller legitimately needs to replace an invalid existing config without a repair path
 ```

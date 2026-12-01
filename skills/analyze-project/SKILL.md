@@ -41,13 +41,13 @@ description: >-
 
 `analyze-project` accepts `--with-discovery` and `--without-discovery`; passing both flags is a usage error. Existing projects can also use `setup-codeops --enable-discovery` / `--disable-discovery` for the config-only toggle.
 
-Both flags build the complete configuration and write it through the config helper — never by parsing and writing JSON here:
+When a config exists, both flags build the complete configuration and write it through the config helper — never by parsing and writing JSON here:
 
 ```text
 python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" write-config --root . --payload <file>
 ```
 
-Build the complete config, preview it with `--dry-run`, then write it. The helper validates the whole file, refuses a symlinked `codeops/` or config, and writes atomically; an invalid file stops the run with its schema errors and writes nothing (never discard malformed quality, routing, or metrics policy).
+When a config exists, build the complete config, preview it with `--dry-run`, then write it. The helper validates the whole file, refuses a symlinked `codeops/` or config, and writes atomically; an invalid file stops the run with its schema errors and writes nothing (never discard malformed quality, routing, or metrics policy).
 
 - `--with-discovery`: set `discovery.enabled: true`, keeping every other key. When no file exists, build the minimal payload below with the layout resolved from `_shared/layout-convention.md` (`nested` → `codeops`, `flat` → `.`) and write it with `write-config --create`:
   ```json
@@ -58,8 +58,8 @@ Build the complete config, preview it with `--dry-run`, then write it. The helpe
     "discovery": { "enabled": true }
   }
   ```
-  A newly created file always contains the `discovery` object. `--create` is used only for `--with-discovery` when the file is missing.
-- `--without-discovery`: set `discovery.enabled: false`, keeping `chatMaxQuestions` and every other key. When no config exists, change no config and do not pass `--create`; the managed line is simply removed.
+  A newly created file always contains the `discovery` object. `--create` is used only for `--with-discovery`, and only when the `codeops/` directory itself is absent; the config file is created whenever the directory exists.
+- `--without-discovery`: set `discovery.enabled: false`, keeping `chatMaxQuestions` and every other key. When no config exists, write no config at all (do not invoke `write-config`); the managed line is simply removed.
 - **Managed block (derived state).** On every run, including runs with neither flag, render this line immediately after `Specialist coverage:` when `discovery.enabled` is true:
   `- Discovery: enabled — question rounds open in the local Discovery page`
   Keep exactly one copy and replace it in place. On `--without-discovery` remove it by full-line match, including the em dash. Write with the file's dominant line ending. If the `CODEOPS-PROJECT` markers are missing, duplicated, or reversed, stop without writing and name the manual fix. The `CODEOPS-SPECIALISTS` block stays byte-for-byte.

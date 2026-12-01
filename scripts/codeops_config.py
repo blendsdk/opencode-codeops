@@ -553,9 +553,14 @@ def _command_write_config(args: argparse.Namespace) -> Tuple[Dict[str, Any], int
 
     action = "created"
     if target.exists():
+        if args.create:
+            raise ConfigError("codeops/codeops.json exists; --create only creates")
         existing, error, _ = load_config(root)
         if error is not None:
             raise ConfigError(error)
+        errors = validate_config(existing or {})
+        if errors:
+            raise ConfigError(*errors)
         action = "unchanged" if _json_equal(existing, payload) else "updated"
     envelope: Dict[str, Any] = {"ok": True, "action": action, "config": payload, "errors": []}
     if args.dry_run or action == "unchanged":

@@ -24,12 +24,12 @@ front. Those appear lazily when the first RD, plan, or task is authored (AR #5).
    directory, or when `codeops/codeops.json` is a symlink or not a regular file. Never write
    through a link.
 1. Confirm the repo is a git repo (suggest `git init` if not).
-2. Create `codeops/features/` (the empty features dir).
-3. **Validate the existing config.** When `codeops/codeops.json` exists, validate it first. If it
+2. **Validate the existing config.** When `codeops/codeops.json` exists, validate it first. If it
    is valid, leave it unchanged and report it; if it is invalid, stop with its errors and change
    nothing. When it is absent, build the strict-default payload below (including Discovery enabled by default)
    and write it through `codeops_config.py write-config --create` (validated,
    contained, atomic). No merge is attempted.
+3. Create `codeops/features/` (the empty features dir).
 4. Write `codeops/00-roadmap.md` (empty portfolio — see the portfolio template in the `roadmap`
    skill; seed it with zero features and an empty Archived section).
 5. Write `codeops/.codeops.yml` (the marker — `setup-codeops` is its sole writer) last. A failed

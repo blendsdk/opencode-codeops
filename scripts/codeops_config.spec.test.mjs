@@ -641,6 +641,23 @@ describe("codeops_config.py write-config", () => {
     assert.equal(envelope(rejected).ok, false)
     assert.equal(configText(repo), original)
   })
+
+  it("ST-15 — --create refuses an existing config and an invalid existing file is preserved", () => {
+    const repo = gitRepo({ config: configSection(), marker: true })
+    const original = configText(repo)
+    const fresh = payloadFile(configSection({ discovery: { enabled: true } }))
+    const create = run(repo, ["write-config", "--root", ".", "--payload", fresh, "--create"])
+    assert.equal(create.status, 1)
+    assert.match(envelope(create).errors.join(" "), /exists/)
+    assert.equal(configText(repo), original)
+
+    const invalidRepo = gitRepo({ config: configSection({ mode: "loose" }), marker: true })
+    const invalidOriginal = configText(invalidRepo)
+    const replace = run(invalidRepo, ["write-config", "--root", ".", "--payload", fresh])
+    assert.equal(replace.status, 1)
+    assert.match(envelope(replace).errors.join(" "), /mode/)
+    assert.equal(configText(invalidRepo), invalidOriginal)
+  })
 })
 
 describe("codeops_config.py consent", () => {

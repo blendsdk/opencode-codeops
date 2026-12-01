@@ -329,7 +329,7 @@ describe("ST-27 workflow integration", () => {
     const steps = flat(section(text, "## Steps", "## `codeops/codeops.json`"))
     containsInOrder(
       steps,
-      ["codeops/features/", "codeops/codeops.json", "00-roadmap.md", "marker"],
+      ["Validate the existing config", "codeops/features/", "00-roadmap.md", "marker"],
       "scaffold.md steps",
     )
   })
@@ -345,7 +345,15 @@ describe("ST-27 workflow integration", () => {
     const text = flat(read("skills/analyze-project/SKILL.md"))
     containsAll(
       text,
-      ["write-config", "`--dry-run`", "`--create`", "`--without-discovery`"],
+      [
+        "When a config exists",
+        "write-config",
+        "`--dry-run`",
+        "`--create`",
+        "`--without-discovery`",
+        "write no config at all",
+        "do not invoke `write-config`",
+      ],
       "skills/analyze-project/SKILL.md",
     )
   })
@@ -359,6 +367,7 @@ describe("ST-28 session hints", () => {
       const text = flat(read(file))
       assert.ok(text.includes(flat(HINT)), `${file} must carry the exact hint`)
       assert.match(text, /enabled: false/, `${file} must skip the hint when integration is disabled`)
+      assert.match(text, /this session has not shown/, `${file} must limit the hint to once per session`)
     }
   })
 

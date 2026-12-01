@@ -11,9 +11,17 @@
  */
 
 import { spawnSync } from "node:child_process"
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /** The managed AGENTS.md line for an enabled Discovery page. */
@@ -27,7 +35,7 @@ const END_MARKER = "<!-- CODEOPS-PROJECT:END -->"
 const CONFIG_HELPER = join(dirname(fileURLToPath(import.meta.url)), "codeops_config.py")
 
 /** The interpreter used for the config helper. */
-const PYTHON = process.env.CODEOPS_PYTHON || "python3"
+const PYTHON = "python3"
 
 /** A user-facing toggle failure. */
 export class DiscoveryToggleError extends Error {}
@@ -117,6 +125,48 @@ function updateAgents(text, enable) {
 }
 
 /**
+ * Resolve the Git top level for one project.
+ *
+ * The config helper always writes the top-level config, so the toggle must
+ * target the same directory it read. A subdirectory root is refused rather
+ * than silently editing a different project's configuration.
+ *
+ * @param {string} root - Resolved project directory.
+ * @returns {string} The resolved top level.
+ * @throws {DiscoveryToggleError} When the directory is not in a Git repository.
+ */
+function resolveToplevel(root) {
+  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  if (result.status !== 0) {
+    throw new DiscoveryToggleError("the project is not a git repository.")
+  }
+  return realpathSync(result.stdout.trim())
+}
+
+/**
+ * Tell whether a path is inside a directory, lexically or after resolving links.
+ *
+ * @param {string} path - Candidate path.
+ * @param {string} root - Directory that must contain it.
+ * @returns {boolean} True when the path is the directory or below it.
+ */
+function isWithin(path, root) {
+  const candidate = resolve(path)
+  const base = resolve(root)
+  if (candidate === base || candidate.startsWith(base + sep)) return true
+  try {
+    const realCandidate = realpathSync(path)
+    const realBase = realpathSync(root)
+    return realCandidate === realBase || realCandidate.startsWith(realBase + sep)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Write a complete config through the validated helper.
  *
  * The helper owns schema validation, containment, mode preservation, and the
@@ -130,8 +180,9 @@ function updateAgents(text, enable) {
  * @throws {DiscoveryToggleError} When the helper rejects the configuration.
  */
 function writeConfig(root, config, dryRun) {
-  const base = process.env.CODEOPS_TMPDIR || tmpdir()
-  const directory = mkdtempSync(join(base, "codeops-toggle-"))
+  const base = resolve(process.env.CODEOPS_TMPDIR || tmpdir())
+  const tempBase = isWithin(base, root) ? tmpdir() : base
+  const directory = mkdtempSync(join(tempBase, "codeops-toggle-"))
   const payload = join(directory, "codeops.json")
   try {
     writeFileSync(payload, JSON.stringify(config, null, 2) + "\n", "utf8")
@@ -176,6 +227,12 @@ export function toggleDiscovery(options) {
     throw new DiscoveryToggleError("enable must be true or false.")
   }
   const root = resolve(options.root ?? process.cwd())
+  const toplevel = resolveToplevel(root)
+  if (toplevel !== realpathSync(root)) {
+    throw new DiscoveryToggleError(
+      `the project root ${root} must be the git top level ${toplevel}.`,
+    )
+  }
   const dryRun = options.dryRun === true
   const codeopsDir = join(root, "codeops")
   assertDirectory(codeopsDir, "codeops/")

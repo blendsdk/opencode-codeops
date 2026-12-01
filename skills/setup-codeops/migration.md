@@ -89,8 +89,10 @@ After a successful flat → nested migration, read `codeops/codeops.json` when i
 python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" write-config --root . --payload <file>
 ```
 
-The helper validates and writes atomically. When the write fails, report the config error; the
-marker is already correct, so the user can rerun the correction.
+The helper validates and writes atomically. It re-serializes the complete object with two-space
+JSON, so review that diff; the migration's moves and the marker remain byte-preserved. When the
+write fails, report the config error; the marker is already correct, so the user can rerun the
+correction.
 
 ## Preview shape (illustrative)
 

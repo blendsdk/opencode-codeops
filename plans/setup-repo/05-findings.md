@@ -28,3 +28,15 @@
 | RV-004 | 3 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
 | RV-005 | 3 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
 | RV-006 | 3 | MINOR | scripts/setup-repo-content.impl.test.mjs | fixed |
+| RV-001 | 4 | MAJOR | skills/analyze-project/SKILL.md | fixed |
+| SA-001 | 4 | MAJOR | scripts/codeops_config.py | fixed |
+| RV-002 | 4 | MINOR | skills/setup-codeops/scaffold.md | fixed |
+| RV-003 | 4 | MINOR | skills/setup-codeops/SKILL.md | fixed |
+| RV-004 | 4 | MINOR | scripts/discovery-toggle.spec.test.mjs | fixed |
+| RV-005 | 4 | MINOR | scripts/discovery-toggle.spec.test.mjs | fixed |
+| RV-006 | 4 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
+| RV-007 | 4 | MINOR | scripts/setup-repo-content.spec.test.mjs | fixed |
+| RV-008 | 4 | MINOR | skills/setup-codeops/migration.md | fixed |
+| RV-009 | 4 | MINOR | CHANGELOG.md | accepted |
+| RV-010 | 4 | MINOR | scripts/discovery-toggle.mjs | fixed |
+| RV-011 | 4 | MINOR | scripts/discovery-toggle.mjs | fixed |

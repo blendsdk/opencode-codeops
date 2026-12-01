@@ -10,6 +10,8 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import {
+  chmodSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readdirSync,
@@ -154,12 +156,50 @@ describe("Discovery toggle", () => {
     assert.throws(() => toggleDiscovery({ root: badDiscovery, enable: true }), /malformed discovery/i)
   })
 
-  it("ST-32 — routes the config write through the validated config helper", () => {
-    const source = readFileSync(SCRIPT, "utf8")
-    assert.match(source, /codeops_config\.py/)
-    assert.match(source, /write-config/)
-    assert.match(source, /--dry-run/)
-    assert.match(source, /CODEOPS_TMPDIR|tmpdir/)
+  it("ST-32 — routes the write through codeops_config.py write-config", () => {
+    const root = project({ agents: AGENTS })
+    const bin = mkdtempSync(join(BASE, "toggle-bin-"))
+    created.push(bin)
+    const log = join(bin, "argv.log")
+    const fake = join(bin, "python3")
+    writeFileSync(
+      fake,
+      '#!/bin/sh\nprintf \'%s\\n\' "$@" > "$FAKE_LOG"\necho \'{"ok": true, "action": "updated", "config": {}, "errors": []}\'\n',
+      "utf8",
+    )
+    chmodSync(fake, 0o755)
+    const previousPath = process.env.PATH
+    const previousLog = process.env.FAKE_LOG
+    process.env.PATH = `${bin}:${previousPath}`
+    process.env.FAKE_LOG = log
+    try {
+      toggleDiscovery({ root, enable: true })
+    } finally {
+      process.env.PATH = previousPath
+      if (previousLog === undefined) delete process.env.FAKE_LOG
+      else process.env.FAKE_LOG = previousLog
+    }
+    const argv = readFileSync(log, "utf8").trim().split("\n")
+    assert.ok(argv.some((item) => item.endsWith("codeops_config.py")))
+    assert.ok(argv.includes("write-config"))
+    assert.ok(argv.includes("--root"))
+    assert.ok(argv.includes(root))
+    assert.ok(argv.includes("--payload"))
+  })
+
+  it("ST-32 — removes its temporary payload directory", () => {
+    const root = project({ agents: AGENTS })
+    const temp = mkdtempSync(join(BASE, "toggle-temp-"))
+    created.push(temp)
+    const previous = process.env.CODEOPS_TMPDIR
+    process.env.CODEOPS_TMPDIR = temp
+    try {
+      toggleDiscovery({ root, enable: true })
+    } finally {
+      if (previous === undefined) delete process.env.CODEOPS_TMPDIR
+      else process.env.CODEOPS_TMPDIR = previous
+    }
+    assert.deepEqual(readdirSync(temp), [])
   })
 
   it("ST-32 — a valid write leaves no temporary payload behind", () => {
@@ -172,6 +212,33 @@ describe("Discovery toggle", () => {
     assert.equal(config.mode, "strict")
     assert.deepEqual(config.artifacts, { layout: "nested", root: "codeops" })
     assert.deepEqual(config.discovery, { enabled: true, chatMaxQuestions: 3 })
+  })
+
+  it("ST-32 — refuses a root that is not the git top level", () => {
+    const root = project({ agents: AGENTS })
+    mkdirSync(join(root, "sub", "codeops"), { recursive: true })
+    writeFileSync(
+      join(root, "sub", "codeops", "codeops.json"),
+      JSON.stringify({ schema: 1, mode: "strict", artifacts: { layout: "nested", root: "codeops" } }),
+      "utf8",
+    )
+    const before = readFileSync(join(root, "codeops", "codeops.json"), "utf8")
+    assert.throws(() => toggleDiscovery({ root: join(root, "sub"), enable: true }), /top level/i)
+    assert.equal(readFileSync(join(root, "codeops", "codeops.json"), "utf8"), before)
+  })
+
+  it("ST-32 — a session temp root inside the repository falls back outside it", () => {
+    const root = project({ agents: AGENTS })
+    const previous = process.env.CODEOPS_TMPDIR
+    process.env.CODEOPS_TMPDIR = join(root, "tmp")
+    try {
+      toggleDiscovery({ root, enable: true })
+    } finally {
+      if (previous === undefined) delete process.env.CODEOPS_TMPDIR
+      else process.env.CODEOPS_TMPDIR = previous
+    }
+    assert.equal(existsSync(join(root, "tmp")), false)
+    assert.equal(readConfig(root).discovery.enabled, true)
   })
 
   it("ST-32 — writes nothing when the configuration is invalid", () => {
