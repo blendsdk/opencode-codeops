@@ -73,6 +73,12 @@ SCHEMA_KEYWORDS = frozenset(
 SCHEMA_METADATA_KEYWORDS = frozenset(
     {"$schema", "$id", "title", "description", "default", "$comment"}
 )
+
+#: JSON Schema type names the bundled validator understands. A misspelled type
+#: is a schema error rather than a silently disabled check.
+SCHEMA_TYPES = frozenset(
+    {"object", "array", "string", "integer", "number", "boolean", "null"}
+)
 DEFAULT_LIST_CAP = 200
 FULL_LIST_CAP = 1000
 DEFAULT_BODY_SLICE = 500
@@ -806,7 +812,9 @@ def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]
         if keyword not in SCHEMA_KEYWORDS and keyword not in SCHEMA_METADATA_KEYWORDS:
             errors.append(f"{label}: schema: unsupported keyword {keyword}")
     expected = schema.get("type")
-    if expected and not _matches_type(value, expected):
+    if expected is not None and (not isinstance(expected, str) or expected not in SCHEMA_TYPES):
+        errors.append(f"{label}: schema: unsupported type {expected}")
+    elif expected and not _matches_type(value, expected):
         return [f"{label}: expected {expected}"]
     if "const" in schema and not _same_json_value(value, schema["const"]):
         errors.append(f"{label}: expected {schema['const']!r}")
@@ -867,7 +875,7 @@ def _matches_type(value: Any, expected: str) -> bool:
         return isinstance(value, bool)
     if expected == "null":
         return value is None
-    return True
+    return False
 
 
 def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str]]:

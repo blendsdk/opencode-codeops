@@ -437,6 +437,7 @@ describe("codeops_config.py schema contract", () => {
     }
     const schema = JSON.parse(readFileSync(SCHEMA, "utf8"))
     schema.unexpectedKeyword = true
+    schema.properties.repo.properties.enabled.type = "booleen"
     writeFileSync(join(plugin, "schemas", "codeops-config.schema.json"), JSON.stringify(schema), "utf8")
 
     const repo = gitRepo({ config: configSection() })
@@ -447,6 +448,7 @@ describe("codeops_config.py schema contract", () => {
     })
     assert.equal(result.status, 1)
     assert.match(result.stdout, /unsupported keyword unexpectedKeyword/)
+    assert.match(result.stdout, /unsupported type booleen/)
   })
 })
 
@@ -696,7 +698,7 @@ describe("codeops_config.py consent", () => {
     const repo = gitRepo({ config: configSection() })
     const dataDir = tempDir("codeops-consent-data-")
     const file = join(dataDir, "repo", "auto-create.json")
-    mkdirSync(dirname(file), { recursive: true })
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     const base = consent(dataDir)
     for (const stored of ['"true"', "1", "null", '"false"']) {
       writeFileSync(
@@ -715,7 +717,7 @@ describe("codeops_config.py consent", () => {
     const repo = gitRepo({ config: configSection() })
     const dataDir = tempDir("codeops-consent-data-")
     const file = join(dataDir, "repo", "auto-create.json")
-    mkdirSync(dirname(file), { recursive: true })
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     const base = consent(dataDir)
 
     writeFileSync(file, '{"version": true, "autoCreate": {"github.com/acme/shop": true}}\n', "utf8")
@@ -745,5 +747,38 @@ describe("codeops_config.py consent", () => {
     assert.equal(fromSubdirectory.status, 1)
     assert.equal(envelope(fromSubdirectory).ok, false)
     assert.equal(existsSync(join(repo, "repo")), false)
+  })
+
+  it("ST-16 — refuses a consent file that resolves into the repository", () => {
+    const outer = tempDir("codeops-consent-outer-")
+    const repo = join(outer, "repo")
+    mkdirSync(repo)
+    const init = spawnSync("git", ["init", "--quiet"], { cwd: repo, encoding: "utf8" })
+    assert.equal(init.status, 0, init.stderr)
+    const base = {
+      env: { CODEOPS_DATA_DIR: outer },
+      args: ["consent", "get", "--root", ".", "--host", "github.com", "--owner", "acme", "--name", "shop"],
+    }
+    const get = run(repo, base.args, base.env)
+    assert.equal(get.status, 1)
+    assert.equal(envelope(get).ok, false)
+    const set = run(repo, ["consent", "set", ...base.args.slice(2), "--value", "true"], base.env)
+    assert.equal(set.status, 1)
+    assert.equal(envelope(set).ok, false)
+    assert.equal(existsSync(join(repo, "auto-create.json")), false)
+  })
+
+  it("ST-16 — rejects a repository identity that cannot name a real repository", () => {
+    const repo = gitRepo({ config: configSection() })
+    const dataDir = tempDir("codeops-consent-data-")
+    for (const [owner, name] of [["..", "shop"], ["acme", ".."], ["-x", "shop"]]) {
+      const result = run(
+        repo,
+        ["consent", "get", "--root", ".", "--host", "github.com", `--owner=${owner}`, `--name=${name}`],
+        { CODEOPS_DATA_DIR: dataDir },
+      )
+      assert.equal(result.status, 1, `${owner}/${name}`)
+      assert.equal(envelope(result).ok, false)
+    }
   })
 })

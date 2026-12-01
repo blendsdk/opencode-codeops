@@ -48,6 +48,9 @@ REPO_FIELDS = frozenset(
 #: Permission bits for a newly created configuration file.
 DEFAULT_CONFIG_MODE = 0o644
 
+#: Largest accepted payload file; a `repo` or project config is kilobytes.
+MAX_PAYLOAD_BYTES = 1024 * 1024
+
 #: Version stamped into the consent file; any other value is never consent.
 CONSENT_VERSION = 1
 
@@ -62,8 +65,9 @@ HOST_PATTERN = re.compile(
     r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z"
 )
 
-#: Repository owner and name characters accepted for a consent key.
-REPOSITORY_PART_PATTERN = re.compile(r"^[A-Za-z0-9._-]+\Z")
+#: Repository owner and name accepted for a consent key. A leading
+#: alphanumeric keeps `.`, `..`, and a leading dash out of the key.
+REPOSITORY_PART_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 
 
 class ConfigError(Exception):
@@ -104,11 +108,6 @@ def resolve_root(raw: str) -> Path:
     if completed.returncode != 0:
         raise ConfigError("not a git repository")
     return Path(completed.stdout.strip())
-
-
-def config_path(root: Path) -> Path:
-    """Return the absolute configuration path for a repository root."""
-    return root.joinpath(*CONFIG_RELATIVE)
 
 
 def _string_end(text: str, start: int) -> int:
@@ -161,7 +160,9 @@ def _repo_span(text: str) -> Optional[Tuple[int, int, int]]:
     The scanner tracks strings and escapes, so a `repo` substring inside a value
     or a nested `repo` key is ignored, and each top-level key is decoded before
     comparison, so an escaped key (for example `"\\u0072epo"`) is recognized.
-    Two top-level `repo` members are ambiguous and rejected.
+    A repeated top-level key is ambiguous because a parser's last-wins choice
+    would validate one value while an earlier one survives a span write, so any
+    duplicate is rejected.
 
     Args:
         text: The complete JSON text of the configuration file.
@@ -183,6 +184,7 @@ def _repo_span(text: str) -> Optional[Tuple[int, int, int]]:
     pending_key: Optional[str] = None
     key_start = -1
     expect_value = False
+    seen = set()
     found: List[Tuple[int, int, int]] = []
     while index < len(text):
         character = text[index]
@@ -191,7 +193,11 @@ def _repo_span(text: str) -> Optional[Tuple[int, int, int]]:
             continue
         if character == '"':
             if depth == 1 and not expect_value:
-                pending_key = json.loads(text[index:_string_end(text, index)])
+                key = json.loads(text[index:_string_end(text, index)])
+                if key in seen:
+                    raise ConfigError(f'duplicate "{key}" key')
+                seen.add(key)
+                pending_key = key
                 key_start = index
                 index = _string_end(text, index)
                 continue
@@ -235,8 +241,6 @@ def _repo_span(text: str) -> Optional[Tuple[int, int, int]]:
             index = value_end
             continue
         index += 1
-    if len(found) > 1:
-        raise ConfigError('duplicate "repo" key')
     return found[0] if found else None
 
 
@@ -311,6 +315,36 @@ def _read_text(path: Path) -> str:
         return handle.read()
 
 
+def _payload_text(raw: str) -> str:
+    """Read a payload file after requiring a regular file of bounded size.
+
+    The payload path comes from a caller, so a FIFO or device node must not be
+    opened (it could block or read without bound) and a symlink is not trusted.
+
+    Args:
+        raw: Payload file path.
+
+    Returns:
+        The decoded payload text.
+
+    Raises:
+        ConfigError: When the path is not a regular file, is too large, or
+            cannot be read as UTF-8.
+    """
+    try:
+        info = os.lstat(raw)
+    except OSError as error:
+        raise ConfigError(f"payload: {error}") from error
+    if not stat.S_ISREG(info.st_mode):
+        raise ConfigError("payload must be a regular file")
+    if info.st_size > MAX_PAYLOAD_BYTES:
+        raise ConfigError("payload is too large")
+    try:
+        return _read_text(Path(raw))
+    except (OSError, UnicodeDecodeError) as error:
+        raise ConfigError(f"payload: {error}") from error
+
+
 def _load_repo_payload(raw: str) -> Dict[str, Any]:
     """Read a `write-repo` payload that must be exactly the `repo` object.
 
@@ -325,9 +359,7 @@ def _load_repo_payload(raw: str) -> Dict[str, Any]:
             a field that does not belong to the `repo` section.
     """
     try:
-        payload = json.loads(_read_text(Path(raw)))
-    except OSError as error:
-        raise ConfigError(f"payload: {error}") from error
+        payload = json.loads(_payload_text(raw))
     except ValueError as error:
         raise ConfigError(f"payload: {error}") from error
     if not isinstance(payload, dict) or any(key not in REPO_FIELDS for key in payload):
@@ -349,9 +381,7 @@ def _load_config_payload(raw: str) -> Dict[str, Any]:
             satisfy the committed schema.
     """
     try:
-        payload = json.loads(_read_text(Path(raw)))
-    except OSError as error:
-        raise ConfigError(f"payload: {error}") from error
+        payload = json.loads(_payload_text(raw))
     except ValueError as error:
         raise ConfigError(f"payload: {error}") from error
     if not isinstance(payload, dict):
@@ -473,10 +503,10 @@ def _command_write_repo(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]:
     existing: Dict[str, Any]
     present = False
     if target.exists():
-        text = _read_text(target)
         loaded, error, present = load_config(root)
         if error is not None:
             raise ConfigError(error)
+        text = _read_text(target)
         existing = dict(loaded or {})
         errors = validate_config({key: value for key, value in existing.items() if key != "repo"})
         if errors:
@@ -549,7 +579,9 @@ def _consent_base(root: Path) -> Path:
 
     The base comes from `$CODEOPS_DATA_DIR` when set, otherwise from the
     platform-neutral CodeOps data directory. A base inside the repository is
-    refused so one teammate's consent can never be committed.
+    refused; the final `<base>/repo/auto-create.json` path is checked again
+    after the `repo` segment is appended, so a base that merely contains the
+    repository cannot place consent inside it.
 
     Args:
         root: Repository root.
@@ -585,8 +617,26 @@ def _consent_key(host: str, owner: str, name: str) -> str:
     return f"{normalized}/{owner}/{name}"
 
 
+def _assert_private_directory(directory: Path) -> None:
+    """Refuse a consent directory owned by another user or writable by others.
+
+    A shared writable directory would let another local user create the
+    consent file before this helper does, so a stored `true` would be read as
+    consent the user never gave.
+
+    Raises:
+        ConfigError: When the directory is a symlink, not a directory, owned by
+            another user, or writable by a group or other users.
+    """
+    info = directory.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ConfigError("consent directory is not a regular directory")
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise ConfigError("consent directory is not private")
+
+
 def _read_consent(path: Path) -> Dict[str, bool]:
-    """Read the consent map, failing closed on every malformed form.
+    """Read the consent map, failing closed on every malformed or unsafe form.
 
     Args:
         path: Consent file path.
@@ -595,13 +645,20 @@ def _read_consent(path: Path) -> Dict[str, bool]:
         The decoded `autoCreate` map; empty when the file is absent.
 
     Raises:
-        ConfigError: When the file is unreadable, malformed, carries an
-            unsupported version, or holds a value that is not a JSON boolean.
+        ConfigError: When the parent directory is unsafe, or the file is
+            unreadable, malformed, owned by another user, writable by others,
+            carries an unsupported version, or holds a value that is not a
+            JSON boolean.
     """
+    directory = path.parent
+    if directory.exists() or directory.is_symlink():
+        _assert_private_directory(directory)
     if not path.exists() and not path.is_symlink():
         return {}
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise ConfigError("consent file is malformed; move it aside and rerun")
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ConfigError("consent file is malformed; move it aside and rerun")
     try:
         document = json.loads(_read_text(path))
@@ -622,13 +679,16 @@ def _read_consent(path: Path) -> Dict[str, bool]:
 
 
 def _write_consent(path: Path, auto_create: Dict[str, bool]) -> None:
-    """Write the consent map atomically with mode 0600."""
+    """Write the consent map atomically with mode 0600 in a private directory."""
     directory = path.parent
+    base = directory.parent
+    if not base.exists() and not base.is_symlink():
+        os.makedirs(str(base), mode=CONSENT_DIRECTORY_MODE)
+    _assert_private_directory(base)
     if directory.exists() or directory.is_symlink():
-        if directory.is_symlink() or not directory.is_dir():
-            raise ConfigError("consent directory is not a regular directory")
+        _assert_private_directory(directory)
     else:
-        os.makedirs(str(directory), mode=CONSENT_DIRECTORY_MODE)
+        os.mkdir(str(directory), CONSENT_DIRECTORY_MODE)
     text = json.dumps({"version": CONSENT_VERSION, "autoCreate": auto_create}, indent=2) + "\n"
     temporary: Optional[str] = None
     try:
@@ -646,10 +706,19 @@ def _write_consent(path: Path, auto_create: Dict[str, bool]) -> None:
 
 
 def _consent_args(args: argparse.Namespace) -> Tuple[Path, str]:
-    """Resolve the consent file path and key for one command."""
+    """Resolve the consent file path and key, refusing a path inside the root.
+
+    Raises:
+        ConfigError: When the final file path resolves inside the repository,
+            which can happen when `$CODEOPS_DATA_DIR` is the repository's
+            parent and its `repo` child is the repository itself.
+    """
     root = resolve_root(args.root)
     key = _consent_key(args.host, args.owner, args.name)
-    return _consent_base(root) / "repo" / "auto-create.json", key
+    path = _consent_base(root) / "repo" / "auto-create.json"
+    if _is_within(path, root):
+        raise ConfigError("consent data directory must be outside the repository")
+    return path, key
 
 
 def _command_consent_get(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]:
@@ -672,6 +741,23 @@ def _command_consent_set(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]
     return {"ok": True, "value": value, "key": key}, 0
 
 
+def _check_top_level_keys(root: Path) -> None:
+    """Reject a repeated top-level key in the committed configuration text.
+
+    A parser keeps the last value of a repeated key, but an earlier value would
+    still be present in the file. The helper certifies and rewrites the file,
+    so an ambiguous duplicate must be reported instead of blessed.
+
+    Raises:
+        ConfigError: When the file cannot be read or a top-level key repeats.
+    """
+    try:
+        text = _read_text(root.joinpath(*CONFIG_RELATIVE))
+    except (OSError, UnicodeDecodeError) as error:
+        raise ConfigError(str(error)) from error
+    _repo_span(text)
+
+
 def _command_validate(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]:
     """Validate the committed configuration and report its presence."""
     root = resolve_root(args.root)
@@ -680,6 +766,10 @@ def _command_validate(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]:
         return {"ok": False, "present": True, "errors": [error]}, 1
     if not present:
         return {"ok": True, "present": False, "errors": []}, 0
+    try:
+        _check_top_level_keys(root)
+    except ConfigError as error:
+        return {"ok": False, "present": True, "errors": error.errors}, 1
     errors = validate_config(config or {})
     return {"ok": not errors, "present": True, "errors": errors}, 0 if not errors else 1
 
@@ -692,6 +782,10 @@ def _command_read(args: argparse.Namespace) -> Tuple[Dict[str, Any], int]:
         return {"ok": False, "present": True, "config": None, "errors": [error]}, 1
     if not present:
         return {"ok": True, "present": False, "config": None, "errors": []}, 0
+    try:
+        _check_top_level_keys(root)
+    except ConfigError as error:
+        return {"ok": False, "present": True, "config": None, "errors": error.errors}, 1
     errors = validate_config(config or {})
     if errors:
         return {"ok": False, "present": True, "config": None, "errors": errors}, 1
@@ -754,7 +848,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         payload, code = args.handler(args)
     except ConfigError as error:
         payload, code = {"ok": False, "errors": error.errors}, 1
-    except OSError as error:
+    except (OSError, UnicodeDecodeError, RecursionError) as error:
         payload, code = {"ok": False, "errors": [str(error)]}, 1
     json.dump(payload, sys.stdout, indent=2)
     sys.stdout.write("\n")

@@ -1,7 +1,7 @@
 # Ambiguity Register: setup-repo and Repository Configuration (RD-08)
 
-> **Status**: ✅ GATE PASSED — all 59 items resolved (the 2026-12-01 directive delegated the recommendations, including the two additive read-only RD-07 flags); no silent deferral
-> **Last Updated**: 2026-12-01 23:05
+> **Status**: ✅ GATE PASSED — all 60 items resolved (59 at the gate; item 60 is a runtime interpretation recorded under `--auto-design`); no silent deferral
+> **Last Updated**: 2026-12-01 22:29
 > **Requirements register**: RD-08 decisions are owned by `requirements/00-ambiguity-register.md`
 > (cited as `AR-n`: AR-33, AR-49, AR-50, AR-64, AR-65, AR-71, AR-80, AR-89, AR-92, AR-97,
 > AR-106, AR-119, AR-120, AR-124, AR-125). Plan-local rows start at 1 here and are cited as
@@ -68,6 +68,7 @@
 | 57 | Security & compliance | `detect` would expose raw remote URLs (possible credentials) | A return remote names plus structured host/owner/name only, never a URL / B scrub URLs / C return raw URLs | ✅ Resolved — A. A test asserts a `https://user:token@…` remote never reaches the output | ✅ Resolved |
 | 58 | Data & state | The consent write can happen before the user confirms the config write | A write consent only after the config write succeeds; a declined or failed write leaves it unchanged / B write it during the questions | ✅ Resolved — A. The preview shows the pending value; a decline or failure leaves consent untouched | ✅ Resolved |
 | 59 | Data & state | A stored `repo.remote` can be dropped on a no-op re-run | A persist it when it differs from the git default (upstream else origin, ignoring `repo.remote`) or when the existing config stores it and the user keeps it / B omit whenever it equals the default | ✅ Resolved — A. A second run must not change the issue repository or drop the field | ✅ Resolved |
+| 60 | Technical (runtime) | The ST-4 table lists `a\\nb` as an invalid remote, but the approved pattern `^[^:/@\\s]+\\Z` accepts a literal backslash; the table and the pattern disagree | A keep the approved pattern and read the entry as an actual newline (already rejected) / B add a backslash to the excluded set | ✅ Resolved — A (AI — delegated by `--auto-design`). A remote name is a git name, not a URL; the value becomes a dict key and one argv element, never a path or shell string. The ST-4 wording now names an embedded or trailing newline explicitly. See the AR-60 note | ✅ Resolved |
 
 ## Coverage Map
 
@@ -190,3 +191,19 @@ URL and therefore no credential can reach the output. A test uses `https://user:
 leaves it unchanged; the preview shows the pending value.
 
 **AR-59 (stored remote).** On a re-run, the stored `repo.remote` is the chosen remote and is shown to the user; it is persisted unless the user changes it. The detection default remains `upstream` else `origin` and ignores the stored value, so the skill must honor the stored choice explicitly.
+
+**AR-60 (runtime, auto-design).**
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: Implementation-level interpretation of an approved schema pattern; no product, scope, or access-policy change
+Objective: One validity contract that the schema, the helper, and the tests agree on
+Decision: Keep `^[^:/@\s]+\Z`; a literal backslash is a valid remote-name character, while an embedded or trailing newline is rejected by `\s`
+Evidence: The remote value is compared against `git remote` names and passed as one argv element with `shell=False`; it is never a path, URL, or shell string
+Rejected alternatives: Adding `\` to the excluded set would narrow the approved pattern for no security gain and reject a legal git remote name; amending AC-8 would touch the requirements
+Strongest counterargument: A literal backslash is unusual in a remote name, so rejecting it would be harmless — but the pattern is the approved contract and rejection has no demonstrated risk
+Confidence: High — the value never reaches a path or shell, and a newline is rejected
+Hardening: Not required (low-impact, easily reversible interpretation)
+Policy version: 1
+Root invocation ID: setup-repo-exec-1
+Reopen triggers: A consumer treats the remote as a path or shell fragment, or a real remote name with a backslash breaks a provider call
+```

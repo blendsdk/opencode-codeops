@@ -11,7 +11,17 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { after, describe, it } from "node:test"
@@ -131,6 +141,23 @@ describe("codeops_config.py tokenizer edges", () => {
     assert.equal(parsed.repo.pinDashboard, true)
   })
 
+  it("ST-17 — rejects a duplicate top-level key that is not repo", () => {
+    const duplicate =
+      '{\n  "schema": 1,\n  "mode": "strict",\n  "mode": "adaptive",\n  "artifacts": {"layout": "flat", "root": "."}\n}\n'
+    const repo = gitRepo(duplicate)
+    for (const args of [
+      ["validate", "--root", "."],
+      ["write-repo", "--root", ".", "--payload", payloadFile(REPO)],
+    ]) {
+      const result = run(repo, args)
+      assert.equal(result.status, 1, args[0])
+      const value = JSON.parse(result.stdout)
+      assert.equal(value.ok, false)
+      assert.match(value.errors.join(" "), /duplicate "mode" key/)
+    }
+    assert.equal(readFileSync(join(repo, "codeops", "codeops.json"), "utf8"), duplicate)
+  })
+
   it("ST-17 — the scanner ignores a nested repo key", () => {
     const snippet = [
       "import json, sys",
@@ -160,6 +187,51 @@ describe("codeops_config.py tokenizer edges", () => {
 })
 
 describe("codeops_config.py error envelope", () => {
+  it("ST-17 — reports a non-UTF-8 config as JSON, not a traceback", () => {
+    const repo = gitRepo()
+    writeFileSync(join(repo, "codeops", "codeops.json"), Buffer.from([0x7b, 0xff, 0x7d]))
+    const result = run(repo, ["write-repo", "--root", ".", "--payload", payloadFile(REPO)])
+    assert.equal(result.status, 1)
+    const value = JSON.parse(result.stdout)
+    assert.equal(value.ok, false)
+    assert.ok(value.errors.length > 0)
+    assert.doesNotMatch(result.stderr, /Traceback/)
+  })
+
+  it("ST-17 — rejects a payload that is not a regular file or is too large", () => {
+    const repo = gitRepo("{\n  \"schema\": 1,\n  \"mode\": \"strict\",\n  \"artifacts\": {\"layout\": \"flat\", \"root\": \".\"},\n  \"repo\": " + JSON.stringify(REPO) + "\n}\n")
+    const directoryPayload = mkdtempSync(join(TMP_BASE, "codeops-config-impl-dir-"))
+    fixtures.push(directoryPayload)
+    const notRegular = run(repo, ["write-repo", "--root", ".", "--payload", directoryPayload])
+    assert.equal(notRegular.status, 1)
+    assert.match(JSON.parse(notRegular.stdout).errors.join(" "), /regular file/)
+
+    const oversized = join(directoryPayload, "big.json")
+    writeFileSync(oversized, "x".repeat(1024 * 1024 + 1), "utf8")
+    const tooLarge = run(repo, ["write-repo", "--root", ".", "--payload", oversized])
+    assert.equal(tooLarge.status, 1)
+    assert.match(JSON.parse(tooLarge.stdout).errors.join(" "), /too large/)
+  })
+
+  it("ST-17 — consent get fails closed through a symlinked repo directory", () => {
+    const repo = gitRepo("{\n  \"schema\": 1,\n  \"mode\": \"strict\",\n  \"artifacts\": {\"layout\": \"flat\", \"root\": \".\"},\n  \"repo\": " + JSON.stringify(REPO) + "\n}\n")
+    const dataDirectory = mkdtempSync(join(TMP_BASE, "codeops-config-impl-consent-"))
+    fixtures.push(dataDirectory)
+    const target = mkdtempSync(join(TMP_BASE, "codeops-config-impl-consent-target-"))
+    fixtures.push(target)
+    const stored = join(target, "auto-create.json")
+    writeFileSync(stored, JSON.stringify({ version: 1, autoCreate: { "github.com/acme/shop": true } }) + "\n", "utf8")
+    chmodSync(stored, 0o600)
+    symlinkSync(target, join(dataDirectory, "repo"))
+    const result = spawnSync(
+      PYTHON,
+      [SCRIPT, "consent", "get", "--root", ".", "--host", "github.com", "--owner", "acme", "--name", "shop"],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, CODEOPS_DATA_DIR: dataDirectory } },
+    )
+    assert.equal(result.status, 1)
+    assert.equal(JSON.parse(result.stdout).ok, false)
+  })
+
   it("ST-17 — reports an unreadable config as JSON, not a traceback", { skip: IS_ROOT }, () => {
     const repo = gitRepo("{\n  \"schema\": 1\n}\n")
     chmodSync(join(repo, "codeops", "codeops.json"), 0o000)
@@ -200,5 +272,20 @@ describe("codeops_config.py compatibility", () => {
     assert.match(source, /from codeops_repo import load_config, validate_config/)
     assert.doesNotMatch(source, /def _validate_schema/)
     assert.ok(!existsSync(join(ROOT, "scripts", "codeops_config.pyc")))
+  })
+
+  it("ST-17 — rejects an unknown schema type instead of disabling the check", () => {
+    const snippet = [
+      "import sys",
+      `sys.path.insert(0, ${JSON.stringify(join(ROOT, "scripts"))})`,
+      "import codeops_repo as adapter",
+      'errors = adapter._validate_schema("x", {"type": "booleen"}, "")',
+      'assert any("unsupported type booleen" in error for error in errors), errors',
+      'assert adapter._matches_type(1, "booleen") is False',
+      "print('ok')",
+    ].join("\n")
+    const result = spawnSync(PYTHON, ["-c", snippet], { encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.trim(), "ok")
   })
 })
