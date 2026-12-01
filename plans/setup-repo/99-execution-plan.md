@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 23:33
-> **Progress**: 39/44 tasks (89%)
+> **Last Updated**: 2026-12-01 23:49
+> **Progress**: 44/44 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -223,11 +223,11 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
 > **Reasoning**: medium — a manual end-to-end run, a release-note check, and the plan's own-file measurement
 
-- [ ] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), confirm `.opencode/skills/setup-repo/SKILL.md` is visible
-- [ ] 5.1.2 Run the 07 acceptance: the adapter’s `setup-repo`-covering fake-`gh` cases plus the 07 six-step manual smoke; re-run, scaffold preservation, malformed-repo repair, GitLab/Azure no-write, the hint twice, a declined write leaving consent unchanged, and the private-only consent rule; record the outcomes and the smoke evidence
-- [ ] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling
-- [ ] 5.1.4 Confirm the durable mixed-version note is present; record the `feat(repo)!:` release-commit subject and the release owner in the plan summary (the release flow is outside this plan)
-- [ ] 5.1.5 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
+- [x] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), confirm `.opencode/skills/setup-repo/SKILL.md` is visible ✅ (completed: 2026-12-01 23:43; local install refreshed)
+- [x] 5.1.2 Run the 07 acceptance: the adapter’s `setup-repo`-covering fake-`gh` cases plus the 07 six-step manual smoke; re-run, scaffold preservation, malformed-repo repair, GitLab/Azure no-write, the hint twice, a declined write leaving consent unchanged, and the private-only consent rule; record the outcomes and the smoke evidence ✅ (completed: 2026-12-01 23:47; deterministic pass; live smoke deferred)
+- [x] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling ✅ (completed: 2026-12-01 23:47; impl test keep-whole; no split)
+- [x] 5.1.4 Confirm the durable mixed-version note is present; record the `feat(repo)!:` release-commit subject and the release owner in the plan summary (the release flow is outside this plan) ✅ (completed: 2026-12-01 23:47; subject and owner recorded)
+- [x] 5.1.5 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict` ✅ (completed: 2026-12-01 23:49; verify 1415 PASS; map ok)
 
 **Deliverables**:
 - RD-08 acceptance criteria 1–12 and the plan-local criteria met
@@ -237,6 +237,48 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Verify (gate)**: `npm run verify`
 
 ---
+
+## Acceptance Record
+
+**Run:** 2026-12-01 — deterministic acceptance. The live-provider manual smoke was not run: the
+user chose deterministic acceptance only, and no external repository was created.
+
+| Acceptance item | Evidence | Result |
+|-----------------|----------|--------|
+| AC-1 — hint once per session | ST-28 content test; exact text in `exec-plan` and `preflight`; `enabled: false` suppression | PASS |
+| AC-2 — provider detection and doctor | ST-18, ST-19; adapter fake-`gh` suite 127/127 | PASS |
+| AC-3 — Azure and GitLab write nothing | ST-21 (GitLab no-provider, Azure unsupported-host, `label list` exit 3) | PASS |
+| AC-4 — labels created only after approval | ST-19 (label create is not capture-gated); ST-26 declined-label row | PASS |
+| AC-5 — GHE reachable | ST-20 (`--host`, `--remote`, first run without a config, consent key) | PASS |
+| AC-6 — invalid config stops byte-identical | ST-7, ST-15 (invalid existing and `--create` on an existing target), ST-22 | PASS |
+| AC-7 — bytes outside `repo` preserved | ST-6, ST-12 | PASS |
+| AC-8 — schema contract | ST-4 (patterns, limits, unknown keyword/type), ST-15 | PASS |
+| AC-9 — consent private-only, outside the repo, 0600 | ST-16 (containment, modes, fail-closed, identity); ST-26 private-only rule | PASS |
+| AC-10 — re-run unchanged | ST-10; ST-26 re-run rule | PASS |
+| AC-11 — durable mixed-version note | ST-29 `## Compatibility`; release subject below | PASS |
+| AC-12 — no secrets | ST-24 (credential URLs, scheme-less userinfo, malformed URL); payload exclusion sentence | PASS |
+| Plan-local 1 — Python 3.8, stdlib, sibling validator | ST-17 compatibility; ST-17 host-pattern parity | PASS |
+| Plan-local 2 — span write and whole-config write | ST-6, ST-12; ST-15 | PASS |
+| Plan-local 3 — schema/validator agree | ST-4 | PASS |
+| Plan-local 4 — malformed repo repair | ST-8, ST-22 | PASS |
+| Plan-local 5 — GHE and remote flags | ST-20, ST-23 | PASS |
+| Plan-local 6 — consent file | ST-16 | PASS |
+| Plan-local 7 — offer and scaffold preservation | ST-27; ST-32 toggle; `write-config` existing-file validation | PASS |
+| Plan-local 8 — hints | ST-28 | PASS |
+| Plan-local 9 — CHANGELOG | ST-29 | PASS |
+| Plan-local 10 — test map | ST-31; `node bin/codeops-test.mjs check --strict` → map ok | PASS |
+| Plan-local 11 — full verify and own-file measurement | `npm run verify`; file-size measurement below | PASS |
+
+**Manual smoke (07 six-step):** not run in this session. The procedure and pass criteria remain in
+`07-testing-strategy.md` → Manual smoke, for the maintainer to run on a private scratch repository.
+No external repository was created.
+
+**Release subject:** `feat(repo)!: require 4.0.0 for repo integration; 3.x leaves it off`.
+**Release owner:** the repository maintainer (the user), who runs the release flow outside this plan.
+
+**Own-file measurement:** `codeops_file_size.py changed --root . --baseline 743b5b7c…` judged
+`scripts/codeops_config.impl.test.mjs` (305 lines) keep-whole; every other plan file is `current`
+with a keep-whole row, under-threshold, or excluded (docs/config). No split verdict.
 
 ## Dependencies
 

@@ -5,6 +5,7 @@
 
 | Path | Verdict | Reason | Lines | Date |
 |------|---------|--------|-------|------|
+| scripts/codeops_config.impl.test.mjs | keep-whole | One helper's implementation coverage; the four suites share one fixture registry and cleanup; 5 lines over the signal is not a seam. | 305 | 2026-12-01 |
 | scripts/codeops_config.py | keep-whole | One CLI contract with one JSON envelope and one error type; the consent seam would export four internals for 126 lines and make the write flow span files. | 765 | 2026-12-01 |
 | scripts/codeops_config.spec.test.mjs | keep-whole | One oracle for one helper; every case shares the same 276-line fixture harness; a split would export private fixtures and make every case cross-file. | 749 | 2026-12-01 |
 | scripts/codeops_file_size.impl.test.mjs | keep-whole | One implementation suite for one helper; the rename, registry, and platform cases share the same fixtures; splitting would duplicate the harness | 543 | 2026-12-01 |
