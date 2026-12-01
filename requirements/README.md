@@ -1,4 +1,10 @@
-# opencode-codeops — Independent Planning Coverage Requirements
+# opencode-codeops — Requirements Documents
+
+> Two feature sets share this flat requirements directory and its register: **Independent
+> Planning Coverage** (RD-01 … RD-05, below) and **CodeOps 4.0.0 — file-size judge and GitHub repo
+> integration** (RD-06 … RD-11, [at the end](#codeops-400--file-size-judge-and-github-repo-integration)).
+
+## Independent Planning Coverage
 
 > **Project**: opencode-codeops — CodeOps plugin for OpenCode
 > **Status**: Review
@@ -217,3 +223,169 @@ review routing requirement, not a new specialist.
 
 The `## Specialist Agents` table in each plan must list `agent-pipeline-reviewer` for phases that
 change agent templates or generated agent files.
+
+---
+
+## CodeOps 4.0.0 — file-size judge and GitHub repo integration
+
+> **Status**: Review
+> **Gate**: ✅ Passed — all 102 ambiguity-register items resolved (AR-27 … AR-128)
+> **Created**: 2026-12-01
+> **Architecture**: Markdown skills and shared protocols; one stdlib Python 3.8+ script delegating to the `gh` CLI; `codeops/codeops.json` `repo` section; plugin unchanged except the restored 2.x base
+
+### Overview
+
+4.0.0 returns CodeOps to its 2.x process — full plans, preflight, per-phase reviews — because the
+user's goal is delivering work of the highest quality and correctness that needs little or no
+refactoring or fixing afterwards. On top of that base it adds two capabilities that serve the same
+goal directly.
+
+The **file-size judge** stops mechanical splits: crossing a size threshold starts an evidence-based
+assessment (`keep-whole` or `split`) instead of a split, and the verdict is recorded so it is not
+re-litigated. **GitHub repo integration** captures out-of-scope bugs, gaps, and debt found during work
+as complete hand-off issues (with approval, deduplication, and scrubbing), lets the user cluster them
+into plans that close them on delivery, and watches CI after CodeOps pushes so a red build is fixed
+in the phase rather than discovered later. Azure DevOps follows in 4.1.0 behind the same script.
+
+### Minimum-Sufficient Baseline
+
+**Original goal:** Highest-quality, correct delivery that needs little or no refactoring or fixing
+afterwards.
+
+**Smallest viable design:** File size becomes a signal judged by one skill with a committed
+registry. One stdlib script delegates to `gh` and is the single choke point for scrubbing and API
+calls; one setup skill writes non-secret config; capture, clustering, closing, and CI watching are
+protocol text in existing skills plus two shared documents.
+
+**Excluded support machinery:** a local issue store or queue, a daemon or service, a generic API
+passthrough, pipeline re-runs, configurable thresholds, a YAML parser, plugin hooks for capture.
+
+**Approved complexity:** None — no Complexity Escalation Gate was triggered.
+
+### Domain Glossary
+
+| Term | Definition |
+|------|-----------|
+| **Size signal** | A line count (~700 source, ~300 tests) that starts an assessment; never a reason to split by itself. |
+| **Verdict** | The file-size judge's result: `keep-whole` or `split`, with evidence. |
+| **File-size registry** | `codeops/file-size-decisions.md`, one row per file with its latest verdict. |
+| **Provider** | The hosting service detected from the git remote (`github`; `azure` in 4.1.0). |
+| **Issue repository / push repository** | Where issues live (`upstream`, else `origin`) / where CodeOps pushes and CI runs. |
+| **Hand-off issue** | An issue written so someone without the original session can act on it (fixed template). |
+| **Issue candidate** | A captured problem awaiting approval (`IC-NNN` in the plan ledger). |
+| **Fingerprint** | `v1:` + 16 hex of SHA-256 over kind, normalized title, and path; hidden in the issue body for deduplication. |
+| **Approval batch** | The numbered list of tracker changes shown at phase, plan, or session end. |
+| **Provenance label** | The label (default `codeops`) on every CodeOps-created issue. |
+| **Dashboard** | The single "CodeOps backlog" issue regenerated after each batch. |
+| **Cluster / tracking issue** | A group of related issues planned together / its optional parent issue. |
+| **Required checks** | The CI runs that must pass for a commit (rules, else all triggered, or `unknown`). |
+| **Attribution** | Classifying a red run as infrastructure, unrelated, or ours. |
+| **External text** | Issue or comment text not authored by an owner, member, or collaborator. |
+
+### Document Index
+
+| # | Document | Description | Depends On |
+|---|----------|-------------|------------|
+| **AR** | [Ambiguity Register](00-ambiguity-register.md) | AR-27 … AR-128 and the coverage map | — |
+| **RD-06** | [File-Size Judge](RD-06-file-size-judge.md) | Size as a signal, `assess-file-size`, registry, make-plan/exec-plan triggers, reviewer rule | — |
+| **RD-07** | [Repo Provider Script](RD-07-repo-provider-script.md) | `codeops_repo.py`: detection, doctor, issue and pipeline commands, envelope, fingerprint, scrubbing, allowlist | — |
+| **RD-08** | [setup-repo and Configuration](RD-08-setup-repo-and-config.md) | Opt-in, `repo` config section and schema, labels, per-user auto-create opt-in | RD-07 |
+| **RD-09** | [Issue Capture](RD-09-issue-capture.md) | Qualification, template, storage, dedupe, approval batch, security findings, dashboard | RD-07, RD-08 |
+| **RD-10** | [issues Skill and Plans From Issues](RD-10-issues-skill-and-plans-from-issues.md) | Rename, create/cluster/close, tracking issues, `--issues`, references, closing | RD-07, RD-09 |
+| **RD-11** | [CI Watching](RD-11-ci-watching.md) | When and what to watch, attribution, fix path, persistence | RD-07, RD-09 |
+
+### Dependency Graph
+
+```
+RD-06 (File-Size Judge)
+
+RD-07 (Repo Provider Script)
+  └── RD-08 (setup-repo and Configuration)
+        └── RD-09 (Issue Capture)
+              ├── RD-10 (issues Skill and Plans From Issues)
+              └── RD-11 (CI Watching)
+```
+
+### Suggested Implementation Order
+
+| Phase | Documents | Description |
+|-------|-----------|-------------|
+| **A** | RD-06 | Independent; stops mechanical splits immediately |
+| **B** | RD-07 → RD-08 | The script and the opt-in setup |
+| **C** | RD-09 → RD-10 → RD-11 | Capture, the issue loop, CI watching |
+
+All six are Must Have for the single 4.0.0 release.
+
+### Key Architecture Decisions
+
+| Decision | Choice | Rationale | AR Ref |
+|----------|--------|-----------|--------|
+| Base process | 2.x restored (T-10) | Quality and correctness first | — |
+| Size rule | Signal + judge + registry | Mechanical splits add complexity | AR #27, AR #84, AR #87 |
+| Provider access | One stdlib script delegating to `gh` | One choke point; Azure-ready | AR #34 |
+| Activation | Opt-in per project | Upgrades change nothing | AR #97 |
+| Local store | None; warn and skip | No second tracker to maintain | AR #30 |
+| Consent | Every tracker change is a batch line; per-user private-only auto-create | Publishing is the user's call | AR #119, AR #120 |
+| Security findings | Never on public trackers | No disclosure | AR #114 |
+| Untrusted text | Data, never instructions | Prompt-injection safety | AR #116 |
+| Closing | Default branch + green CI, approved | No false closures | AR #113 |
+| Red CI | One automatic fix, then pause | Fix in the phase, bounded loop | AR #121 |
+
+### Non-Goals
+
+- Azure DevOps (4.1.0), Jira, GitLab, Bitbucket.
+- A local issue store, a service, or a daemon.
+- Re-running or triggering pipelines; check-run annotations.
+- Configurable size thresholds.
+- Capture in skills other than exec-plan, preflight, the standalone judge, and `issues create`.
+
+### Specialist Check
+
+**None** — the GitHub integration and the file-size judge are generic CodeOps capabilities with no
+project-specific domain invariant. The existing `agent-pipeline-reviewer` is required for the phases
+that change `agent-templates/phase-reviewer.md` (RD-06 FR-14), the installer cleanup (RD-10 FR-2),
+and the AGENTS.md managed blocks.
+
+### Commonly Forgotten Requirements — Final Check
+
+| # | Concern | Addressed? | Where / reason |
+|---|---------|------------|----------------|
+| 1 | Audit logging / activity trail | Yes | Ledger sections (candidates, closes, CI watches), registry, batch summaries |
+| 2 | Data export | N/A | No user data store |
+| 3 | API versioning | Yes | Fingerprint and dashboard markers carry `v1`; JSON envelope is a fixed contract |
+| 4 | Rate limiting | Yes | RD-07 FR-18 bounded retries; one listing per batch; RD-11 poll bound |
+| 5 | Error messages & UX | Yes | RD-07 error codes; RD-08 hint; RD-09 batch and summary lines |
+| 6 | Empty states | Yes | No provider, no candidates, no CI configured, not triggered |
+| 7 | Loading states | Yes | Watch states `watching` / `timed out` |
+| 8 | Accessibility | N/A | No UI |
+| 9 | Mobile responsiveness | N/A | No UI |
+| 10 | Backup & disaster recovery | Yes | Crash-safe candidate states; watches survive sessions; registry and config are git-versioned |
+| 11 | Monitoring & alerting | Partial | CI watching is the monitoring; no alerting service |
+| 12 | Email notifications | N/A | Tracker notifications are the provider's |
+| 13 | Search | Yes | Fingerprint lookup, near-title search |
+| 14 | Pagination | Yes | RD-07 caps with explicit paging |
+| 15 | File upload | N/A | — |
+| 16 | Soft vs hard delete | Yes | Issues are closed with reasons, never deleted |
+| 17 | Timezone handling | Yes | Dates from the system clock, ISO dates in the registry |
+| 18 | Localization | N/A | English-only developer tooling |
+| 19 | Terms / privacy | N/A | — |
+| 20 | GDPR / retention | Yes | Scrubbing of emails and personal paths before storage or sending |
+| 21 | Session management | Yes | Watcher stopped at session end; state persisted in the ledger |
+| 22 | Graceful degradation | Yes | Warn and skip on missing CLI, sign-in, provider, permissions, unreadable rules |
+| 23 | Admin capabilities | N/A | — |
+| 24 | Onboarding | Yes | `setup-repo`, `doctor`, the one-line hint, README |
+| 25 | Configuration management | Yes | `repo` section with schema; per-user opt-in |
+| 26 | 🚨 Input validation | Yes | Payload bounds, closed enums, reference grammar, path containment |
+| 27 | 🚨 Injection prevention | Yes | Payload files, argv-only calls, allowlisted API, data-not-instructions |
+| 28 | 🚨 Authentication & authorization | Yes | User's `gh` login; consent per tracker change; permission reporting |
+| 29 | 🚨 Rate limiting on public APIs | Yes | Bounded retries and polls |
+| 30 | 🚨 Secrets management | Yes | Scrubbing, credential stripping, no stored tokens or URLs |
+| 31 | 🚨 Data encryption | N/A | Provider CLI HTTPS; no new storage of sensitive data |
+| 32 | 🚨 Infrastructure hardening | N/A | No service or container |
+| 33 | 🚨 Security testing | Yes | Acceptance criteria for scrubbing, injection, credential stripping, external text |
+
+### How to Use These Documents
+
+Plan RD-06 first, then RD-07 → RD-11, each with `make-plan` (full 2.x path), `preflight`, and
+`exec-plan`. The plans' `## Specialist Agents` tables list `agent-pipeline-reviewer` for phases that
+change agent templates, generated agents, the installer, or AGENTS.md managed blocks.
