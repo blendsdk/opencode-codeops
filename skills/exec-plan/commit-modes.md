@@ -32,7 +32,8 @@ verified), or the mode is `--no-commit`.
 **Quality-loop interaction (profile-gated).** When the repo's quality profile activates the
 post-phase quality step (see [execution-protocol.md](execution-protocol.md)), fixes accepted
 from review findings are committed as **follow-up commits** under the same rules as task
-commits. A 🔴 CRITICAL / 🟠 MAJOR finding pauses execution for the user's ruling in EVERY
+commits. Registry writes from the phase-end file-size check are follow-up commits under the same
+rules as review fixes. A 🔴 CRITICAL / 🟠 MAJOR finding pauses execution for the user's ruling in EVERY
 mode — auto-commit automates the git operation, never the ruling.
 
 ---

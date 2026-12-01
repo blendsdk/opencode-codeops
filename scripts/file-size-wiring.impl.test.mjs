@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { after, describe, it } from "node:test"
@@ -63,6 +63,25 @@ function regenerate(role) {
   return readFileSync(join(base, ".opencode", "agents", `${role}.md`))
 }
 
+/**
+ * Regenerate one project specialist from a scratch copy of its brief.
+ *
+ * @param {string} role - Specialist role.
+ * @returns {Buffer} Generated agent bytes.
+ */
+function regenerateSpecialist(role) {
+  const base = mkdtempSync(join(process.env.CODEOPS_TMPDIR || tmpdir(), "file-size-wiring-"))
+  bases.push(base)
+  mkdirSync(join(base, "codeops", "specialists"), { recursive: true })
+  copyFileSync(join(ROOT, "codeops", "specialists", `${role}.md`), join(base, "codeops", "specialists", `${role}.md`))
+  const result = spawnSync("python3", [join(ROOT, "scripts", "install_agents.py"), "--project", base, "--custom", role], {
+    encoding: "utf8",
+    env: { ...process.env, CODEOPS_PLUGIN_ROOT: ROOT },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  return readFileSync(join(base, ".opencode", "agents", `${role}.md`))
+}
+
 describe("workflow helper references", () => {
   it("should name only helper commands the planner can run", () => {
     const content = read("skills/make-plan/SKILL.md")
@@ -72,6 +91,13 @@ describe("workflow helper references", () => {
       assert.ok(help.includes(command), `the helper does not expose ${command}`)
     }
   })
+
+  it("should name only helper commands the executor can run", () => {
+    const content = read("skills/exec-plan/execution-protocol.md")
+    assert.ok(content.includes("codeops_file_size.py"))
+    assert.ok(content.includes("changed"))
+    assert.ok(helperHelp().includes("changed"))
+  })
 })
 
 describe("generated agents", () => {
@@ -80,9 +106,38 @@ describe("generated agents", () => {
     assert.equal(content.subarray(0, 4).toString("utf8"), "---\n")
   })
 
+  it("should start the reviewer agents at byte 0 with frontmatter", () => {
+    for (const path of ["agents/correctness-reviewer.md", ".opencode/agents/agent-pipeline-reviewer.md"]) {
+      const content = readFileSync(join(ROOT, path))
+      assert.equal(content.subarray(0, 4).toString("utf8"), "---\n", path)
+    }
+  })
+
   it("should keep the preflight auditor byte-identical to a pinned regeneration", () => {
     const generated = regenerate("preflight-auditor")
     assert.equal(generated.equals(readFileSync(join(ROOT, "agents", "preflight-auditor.md"))), true)
+  })
+
+  it("should keep the correctness reviewer byte-identical to a pinned regeneration", () => {
+    const generated = regenerate("correctness-reviewer")
+    assert.equal(generated.equals(readFileSync(join(ROOT, "agents", "correctness-reviewer.md"))), true)
+  })
+
+  it("should keep the specialist byte-identical to a pinned regeneration", () => {
+    const generated = regenerateSpecialist("agent-pipeline-reviewer")
+    assert.equal(generated.equals(readFileSync(join(ROOT, ".opencode", "agents", "agent-pipeline-reviewer.md"))), true)
+  })
+
+  it("should report no stale or legacy agents when a local install exists", () => {
+    if (!existsSync(join(ROOT, ".opencode", "agents"))) return
+    const result = spawnSync("python3", [join(ROOT, "scripts", "install_agents.py"), "--project", ROOT, "--check"], {
+      encoding: "utf8",
+      env: { ...process.env, CODEOPS_PLUGIN_ROOT: ROOT },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    const output = `${result.stdout}\n${result.stderr}`
+    assert.doesNotMatch(output, /STALE:/)
+    assert.doesNotMatch(output, /LEGACY:/)
   })
 })
 

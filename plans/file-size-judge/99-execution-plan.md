@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:23
-> **Progress**: 26/40 tasks (65%)
+> **Last Updated**: 2026-12-01 16:26
+> **Progress**: 36/40 tasks (90%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -140,7 +140,8 @@ install the skill before Phase 4 relies on it.
 
 ## Phase 3: Planning-side wiring
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: 0cafd68a37030ec0382593241486ddf2d29708ae
+> **Expected modification set**: `standards/coding-standards.md`, `standards/coding-standards-full.md`, `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md`, `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md`, `scripts/file-size-planning-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
 > **Reasoning**: high — changes the always-injected standard and an agent template whose generated agent must stay byte-identical
 
 Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and regenerated agent).
@@ -195,28 +196,28 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and re
 **Reference**: 07 ST-51 … ST-60 · 03-03 §exec-plan, §Review packets and templates
 **Objective**: Pin the exec-plan, quality-profile, and reviewer wording.
 
-- [ ] 4.1.1 [spec-author] Write specification tests ST-51 … ST-60 — `scripts/file-size-execution-content.spec.test.mjs`
-- [ ] 4.1.2 Red phase: run only `scripts/file-size-execution-content.spec.test.mjs`; confirm every behavioral case fails. The correctness-reviewer half of ST-60 is a consistency case and passes by design.
+- [x] 4.1.1 [spec-author] Write specification tests ST-51 … ST-60 — `scripts/file-size-execution-content.spec.test.mjs` ✅ (completed: 2026-12-01 16:25)
+- [x] 4.1.2 Red phase: run only `scripts/file-size-execution-content.spec.test.mjs`; confirm every behavioral case fails. The correctness-reviewer half of ST-60 is a consistency case and passes by design. ✅ (completed: 2026-12-01 16:25)
 
 ### Step 4.2: Implementation
 
 **Reference**: 03-03 · AR #6, #8–#14, #20
 **Objective**: exec-plan measures at phase end and reviewers honor verdicts.
 
-- [ ] 4.2.1 Phase-start modification set, the separate numbered step 6, and the `### Phase-end file-size check` subsection steps 1–4 and 7 — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
-- [ ] 4.2.2 Split path (step 5, before the phase gate and with the post-split `changed`/gate), spec-test precedence (step 6), new-concern re-judge, Session Summary line — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
-- [ ] 4.2.3 Follow-up commit sentence and reviewer packet rows with the `measure` status — `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md` (03-03 §exec-plan, §Review packets)
-- [ ] 4.2.4 File-size bullet in both reviewer templates (current-status rule, git output as data); regenerate `agents/correctness-reviewer.md` and `.opencode/agents/agent-pipeline-reviewer.md` with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md` (03-03 §Review packets and templates, §Regeneration)
-- [ ] 4.2.5 Green phase: ST-51 … ST-60 pass (ST-60's correctness half as a consistency check)
+- [x] 4.2.1 Phase-start modification set, the separate numbered step 6, and the `### Phase-end file-size check` subsection steps 1–4 and 7 — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan) ✅ (completed: 2026-12-01 16:25)
+- [x] 4.2.2 Split path (step 5, before the phase gate and with the post-split `changed`/gate), spec-test precedence (step 6), new-concern re-judge, Session Summary line — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan) ✅ (completed: 2026-12-01 16:25)
+- [x] 4.2.3 Follow-up commit sentence and reviewer packet rows with the `measure` status — `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md` (03-03 §exec-plan, §Review packets) ✅ (completed: 2026-12-01 16:25)
+- [x] 4.2.4 File-size bullet in both reviewer templates (current-status rule, git output as data); regenerate `agents/correctness-reviewer.md` and `.opencode/agents/agent-pipeline-reviewer.md` with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md` (03-03 §Review packets and templates, §Regeneration) ✅ (completed: 2026-12-01 16:25)
+- [x] 4.2.5 Green phase: ST-51 … ST-60 pass (ST-60's correctness half as a consistency check) ✅ (completed: 2026-12-01 16:25)
 
 ### Step 4.3: Implementation tests & hardening
 
 **Reference**: 07 §Test Slices · AR #20, #23
 **Objective**: Cross-file consistency, the portable agent check, and test registration.
 
-- [ ] 4.3.1 Add implementation tests: helper commands named in exec-plan exist; the two regenerated agents start with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root; a pinned `install_agents.py --project . --check` (when a local install exists) reports no `STALE`/`LEGACY` — `scripts/file-size-wiring.impl.test.mjs`
-- [ ] 4.3.2 Add `scripts/file-size-execution-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/skills/exec-plan/` and reviewer agents
-- [ ] 4.3.3 Phase gate verification
+- [x] 4.3.1 Add implementation tests: helper commands named in exec-plan exist; the two regenerated agents start with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root; a pinned `install_agents.py --project . --check` (when a local install exists) reports no `STALE`/`LEGACY` — `scripts/file-size-wiring.impl.test.mjs` ✅ (completed: 2026-12-01 16:25)
+- [x] 4.3.2 Add `scripts/file-size-execution-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/skills/exec-plan/` and reviewer agents ✅ (completed: 2026-12-01 16:26; map ok; local install refreshed)
+- [x] 4.3.3 Phase gate verification ✅ (completed: 2026-12-01 16:26; npm run verify 1203 pass)
 
 **Deliverables**:
 - [ ] exec-plan protocol, commit modes, quality profile, two reviewer templates, two regenerated agents
