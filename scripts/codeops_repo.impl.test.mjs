@@ -684,7 +684,7 @@ describe("read-only discovery composition", () => {
     assert.equal(JSON.parse(consent.stdout).key, "ghe.example.com/acme/shop")
   })
 
-  it("ST-22 — --ignore-repo-config drops only the repo section", () => {
+  it("ST-22 — --ignore-repo-config still stops for a non-repo error", () => {
     const fixture = makeRepo({
       remotes: { origin: "git@github.com:org/proj.git" },
       config: validConfig({ quality: { independentReview: "yes" } }),
@@ -705,6 +705,26 @@ describe("read-only discovery composition", () => {
     assert.equal(result.status, 0)
     assert.match(result.json().warnings.join("\n"), /nope/)
     assert.equal(result.json().result.issueRemote, "origin")
+  })
+
+  it("ST-20 — an unknown --remote is an invalid input", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect", "--remote", "nope"])
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "invalid-input")
+  })
+
+  it("ST-24 — a token in a config value is redacted from the envelope", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: validConfig({ repo: { remote: "ghp_CFGTOKEN9876543210XYZ12" } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect"])
+    assert.equal(result.status, 0)
+    assert.doesNotMatch(result.stdout, /ghp_CFGTOKEN9876543210XYZ12/)
+    assert.match(result.stdout, /redacted github-token/)
   })
 
   it("ST-24 — a credential remote never reaches the detect envelope", () => {

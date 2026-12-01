@@ -313,6 +313,19 @@ def strip_credentials(text: str) -> str:
     return REMOTE_CREDENTIAL_RE.sub(lambda match: match.group("scheme") + "***@", text)
 
 
+def redact_tokens(text: str) -> str:
+    """Remove URL userinfo and known token shapes from one output string.
+
+    Remote identity errors and provider diagnostics can quote user-supplied
+    text. Redacting the final envelope keeps a pasted token out of transcripts
+    and logs even when the token sits in a value rather than a URL.
+    """
+    redacted = strip_credentials(text)
+    for label, pattern in TOKEN_RULES:
+        redacted = pattern.sub(f"[redacted {label}]", redacted)
+    return redacted
+
+
 def _pointer_escape(key: str) -> str:
     """Escape one JSON Pointer reference token."""
     return key.replace("~", "~0").replace("/", "~1")
@@ -948,15 +961,24 @@ def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str],
     if cleaned.startswith("git@"):
         host, _, path = cleaned[4:].partition(":")
     elif "://" in cleaned:
-        parsed = urllib.parse.urlparse(cleaned)
-        host = parsed.hostname
-        path = parsed.path.lstrip("/")
+        try:
+            parsed = urllib.parse.urlparse(cleaned)
+            host = parsed.hostname
+            path = parsed.path.lstrip("/")
+        except ValueError:
+            # A malformed URL (for example a bad IPv6 literal) is treated as an
+            # unparseable remote, not as a process-wide failure.
+            return None, None, None, None
     elif ":" in cleaned:
-        host, _, path = cleaned.partition(":")
+        # A scheme-less remote can still carry userinfo. Split at the last '@'
+        # in the host part so a pasted token never becomes a host or path.
+        head, _, tail = cleaned.partition(":")
+        host = head.rpartition("@")[2]
+        path = tail
     else:
         return None, None, None, None
-    host = normalize_host(host)
-    if not host:
+    host = normalize_host(host.rpartition("@")[2])
+    if not host or not HOST_PATTERN.match(host):
         return None, None, None, None
     if path.endswith(".git"):
         path = path[:-4]
@@ -964,7 +986,7 @@ def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str],
     provider = None
     owner = None
     name = None
-    if host in ("github.com", "www.github.com"):
+    if host == "github.com":
         provider = "github"
     elif host == "dev.azure.com" and "_git" in segments:
         provider = "azure"
@@ -982,6 +1004,8 @@ def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str],
     if owner is None and name is None and len(segments) >= 2:
         owner, name = segments[0], segments[1]
     if owner in (".", "..") or name in (".", ".."):
+        owner, name = None, None
+    if (owner and "@" in owner) or (name and "@" in name):
         owner, name = None, None
     return provider, host, owner, name
 
@@ -3208,8 +3232,8 @@ def _emit(
         "result": result,
         "error": None
         if error is None
-        else {"code": error.code, "message": strip_credentials(error.message)},
-        "warnings": [strip_credentials(item) for item in warnings],
+        else {"code": error.code, "message": redact_tokens(error.message)},
+        "warnings": [redact_tokens(item) for item in warnings],
     }
     print(json.dumps(payload, ensure_ascii=False))
 

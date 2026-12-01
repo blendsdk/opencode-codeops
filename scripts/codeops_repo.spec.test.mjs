@@ -955,6 +955,19 @@ describe("repository config and read-only discovery flags", () => {
     assert.doesNotMatch(JSON.stringify(detected.result.remotes), /https?:|git@/)
   })
 
+  it("ST-20 — detect --host works before a config exists", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@ghe.example.com:org/proj.git" },
+      config: null,
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const detected = run(fixture, bin, ["detect", "--host", "ghe.example.com"]).json()
+    assert.equal(detected.provider, "github")
+    assert.equal(detected.result.host, "ghe.example.com")
+    assert.equal(detected.result.issueRepository, "org/proj")
+    assert.match(detected.warnings.join("\n"), /config-missing/)
+  })
+
   it("ST-20 — normalizes www.github.com and exposes two disagreeing remotes", () => {
     const fixture = makeRepo({
       remotes: {
@@ -1022,6 +1035,20 @@ describe("repository config and read-only discovery flags", () => {
     const stopped = run(invalidMode, invalidBin, ["label", "list", "--ignore-repo-config"])
     assert.equal(stopped.status, 1)
     assert.match(stopped.json().error.message, /mode/)
+
+    const contradiction = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: validConfig({ repo: { host: "ghe2.acme.test" } }),
+    })
+    const contradictionBin = makeBin({
+      gitState: contradiction.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/labels": ok([]) }),
+    })
+    const blocked = run(contradiction, contradictionBin, ["label", "list"])
+    assert.equal(blocked.status, 1)
+    assert.equal(blocked.json().error.code, "invalid-input")
+    const ignoredContradiction = run(contradiction, contradictionBin, ["label", "list", "--ignore-repo-config"])
+    assert.equal(ignoredContradiction.status, 0, ignoredContradiction.stdout)
   })
 
   it("ST-24 — detect never returns a remote URL or a credential", () => {
@@ -1037,6 +1064,35 @@ describe("repository config and read-only discovery flags", () => {
     assert.deepEqual(result.json().result.remotes, [
       { name: "origin", host: "github.com", repository: "org/proj" },
     ])
+  })
+
+  it("ST-24 — a scheme-less credential remote never reaches the envelope", () => {
+    const cases = [
+      ["user:ghp_LEAKTOKEN1234567890ABCDE@github.com/org/proj.git", null],
+      ["ghp_LEAKTOKEN1234567890ABCDE@github.com:org/proj.git", "org/proj"],
+    ]
+    for (const [remote, repository] of cases) {
+      const fixture = makeRepo({ remotes: { origin: remote }, config: validConfig() })
+      const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+      const result = run(fixture, bin, ["detect"])
+      assert.equal(result.status, 0, result.stdout)
+      assert.doesNotMatch(result.stdout, /ghp_LEAKTOKEN/)
+      assert.doesNotMatch(result.stdout, /https?:\/\//)
+      assert.equal(result.json().result.remotes[0].repository, repository)
+    }
+  })
+
+  it("ST-24 — a malformed remote URL is unparseable, not a process failure", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "https://[::1/org/proj.git" },
+      config: baseConfig(),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect"])
+    assert.equal(result.status, 0)
+    assert.equal(result.json().ok, true)
+    assert.equal(result.json().provider, null)
+    assert.equal(result.json().result.remotes[0].host, null)
   })
 })
 

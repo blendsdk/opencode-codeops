@@ -13,3 +13,11 @@
 | SA-005 | 1 | MINOR | scripts/codeops_config.py | fixed |
 | SA-006 | 1 | MINOR | scripts/codeops_repo.py | fixed |
 | SA-007 | 1 | MINOR | scripts/codeops_config.py | fixed |
+| RV-001 | 2 | MINOR | scripts/codeops_repo.py | fixed |
+| RV-002 | 2 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-003 | 2 | MINOR | scripts/codeops_repo.impl.test.mjs | fixed |
+| RV-004 | 2 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-005 | 2 | MINOR | scripts/codeops_repo.py | fixed |
+| SA-001 | 2 | MAJOR | scripts/codeops_repo.py | fixed |
+| SA-002 | 2 | MINOR | scripts/codeops_repo.py | fixed |
+| SA-003 | 2 | MINOR | scripts/codeops_repo.py | fixed |

@@ -685,13 +685,15 @@ describe("codeops_config.py consent", () => {
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).autoCreate, {})
   })
 
-  it("ST-16 — lowercases the host in the key", () => {
+  it("ST-16 — normalizes the host spelling in the key", () => {
     const repo = gitRepo({ config: configSection() })
-    const dataDir = tempDir("codeops-consent-data-")
-    const base = consent(dataDir, "GitHub.COM")
-    const result = run(repo, base.args, base.env)
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(envelope(result).key, "github.com/acme/shop")
+    for (const host of ["GitHub.COM", "www.github.com"]) {
+      const dataDir = tempDir("codeops-consent-data-")
+      const base = consent(dataDir, host)
+      const result = run(repo, base.args, base.env)
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(envelope(result).key, "github.com/acme/shop", host)
+    }
   })
 
   it("ST-16 — never reads a malformed or non-boolean value as consent", () => {

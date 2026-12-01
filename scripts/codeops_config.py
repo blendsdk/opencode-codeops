@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from codeops_repo import HOST_PATTERN, load_config, validate_config
+from codeops_repo import HOST_PATTERN, load_config, normalize_host, validate_config
 
 #: Repository-relative config path shared by every command.
 CONFIG_RELATIVE = ("codeops", "codeops.json")
@@ -603,7 +603,7 @@ def _consent_key(host: str, owner: str, name: str) -> str:
     Raises:
         ConfigError: When one identity part is empty or malformed.
     """
-    normalized = host.strip().lower()
+    normalized = normalize_host(host) or ""
     if not HOST_PATTERN.match(normalized):
         raise ConfigError("invalid repository host")
     for part in (owner, name):

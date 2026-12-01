@@ -269,9 +269,23 @@ describe("codeops_config.py compatibility", () => {
     for (const forbidden of ["removeprefix(", "removesuffix(", "is_relative_to(", "zoneinfo"]) {
       assert.ok(!source.includes(forbidden), `the helper must not use ${forbidden}`)
     }
-    assert.match(source, /from codeops_repo import HOST_PATTERN, load_config, validate_config/)
+    assert.match(source, /from codeops_repo import HOST_PATTERN, load_config, normalize_host, validate_config/)
     assert.doesNotMatch(source, /def _validate_schema/)
     assert.ok(!existsSync(join(ROOT, "scripts", "codeops_config.pyc")))
+  })
+
+  it("ST-17 — the host pattern and the committed schema stay in step", () => {
+    const snippet = [
+      "import json, sys",
+      `sys.path.insert(0, ${JSON.stringify(join(ROOT, "scripts"))})`,
+      "import codeops_repo as adapter",
+      `schema = json.load(open(${JSON.stringify(join(ROOT, "schemas", "codeops-config.schema.json"))}))`,
+      'assert adapter.HOST_PATTERN.pattern == schema["properties"]["repo"]["properties"]["host"]["pattern"]',
+      "print('ok')",
+    ].join("\n")
+    const result = spawnSync(PYTHON, ["-c", snippet], { encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.trim(), "ok")
   })
 
   it("ST-17 — rejects an unknown schema type instead of disabling the check", () => {
