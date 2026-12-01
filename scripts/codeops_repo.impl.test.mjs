@@ -149,6 +149,11 @@ if argv[:2] == ["rev-parse", "--show-toplevel"]:
     out(state["toplevel"] + "\\n")
 if argv[:2] == ["rev-parse", "--abbrev-ref"]:
     out(state.get("branch", "main") + "\\n")
+if argv[:1] == ["symbolic-ref"]:
+    value = state.get("remoteHead")
+    if value is None:
+        sys.exit(1)
+    out(value + "\\n")
 if argv[:1] == ["remote"] and argv[1:2] == ["-v"]:
     out("".join(name + "\\t" + url + " (fetch)\\n" for name, url in state.get("remotes", {}).items()))
 if argv[:2] == ["config", "--get"]:
@@ -328,7 +333,10 @@ describe("argument lists and host pinning", () => {
     const scratch = tempDir("codeops-repo-tmp-")
     const payload = join(fixture.repo, "issue.json")
     writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
-    const result = run(fixture, bin, ["issue", "create", "--payload", payload], { TMPDIR: scratch })
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload], {
+      TMPDIR: scratch,
+      CODEOPS_TMPDIR: scratch,
+    })
     assert.equal(result.status, 0)
     assert.deepEqual(readdirSync(scratch), [])
   })

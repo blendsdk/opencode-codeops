@@ -240,6 +240,11 @@ if argv[:2] == ["rev-parse", "--show-toplevel"]:
     out(state["toplevel"] + "\\n")
 if argv[:2] == ["rev-parse", "--abbrev-ref"]:
     out(state.get("branch", "main") + "\\n")
+if argv[:1] == ["symbolic-ref"]:
+    value = state.get("remoteHead")
+    if value is None:
+        sys.exit(1)
+    out(value + "\\n")
 if argv[:1] == ["remote"] and argv[1:2] == ["-v"]:
     lines = []
     for name, url in state.get("remotes", {}).items():
@@ -273,7 +278,7 @@ sys.exit(1)
  */
 function fakeGhSource() {
   return `#!${PYTHON}
-import json, os, sys, time
+import base64, json, os, sys, time
 
 state = json.load(open(os.environ["FAKE_GH_STATE"]))
 log = os.environ.get("FAKE_GH_LOG")
@@ -401,7 +406,9 @@ if isinstance(value, list):
 record(chosen_key, key)
 if value.get("delay"):
     time.sleep(value["delay"])
-if value.get("json") is not None:
+if value.get("base64") is not None:
+    sys.stdout.buffer.write(base64.b64decode(value["base64"]))
+elif value.get("json") is not None:
     sys.stdout.write(json.dumps(value["json"]))
 else:
     sys.stdout.write(value.get("stdout", ""))
@@ -523,6 +530,39 @@ function commentFixture(overrides = {}) {
   }
 }
 
+/** Build one workflow-run object. */
+function runFixture({ id, name, status = "completed", conclusion = "success" }) {
+  return {
+    id,
+    name,
+    status,
+    conclusion,
+    html_url: `https://github.com/org/proj/actions/runs/${id}`,
+    head_sha: "abc1234",
+    created_at: "2026-01-01T00:00:00Z",
+  }
+}
+
+/** Build one workflow-job object. */
+function jobFixture({ id, name, conclusion = "failure" }) {
+  return { id, name, status: "completed", conclusion }
+}
+
+/** The base fake state for pipeline cases. */
+function pipelineGh(responses = {}) {
+  return githubGh({
+    "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
+    "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
+    "api:GET /repos/org/proj/rules/branches/main": { json: [] },
+    "api:GET /repos/org/proj/actions/runs": { json: { total_count: 0, workflow_runs: [] } },
+    ...responses,
+  })
+}
+
+/** Base64 zip with `a.txt` and `b.txt` entries. */
+const SAMPLE_ZIP =
+  "UEsDBBQAAAAAAOCOgV27zyhbBwAAAAcAAAAFAAAAYi50eHRsaW5lIGIKUEsDBBQAAAAAAOCOgV14nAVwBwAAAAcAAAAFAAAAYS50eHRsaW5lIGEKUEsBAhQDFAAAAAAA4I6BXbvPKFsHAAAABwAAAAUAAAAAAAAAAAAAAIABAAAAAGIudHh0UEsBAhQDFAAAAAAA4I6BXXicBXAHAAAABwAAAAUAAAAAAAAAAAAAAIABKgAAAGEudHh0UEsFBgAAAAACAAIAZgAAAFQAAAAAAA=="
+
 describe("envelope, exit codes, and usage", () => {
   it("should print exactly the five envelope keys on success and on error", () => {
     const fixture = forkFixture()
@@ -606,6 +646,7 @@ describe("provider and repository detection", () => {
     const doctor = run(fixture, bin, ["doctor"])
     assert.equal(doctor.status, 0)
     assert.equal(doctor.json().ok, true)
+    assert.match(doctor.json().warnings.join("\n"), /4\.1\.0/)
   })
 
   it("should report an unknown host as no provider without failing diagnostics", () => {
@@ -642,6 +683,32 @@ describe("provider and repository detection", () => {
       assert.ok(index >= 0, "api call lacks --hostname")
       assert.equal(call.argv[index + 1], "ghe.acme.test")
     }
+  })
+
+  it("should reject an enterprise host that disagrees with the remote", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@ghe1.acme.test:org/proj.git" },
+      config: validConfig({ repo: { provider: "github", host: "ghe2.acme.test" } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["issue", "get", "1"])
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "invalid-input")
+  })
+
+  it("should use remote.pushDefault in a detached HEAD", () => {
+    const fixture = makeRepo({
+      remotes: {
+        origin: "git@github.com:me/fork.git",
+        upstream: "https://github.com/org/proj.git",
+      },
+      branch: "HEAD",
+      config: validConfig(),
+      gitConfig: { "remote.pushDefault": "upstream" },
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const detected = run(fixture, bin, ["detect"]).json()
+    assert.equal(detected.result.pushRepository, "org/proj")
   })
 
   it("should reject a provider mismatch and a missing configured remote", () => {
@@ -776,6 +843,13 @@ describe("payload transport and roots", () => {
     assert.deepEqual(before.json().result, after.json().result)
   })
 
+  it("should treat a global-option name as an option value", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["issue", "search", "--title", "--root"])
+    assert.doesNotMatch(result.stderr, /requires a value/)
+  })
+
   it("should reject an unknown top-level payload field", () => {
     const fixture = forkFixture()
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
@@ -841,6 +915,48 @@ describe("doctor", () => {
     assert.match(invalidRow.detail, /mode/)
   })
 
+  it("should encode a branch that contains a slash", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      branch: "feature/my-change",
+      config: validConfig(),
+    })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/rules/branches/feature%2Fmy-change": ok([]),
+      }),
+    })
+    const body = run(fixture, bin, ["doctor"]).json()
+    const row = body.result.checks.find((check) => check.name === "branch-rules")
+    assert.equal(row.status, "pass")
+    assert.equal(
+      bin.ghLog().some((entry) => entry.request.includes("feature%2Fmy-change")),
+      true,
+    )
+  })
+
+  it("should warn when a valid configuration has no repo section", () => {
+    const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config: validConfig() })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const body = run(fixture, bin, ["doctor"]).json()
+    const row = body.result.checks.find((check) => check.name === "repo-config")
+    assert.equal(row.status, "warn")
+    assert.match(row.detail, /setup-repo/)
+  })
+
+  it("should reject a boolean where the schema expects an integer", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: { schema: true, mode: "strict", artifacts: { layout: "flat", root: "." } },
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const row = run(fixture, bin, ["doctor"]).json().result.checks.find(
+      (check) => check.name === "repo-config",
+    )
+    assert.equal(row.status, "fail")
+  })
+
   it("should fail the CLI check when gh is absent", () => {
     const fixture = forkFixture()
     const bin = makeBin({ gitState: fixture.gitState, noGh: true })
@@ -880,6 +996,34 @@ describe("rate limits and credential stripping", () => {
     assert.equal(result.json().ok, true)
     const calls = bin.ghLog().filter((entry) => entry.key === "api:GET /repos/org/proj/issues")
     assert.equal(calls.length, 3)
+  })
+
+  it("should report a persistent 403 rate limit as rate-limited, not permission-denied", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": fail("gh: HTTP 403: rate limit exceeded"),
+      }),
+    })
+    const result = run(fixture, bin, ["--test-clock", "issue", "list"])
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "rate-limited")
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "api:GET /repos/org/proj/issues").length, 3)
+  })
+
+  it("should map a CLI authentication exit to not-authenticated", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "issue create": { exit: 4, stderr: "the token is invalid\n" },
+      }),
+    })
+    const payload = writePayload(fixture, "issue.json", { title: "T", body: "B", kind: "bug" })
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload])
+    assert.equal(result.status, 3)
+    assert.equal(result.json().error.code, "not-authenticated")
   })
 
   it("should stop after two retries and report a rate limit", () => {
@@ -1040,6 +1184,15 @@ describe("scrubbing", () => {
     assert.equal(body.result.scrubbed, true)
     assert.equal(body.result.payload.includes("s3cret"), false)
     assert.equal(body.result.matches[0].type, "credential")
+  })
+
+  it("should leave a long URL unchanged", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const url = "https://example.com/a-very-long-document-slug-that-exceeds-thirty-two-chars"
+    const body = scrub(fixture, bin, url)
+    assert.equal(body.result.scrubbed, false)
+    assert.equal(body.result.payload, url)
   })
 
   it("should leave digests, references, URLs, and padded base64 unchanged", () => {
@@ -1204,6 +1357,18 @@ describe("issue reads, trust, and display caps", () => {
     const email = run(fixture, bin, ["issue", "search", "--title", "alice@example.com"]).json().result
     assert.deepEqual(email.items.map((item) => item.number), [2])
     assert.equal(bin.ghLog().some((entry) => entry.argv[0] === "search"), false)
+
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [issueFixture({ number: 5, title: "Parser long", body: "x".repeat(5000) })],
+        },
+      }),
+    )
+    const capped = run(fixture, bin, ["issue", "search", "--title", "parser"]).json().result
+    assert.equal(capped.items[0].body.length, 500)
+    assert.equal(capped.truncated, true)
   })
 })
 

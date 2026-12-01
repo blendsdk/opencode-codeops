@@ -57,7 +57,6 @@ LOOKUP_CAP = 1000
 MAX_LABEL_PAGES = 100
 PER_PAGE = 100
 ENTROPY_BITS_PER_CHAR = 3.5
-ENTROPY_FLOOR = 32
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -128,6 +127,7 @@ CREDENTIAL_RE = re.compile(
 )
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
+URL_RE = re.compile(r"https?://\S+")
 PATH_RE = re.compile(r"(?<![\w:/])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*")
 FILE_URL_RE = re.compile(r"file://(/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]*)")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -178,9 +178,17 @@ class Settings:
         return cls(root=root, test_clock=True, call_timeout=timeout, backoffs=(0.02, 0.05))
 
     def sleep(self, seconds: float) -> None:
-        """Sleep for a backoff interval, without a visible delay under the test clock."""
+        """Sleep for a backoff interval, which the test clock keeps very short."""
         if seconds > 0:
             time.sleep(seconds)
+
+
+def _session_temp_root() -> Optional[str]:
+    """Return the configured session temp root, or None for the OS default."""
+    configured = os.environ.get("CODEOPS_TMPDIR")
+    if configured and Path(configured).is_dir():
+        return configured
+    return None
 
 
 @dataclass
@@ -347,9 +355,18 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
 
     apply_rule(CREDENTIAL_RE, replace_credential)
 
+    url_spans = [match.span() for match in URL_RE.finditer(text)]
+
     def replace_entropy(match: "re.Match[str]", base: int) -> str:
         candidate = match.group(0)
-        if _is_entropy_exempt(candidate) or _entropy(candidate) < ENTROPY_BITS_PER_CHAR:
+        inside_url = any(
+            start <= match.start() and match.end() <= end for start, end in url_spans
+        )
+        if (
+            inside_url
+            or _is_entropy_exempt(candidate)
+            or _entropy(candidate) < ENTROPY_BITS_PER_CHAR
+        ):
             return candidate
         record("high-entropy", "redacted", match.start() - base, match.end() - base)
         return "[REDACTED:high-entropy]"
@@ -527,7 +544,7 @@ class Runner:
                 self.settings.sleep(self.settings.backoffs[attempt])
                 attempt += 1
                 continue
-            raise _map_failure(stderr, completed.returncode, mutation)
+            raise _map_failure(stderr, completed.returncode)
 
     def _check_allowlist(self, method: str, path: str) -> None:
         """Reject any API method or path outside the internal allowlist."""
@@ -551,7 +568,7 @@ def _is_rate_limit(stderr: str, returncode: int) -> bool:
     return "rate limit" in text and "saml" not in text
 
 
-def _map_failure(stderr: str, returncode: int, mutation: bool) -> RepoError:
+def _map_failure(stderr: str, returncode: int) -> RepoError:
     """Map a failed provider call to one closed error code."""
     message = strip_credentials(stderr.strip().splitlines()[0] if stderr.strip() else "provider command failed")
     status = GH_ERROR_STATUS_RE.search(stderr)
@@ -606,9 +623,9 @@ def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]
     expected = schema.get("type")
     if expected and not _matches_type(value, expected):
         return [f"{label}: expected {expected}"]
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and not _same_json_value(value, schema["const"]):
         errors.append(f"{label}: expected {schema['const']!r}")
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and not any(_same_json_value(value, item) for item in schema["enum"]):
         errors.append(f"{label}: invalid value {value!r}")
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         minimum = schema.get("minimum")
@@ -632,6 +649,11 @@ def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]
             elif isinstance(additional, dict):
                 errors.extend(_validate_schema(item, additional, child_path))
     return errors
+
+
+def _same_json_value(left: Any, right: Any) -> bool:
+    """Compare two JSON values without treating a boolean as an integer."""
+    return type(left) is type(right) and left == right
 
 
 def _matches_type(value: Any, expected: str) -> bool:
@@ -753,6 +775,22 @@ def _git_branch(runner: Runner) -> Optional[str]:
     return None if branch in ("", "HEAD") else branch
 
 
+def _push_default_branch(
+    runner: Runner, remote: Optional[str], current: Optional[str]
+) -> str:
+    """Return the push remote's default branch, falling back to the current branch."""
+    if remote:
+        try:
+            ref = runner.git(
+                ["symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD"]
+            ).strip()
+        except RepoError:
+            ref = ""
+        if ref.startswith(remote + "/"):
+            return ref[len(remote) + 1 :]
+    return current or "main"
+
+
 def resolve_context(settings: Settings, strict_config: bool) -> Context:
     """Detect the provider, repositories, configuration, and CLI state."""
     context = Context(settings=settings)
@@ -791,7 +829,8 @@ def resolve_context(settings: Settings, strict_config: bool) -> Context:
     push_remote = None
     if context.branch:
         push_remote = _git_config(runner, f"branch.{context.branch}.pushRemote")
-        push_remote = push_remote or _git_config(runner, "remote.pushDefault")
+    push_remote = push_remote or _git_config(runner, "remote.pushDefault")
+    if context.branch:
         push_remote = push_remote or _git_config(runner, f"branch.{context.branch}.remote")
     push_remote = push_remote or ("origin" if "origin" in remotes else issue_remote)
     if push_remote not in remotes:
@@ -830,7 +869,7 @@ def resolve_context(settings: Settings, strict_config: bool) -> Context:
     if configured_provider:
         context.provider = configured_provider
     if configured_host:
-        if host in ("github.com", "dev.azure.com", "ssh.dev.azure.com") and host != configured_host:
+        if host and host != configured_host:
             message = f"invalid-input: repo.host {configured_host!r} contradicts the remote"
             if strict_config:
                 raise RepoError("invalid-input", message)
@@ -913,11 +952,9 @@ def require_capture(context: Context) -> None:
         )
 
 
-def map_issue(raw: Dict[str, Any], body_limit: Optional[int] = None) -> Dict[str, Any]:
+def map_issue(raw: Dict[str, Any]) -> Dict[str, Any]:
     """Map a provider issue object to the neutral issue shape."""
     body = raw.get("body") or ""
-    if body_limit is not None and len(body) > body_limit:
-        body = body[:body_limit]
     association = raw.get("author_association") or "NONE"
     labels = []
     for label in raw.get("labels") or []:
@@ -1155,6 +1192,10 @@ def command_doctor(context: Context) -> Dict[str, Any]:
     """Return the ordered health report for the repository integration."""
     checks: List[Dict[str, str]] = []
     runner = Runner(context.settings, context)
+    if context.provider == "azure":
+        context.warnings.append(AZURE_WARNING)
+    elif context.provider is None:
+        context.warnings.append("no-provider: no supported hosting provider was detected")
     checks.append(
         _doctor_check(
             "cli-present",
@@ -1236,19 +1277,22 @@ def command_doctor(context: Context) -> Dict[str, Any]:
         checks.append(_doctor_check("issue-permission", "warn", "not readable"))
 
     labels = context.labels_config
-    if labels and context.provider == "github" and context.signed_in:
-        try:
-            available = _list_labels(context)
-        except RepoError as error:
-            available = None
-            label_error = error
-        else:
-            label_error = None
-        for key, value in labels.items():
-            if not isinstance(value, str) or not value:
-                continue
+    label_names = [value for value in labels.values() if isinstance(value, str) and value]
+    if label_names:
+        available: Optional[List[str]] = None
+        label_error: Optional[RepoError] = None
+        if context.provider == "github" and context.signed_in:
+            try:
+                available = _list_labels(context)
+            except RepoError as error:
+                label_error = error
+        for value in label_names:
             if available is None:
-                checks.append(_doctor_check(f"label:{value}", "warn", str(label_error)))
+                checks.append(
+                    _doctor_check(
+                        f"label:{value}", "warn", str(label_error) if label_error else "not checked"
+                    )
+                )
             elif value in available:
                 checks.append(_doctor_check(f"label:{value}", "pass", "present"))
             else:
@@ -1278,11 +1322,12 @@ def command_doctor(context: Context) -> Dict[str, Any]:
     else:
         checks.append(_doctor_check("pin", "warn", "not probeable"))
 
-    branch = context.branch or "main"
+    branch = _push_default_branch(runner, context.push_remote, context.branch)
     if context.provider == "github" and context.issue_repository and context.signed_in:
         try:
             rules = runner.api(
-                "GET", f"/repos/{context.issue_repository}/rules/branches/{branch}"
+                "GET",
+                f"/repos/{context.issue_repository}/rules/branches/{urllib.parse.quote(branch, safe='')}",
             )
             checks.append(_doctor_check("branch-rules", "pass", f"{len(rules or [])} rule(s)"))
         except RepoError as error:
@@ -1313,6 +1358,14 @@ def command_doctor(context: Context) -> Dict[str, Any]:
                     "repo-config",
                     "warn",
                     "the repo section is a setup-repo extension and is not schema-checked",
+                )
+            )
+        elif not has_repo:
+            checks.append(
+                _doctor_check(
+                    "repo-config",
+                    "warn",
+                    "the repo section is absent; run setup-repo to enable integration",
                 )
             )
         else:
@@ -1436,6 +1489,9 @@ def command_issue_search(context: Context, title: str) -> Dict[str, Any]:
     for item in items:
         stored, _ = scrub_text(item.get("title") or "", context.settings.root)
         if needle in normalize_title(stored):
+            if len(item.get("body") or "") > DEFAULT_BODY_SLICE:
+                item["body"] = item["body"][:DEFAULT_BODY_SLICE]
+                truncated = True
             matched.append(item)
     return {"items": matched, "truncated": truncated}
 
@@ -1498,7 +1554,9 @@ def command_issue_create(context: Context, payload_path: str, capture: bool) -> 
     runner = Runner(context.settings, context)
     resolved_labels = _resolve_create_labels(context, kind, requested)
     final_body = body_with_fingerprint(scrubbed_body, value)
-    descriptor, body_path = tempfile.mkstemp(prefix="codeops-repo-body-", suffix=".md")
+    descriptor, body_path = tempfile.mkstemp(
+        prefix="codeops-repo-body-", suffix=".md", dir=_session_temp_root()
+    )
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(final_body)
@@ -1535,10 +1593,6 @@ def command_issue_create(context: Context, payload_path: str, capture: bool) -> 
             context.warnings.append(
                 "the issue was created without these labels: " + ", ".join(dropped)
             )
-        elif not actual.issuperset(resolved_labels):
-            raise RepoError(
-                "cli-error", f"label read-back mismatch on issue #{number}"
-            )
     return result
 
 
@@ -1565,7 +1619,9 @@ def _issue_state(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 def _body_file(text: str) -> str:
     """Write one temporary body file and return its path for a provider command."""
-    descriptor, path = tempfile.mkstemp(prefix="codeops-repo-body-", suffix=".md")
+    descriptor, path = tempfile.mkstemp(
+        prefix="codeops-repo-body-", suffix=".md", dir=_session_temp_root()
+    )
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(text)
     return path
@@ -2099,8 +2155,30 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
     raise RepoError("invalid-input", "unknown command")
 
 
+VALUE_OPTIONS = {
+    "--title",
+    "--payload",
+    "--label",
+    "--state",
+    "--page",
+    "--parent",
+    "--child",
+    "--reason",
+    "--duplicate-of",
+    "--format",
+    "--name",
+    "--color",
+    "--commit",
+    "--branch",
+    "--timeout",
+}
+
+
 def _extract_globals(argv: List[str]) -> Tuple[Optional[str], bool, List[str], Optional[str]]:
     """Remove the global options from anywhere in the argument list.
+
+    Option values are preserved even when a value happens to spell a global
+    option name, so a search title or payload path is never consumed.
 
     Returns the root value, the test-clock flag, the remaining arguments, and an
     optional usage error.
@@ -2124,6 +2202,10 @@ def _extract_globals(argv: List[str]) -> Tuple[Optional[str], bool, List[str], O
         if item == "--test-clock":
             test_clock = True
             index += 1
+            continue
+        if item in VALUE_OPTIONS and index + 1 < len(argv):
+            remaining.extend([item, argv[index + 1]])
+            index += 2
             continue
         remaining.append(item)
         index += 1

@@ -11,6 +11,23 @@
 | SA-007 | 1 | MINOR | payload-bound | fixed |
 | SA-008 | 1 | MINOR | scrub/location | fixed |
 | SA-009 | 1 | MINOR | fingerprint/unicode | fixed |
+| RV-001 | 1 | MAJOR | error-mapping | fixed |
+| RV-002 | 1 | MAJOR | error-mapping | fixed |
+| RV-003 | 1 | MAJOR | scrub/vocabulary | fixed |
+| RV-004 | 1 | MAJOR | search-cap | fixed |
+| RV-005 | 1 | MAJOR | allowlist/refs | fixed |
+| RV-006 | 1 | MINOR | host-mismatch | fixed |
+| RV-007 | 1 | MINOR | doctor/branch | fixed |
+| RV-008 | 1 | MINOR | push-remote | fixed |
+| RV-009 | 1 | MINOR | doctor/degraded | fixed |
+| RV-010 | 1 | MINOR | scrub/result | fixed |
+| RV-011 | 1 | MINOR | scrub/url | fixed |
+| RV-012 | 1 | MINOR | search/transform | fixed |
+| RV-013 | 1 | MINOR | global-flags | fixed |
+| RV-014 | 1 | MINOR | schema/types | fixed |
+| RV-015 | 1 | MINOR | dead-surface | fixed |
+| RV-016 | 1 | MINOR | temp-root | fixed |
+| RV-017 | 1 | MINOR | plan-bookkeeping | fixed |
 
 The Phase 1 security audit's single major finding was the quoted-credential bypass in the scrub
 detector (SA-001); the eight minor findings were adjacent robustness defects in the same choke
