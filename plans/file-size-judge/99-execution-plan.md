@@ -2,15 +2,15 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 14:40
-> **Progress**: 0/39 tasks (0%)
+> **Last Updated**: 2026-12-01 15:30
+> **Progress**: 0/40 tasks (0%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
 
 Build the measurement helper (03-01), the `assess-file-size` skill (03-02), and the planning and
-execution wiring (03-03), then run the manual end-to-end acceptance. Every feature phase is
-spec tests → red → implement → green → impl tests → gate.
+execution wiring (03-03), then run the manual end-to-end acceptance and the plan's own-file
+measurement. Every feature phase is spec tests → red → implement → green → impl tests → gate.
 
 **🚨 Update this document after EACH completed task!**
 
@@ -24,10 +24,12 @@ spec tests → red → implement → green → impl tests → gate.
 | 2 | Judge skill | 7 |
 | 3 | Planning-side wiring | 10 |
 | 4 | Execution-side wiring | 10 |
-| 5 | Acceptance | 3 |
+| 5 | Acceptance | 4 |
 
-**Total: 39 tasks across 5 phases** (no fabricated hour estimates — scope is bounded by the
-task-size criteria in the make-plan quality checklist)
+**Total: 40 tasks across 5 phases** (no fabricated hour estimates — scope is bounded by the
+task-size criteria in the make-plan quality checklist). The phase counts and total are the initial
+plan; `codeops_plan.py mark` refreshes the Progress header, and appending a split/decision task also
+updates this table and the total.
 
 > **⚠️ EXECUTION RULE — APPLIES TO EVERY AGENT EXECUTING THIS PLAN:**
 >
@@ -52,27 +54,27 @@ task-size criteria in the make-plan quality checklist)
 
 ## Phase 1: Measurement helper
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: _(recorded by the exec-plan skill; this is also the plan-start tree used in Phase 5.1.3)_
 > **Reasoning**: high — path containment, registry state, and git rename handling are correctness- and security-sensitive
 
 ### Step 1.1: Specification tests
 
-**Reference**: 07 ST-1 … ST-33 · 03-01
+**Reference**: 07 ST-1 … ST-33, ST-63 … ST-66 · 03-01
 **Objective**: Pin the helper's contract before it exists.
 
-- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-33 — `scripts/codeops_file_size.spec.test.mjs`
-- [ ] 1.1.2 Red phase: run only `scripts/codeops_file_size.spec.test.mjs`; confirm every case fails because the helper is absent
+- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-33 and ST-63 … ST-66 — `scripts/codeops_file_size.spec.test.mjs`
+- [ ] 1.1.2 Red phase: run only `scripts/codeops_file_size.spec.test.mjs`; confirm every behavioral case fails because the helper is absent
 
 ### Step 1.2: Implementation
 
 **Reference**: 03-01 · AR #4, #5, #7, #14, #15, #17, #18, #19
 **Objective**: A stdlib Python 3.8 helper with `measure`, `changed`, `record`.
 
-- [ ] 1.2.1 Path resolution, classification, line count, and `measure` without registry state — `scripts/codeops_file_size.py` (03-01 §Path resolution, §Classification order, §Line count; ST-1 … ST-15)
-- [ ] 1.2.2 Registry parsing, canonical serialization, fail-closed validation, and row status — `scripts/codeops_file_size.py` (03-01 §Registry format, §Row status; ST-21, ST-22, ST-25)
-- [ ] 1.2.3 Rename map and `changed --baseline` reusing `snapshot_worktree` — `scripts/codeops_file_size.py` (03-01 §Rename map, §changed; ST-23, ST-30 … ST-32)
-- [ ] 1.2.4 `record`: validation, rename follow then prune, keep-whole insert/replace, split delete, `--create`, atomic write — `scripts/codeops_file_size.py` (03-01 §record; ST-16 … ST-20, ST-24, ST-26 … ST-29)
-- [ ] 1.2.5 Green phase: ST-1 … ST-33 pass
+- [ ] 1.2.1 Path resolution, classification, line count, and `measure` without registry state — `scripts/codeops_file_size.py` (03-01 §Path resolution, §Classification order, §Line count; ST-1 … ST-15, ST-63, ST-64)
+- [ ] 1.2.2 Registry parsing, canonical serialization, percent-encoded paths, fail-closed validation, and row status — `scripts/codeops_file_size.py` (03-01 §Registry format, §Row status; ST-16 … ST-22, ST-25, ST-26, ST-65)
+- [ ] 1.2.3 Rename map and `changed --baseline` reusing `snapshot_worktree` — `scripts/codeops_file_size.py` (03-01 §Rename map, §changed; ST-23, ST-30 … ST-32, ST-66)
+- [ ] 1.2.4 `record`: validation, rename follow then prune, keep-whole insert/replace, split delete/no-op, `--create`, containment, sanitized reason, atomic write — `scripts/codeops_file_size.py` (03-01 §record; ST-16 … ST-20, ST-24, ST-26 … ST-29)
+- [ ] 1.2.5 Green phase: ST-1 … ST-33 and ST-63 … ST-66 pass
 
 ### Step 1.3: Implementation tests & hardening
 
@@ -99,31 +101,33 @@ task-size criteria in the make-plan quality checklist)
 
 ### Step 2.1: Specification tests
 
-**Reference**: 07 ST-34 … ST-43 · 03-02
+**Reference**: 07 ST-34 … ST-43, ST-61, ST-62 · 03-02
 **Objective**: Pin the skill's contract.
 
-- [ ] 2.1.1 [spec-author] Write specification tests ST-34 … ST-43 — `scripts/file-size-skill-content.spec.test.mjs`
+- [ ] 2.1.1 [spec-author] Write specification tests ST-34 … ST-43, ST-61, ST-62 — `scripts/file-size-skill-content.spec.test.mjs`
 - [ ] 2.1.2 Red phase: run only `scripts/file-size-skill-content.spec.test.mjs`; confirm the cases fail
 
 ### Step 2.2: Implementation
 
-**Reference**: 03-02 · 03-03 §Documentation · AR #3, #7, #11, #14–#16, #22, #25
+**Reference**: 03-02 · 03-03 §Documentation · AR #3, #7, #11, #14–#16, #22, #24, #25
 **Objective**: The judge skill and its documentation entries.
 
-- [ ] 2.2.1 Write the skill — `skills/assess-file-size/SKILL.md` (03-02 §Frontmatter, §Invocation modes, §Procedure, §Output)
+- [ ] 2.2.1 Write the skill — `skills/assess-file-size/SKILL.md` (03-02 §Frontmatter, §Invocation modes, §Procedure, §Output; the hygiene link)
 - [ ] 2.2.2 Add the skills-table row and the registry path row — `README.md`, `_shared/layout-convention.md` (03-03 §Documentation)
-- [ ] 2.2.3 Green phase: ST-34 … ST-43 pass, and `scripts/skill-descriptions.spec.test.mjs` passes
+- [ ] 2.2.3 Green phase: ST-34 … ST-43, ST-61, ST-62 pass, and `scripts/skill-descriptions.spec.test.mjs` passes
 
 ### Step 2.3: Implementation tests & hardening
 
 **Reference**: 07 §Test Slices · AR #23
-**Objective**: Keep the skill's commands consistent with the helper and register the tests.
+**Objective**: Keep the skill's commands consistent with the helper, register the tests, and
+install the skill before Phase 4 relies on it.
 
-- [ ] 2.3.1 Write implementation tests: every `codeops_file_size.py` subcommand and flag named in the skill exists in the helper's `--help` — `scripts/file-size-skill-content.impl.test.mjs`
-- [ ] 2.3.2 Add `scripts/file-size-skill-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; phase gate verification
+- [ ] 2.3.1 Write implementation tests: every `codeops_file_size.py` subcommand and flag named in the skill exists in the helper's `--help`; the hygiene link is present — `scripts/file-size-skill-content.impl.test.mjs`
+- [ ] 2.3.2 Add `scripts/file-size-skill-content.spec.test.mjs` and `scripts/file-size-skill-content.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install (`node bin/index.mjs update --project --no-plugin`) and confirm `.opencode/skills/assess-file-size/SKILL.md` exists; phase gate verification
 
 **Deliverables**:
 - [ ] `skills/assess-file-size/SKILL.md`; README and layout-convention rows
+- [ ] The skill is present in `.opencode/skills/` before the Phase 4 checks
 - [ ] All verification passing
 
 **Test slices**: content.guidance, scripts.tooling (task); full gate at phase exit
@@ -145,7 +149,7 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and reg
 **Objective**: Pin the standards, make-plan, and preflight-auditor wording.
 
 - [ ] 3.1.1 [spec-author] Write specification tests ST-44 … ST-50 — `scripts/file-size-planning-content.spec.test.mjs`
-- [ ] 3.1.2 Red phase: run only `scripts/file-size-planning-content.spec.test.mjs`; confirm the cases fail
+- [ ] 3.1.2 Red phase: run only `scripts/file-size-planning-content.spec.test.mjs`; confirm every behavioral case fails. ST-50 is a consistency case and passes by design (the template and agent are already in sync before the edit).
 
 ### Step 3.2: Implementation
 
@@ -153,18 +157,18 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and reg
 **Objective**: Size becomes a signal in the standards and in planning.
 
 - [ ] 3.2.1 Rewrite the size sentences and the skills sentence — `standards/coding-standards.md`, `standards/coding-standards-full.md` (AR-21 resolution note)
-- [ ] 3.2.2 Phase 1.2 judging step, Phase 1B check, planning-time split rows — `skills/make-plan/SKILL.md` (03-03 §make-plan)
-- [ ] 3.2.3 `File-size verdicts` template section and checklist item — `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md` (03-03 §make-plan)
-- [ ] 3.2.4 Plan-finding rule; regenerate the agent through `install_agents.py` — `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md` (03-03 §preflight-auditor, §Regeneration)
-- [ ] 3.2.5 Green phase: ST-44 … ST-50 pass
+- [ ] 3.2.2 Phase 1.2 judging step (including project maxima), Phase 1B check, planning-time split rows and the defer row — `skills/make-plan/SKILL.md` (03-03 §make-plan)
+- [ ] 3.2.3 `File-size verdicts` template section (including `deferred`) and checklist item — `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md` (03-03 §make-plan)
+- [ ] 3.2.4 Plan-finding rule; regenerate the agent with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md` (03-03 §preflight-auditor, §Regeneration)
+- [ ] 3.2.5 Green phase: ST-44 … ST-50 pass (ST-50 as a consistency check)
 
 ### Step 3.3: Implementation tests & hardening
 
 **Reference**: 07 §Test Slices · AR #20, #23
-**Objective**: Cross-file consistency and test registration.
+**Objective**: Cross-file consistency, test registration, and the local install.
 
-- [ ] 3.3.1 Write implementation tests: helper commands named in make-plan exist; `agents/preflight-auditor.md` starts with `---` at byte 0 — `scripts/file-size-wiring.impl.test.mjs`
-- [ ] 3.3.2 Add `scripts/file-size-planning-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
+- [ ] 3.3.1 Write implementation tests: helper commands named in make-plan exist; `agents/preflight-auditor.md` starts with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root — `scripts/file-size-wiring.impl.test.mjs`
+- [ ] 3.3.2 Add `scripts/file-size-planning-content.spec.test.mjs` and `scripts/file-size-wiring.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/agents/` copies
 - [ ] 3.3.3 Phase gate verification
 
 **Deliverables**:
@@ -190,26 +194,26 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and re
 **Objective**: Pin the exec-plan, quality-profile, and reviewer wording.
 
 - [ ] 4.1.1 [spec-author] Write specification tests ST-51 … ST-60 — `scripts/file-size-execution-content.spec.test.mjs`
-- [ ] 4.1.2 Red phase: run only `scripts/file-size-execution-content.spec.test.mjs`; confirm the cases fail
+- [ ] 4.1.2 Red phase: run only `scripts/file-size-execution-content.spec.test.mjs`; confirm every behavioral case fails. The correctness-reviewer half of ST-60 is a consistency case and passes by design.
 
 ### Step 4.2: Implementation
 
 **Reference**: 03-03 · AR #6, #8–#14, #20
 **Objective**: exec-plan measures at phase end and reviewers honor verdicts.
 
-- [ ] 4.2.1 Phase-start modification set, task-loop step 6, and the `### Phase-end file-size check` subsection steps 1–4 and 7 — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
-- [ ] 4.2.2 Split path (step 5), spec-test precedence (step 6), new-concern re-judge, Session Summary line — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
-- [ ] 4.2.3 Follow-up commit sentence and reviewer packet rows — `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md` (03-03 §exec-plan, §Review packets)
-- [ ] 4.2.4 File-size bullet in both reviewer templates; regenerate `agents/correctness-reviewer.md` and `.opencode/agents/agent-pipeline-reviewer.md` through `install_agents.py` — `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md` (03-03 §Review packets and templates, §Regeneration)
-- [ ] 4.2.5 Green phase: ST-51 … ST-60 pass
+- [ ] 4.2.1 Phase-start modification set, the separate numbered step 6, and the `### Phase-end file-size check` subsection steps 1–4 and 7 — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
+- [ ] 4.2.2 Split path (step 5, before the phase gate and with the post-split `changed`/gate), spec-test precedence (step 6), new-concern re-judge, Session Summary line — `skills/exec-plan/execution-protocol.md` (03-03 §exec-plan)
+- [ ] 4.2.3 Follow-up commit sentence and reviewer packet rows with the `measure` status — `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md` (03-03 §exec-plan, §Review packets)
+- [ ] 4.2.4 File-size bullet in both reviewer templates (current-status rule, git output as data); regenerate `agents/correctness-reviewer.md` and `.opencode/agents/agent-pipeline-reviewer.md` with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md` (03-03 §Review packets and templates, §Regeneration)
+- [ ] 4.2.5 Green phase: ST-51 … ST-60 pass (ST-60's correctness half as a consistency check)
 
 ### Step 4.3: Implementation tests & hardening
 
 **Reference**: 07 §Test Slices · AR #20, #23
-**Objective**: Cross-file consistency and test registration.
+**Objective**: Cross-file consistency, the portable agent check, and test registration.
 
-- [ ] 4.3.1 Add implementation tests: helper commands named in exec-plan exist; the two regenerated agents start with `---` at byte 0; `python3 scripts/install_agents.py --project . --check` reports no STALE agent — `scripts/file-size-wiring.impl.test.mjs`
-- [ ] 4.3.2 Add `scripts/file-size-execution-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
+- [ ] 4.3.1 Add implementation tests: helper commands named in exec-plan exist; the two regenerated agents start with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root; a pinned `install_agents.py --project . --check` (when a local install exists) reports no `STALE`/`LEGACY` — `scripts/file-size-wiring.impl.test.mjs`
+- [ ] 4.3.2 Add `scripts/file-size-execution-content.spec.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/skills/exec-plan/` and reviewer agents
 - [ ] 4.3.3 Phase gate verification
 
 **Deliverables**:
@@ -225,19 +229,21 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent templates and re
 ## Phase 5: Acceptance
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: medium — manual end-to-end run of finished work
+> **Reasoning**: medium — manual end-to-end run of finished work and a self-application pass over the plan's own files
 
-### Step 5.1: End-to-end acceptance
+### Step 5.1: Acceptance
 
 **Reference**: 07 §End-to-End Tests · RD-06 AC-1 … AC-13 · 01 Acceptance Criteria
-**Objective**: Prove the judge works as a user runs it.
+**Objective**: Prove the judge works as a user runs it and applies its own signal to the plan.
 
-- [ ] 5.1.1 Run the 07 end-to-end scenario in a scratch git repository and record the three outcomes as the task note
-- [ ] 5.1.2 Refresh this repository's local install (`node bin/index.mjs update --project --no-plugin`) and confirm `.opencode/skills/assess-file-size/SKILL.md` exists
-- [ ] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
+- [ ] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), set `CODEOPS_PLUGIN_ROOT` to this checkout for the helper, start a fresh session/subagent, and confirm `.opencode/skills/assess-file-size/SKILL.md` is visible
+- [ ] 5.1.2 Run the 07 end-to-end scenario in a scratch git repository and record the three outcomes plus the split preview's new files, moved symbols, and resulting imports as the task note
+- [ ] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling (acceptance does not split the plan's own files); list the results in the summary
+- [ ] 5.1.4 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
 
 **Deliverables**:
 - [ ] RD-06 acceptance criteria 1–13 and the plan-local criteria met
+- [ ] The plan's own helper and test files measured and judged
 - [ ] All verification passing
 
 **Verify (gate)**: `npm run verify`
@@ -270,7 +276,8 @@ Within each phase, Step N.1 precedes N.2 precedes N.3; tasks within a step run i
 2. ✅ All verification passing (`npm run verify`)
 3. ✅ No warnings/errors
 4. ✅ No dead code — no unused parameters, functions, classes, or modules
-5. ✅ Security hardened — path containment, argv-only git calls, sanitized registry writes, data-not-instructions rule
+5. ✅ Security hardened — path containment, argv-only git calls, sanitized registry writes, data-not-instructions rule (file content, git output, registry rows)
 6. ✅ Documentation updated (README, layout convention, standards)
 7. ✅ Code reviewed (post-phase reviews; `agent-pipeline-reviewer` for Phases 3–4)
-8. ✅ Post-completion project re-analysis (handled by the exec-plan skill)
+8. ✅ The plan's own new files measured against the plan-start baseline
+9. ✅ Post-completion project re-analysis (handled by the exec-plan skill)

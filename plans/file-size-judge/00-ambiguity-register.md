@@ -1,7 +1,7 @@
 ## Ambiguity Register: File-Size Judge (RD-06)
 
 > **Status**: ✅ GATE PASSED — all 25 items resolved (24 resolved, 1 named deferral); user confirmed 2026-12-01 (AR #24–25 added during authoring)
-> **Last Updated**: 2026-12-01 14:16
+> **Last Updated**: 2026-12-01 15:30
 > **Requirements register**: RD-06 decisions are owned by `requirements/00-ambiguity-register.md`
 > (AR-27 … AR-29, AR-45 … AR-48, AR-67 … AR-70, AR-82 … AR-88, AR-123). Plan-local rows start at 1
 > here and are cited as `AR #n`; requirement rows are cited as `RD AR #n`.
@@ -36,12 +36,12 @@
 
 ## Coverage Map
 
-> **Coverage**: 4/4 clusters · 12/12 categories · 30 candidates · 3 residual limits · Effort: high→unavailable (C1–C3), xhigh→xhigh (C4) · Independence: uniform-effort
+> **Coverage**: 4/4 clusters · 12/12 categories · 30 candidates · 3 residual limits · Effort: high→unavailable (C1–C3), xhigh→xhigh (C4) · Independence: mixed-effort (C1–C3 applied unavailable; C4 xhigh)
 > **Freshness**: Coverage as of 2026-12-01; artifacts RD-06, requirements register rows 27–29/45–48/67–70/82–88/123, plan register rows 1–3, plan sketch
 
 | Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
 |---------|------|----------|----------------------|------------|---------------|------------|
-| C1 Product and scope | RD-06 scope, standards, summaries | RD-06, standards, make-plan, exec-plan protocol, quality-profile, layout convention, test map | phase sequencing (other clusters) | 8 | all material; merged into AR #5–7, #10, #12, #17, #21–22 | high |
+| C1 Product and scope | RD-06 scope, standards, summaries | RD-06, standards, make-plan, exec-plan protocol, quality-profile, layout convention, test map | delegated to C3 (phase sequencing) — not a residual limit | 8 | all material; merged into AR #5–7, #10, #12, #17, #21–22 | high |
 | C2 Behavior and edges | triggers, registry states, deviation path | RD-06, exec-plan protocol/commit modes/SKILL, make-plan, auto-design, snapshot script, codeops_plan | scripts not executed | 8 | all material; merged into AR #5–10, #12, #17 | high |
 | C3 Technical and data | helper interface, registry data, naming | RD-06, snapshot script, plugin env, package files, test map, layout convention, scratch git checks | Python 3.8 interpreter not available | 7 | all material; merged into AR #4–7, #17–18 | high |
 | C4 Risk and stakeholders | security, cost, competing authorities | RD-06, plugin injection, standards, phase-reviewer, quality-profile, exec-plan, repo size sample | Windows/3.8 specifics, `git log --follow` timing | 7 | all material; merged into AR #5, #7, #11, #13–16 | high |

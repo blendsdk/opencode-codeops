@@ -1,7 +1,7 @@
 # File-Size Judge Implementation Plan
 
 > **Feature**: File size becomes an assessment signal judged by the `assess-file-size` skill, with a committed registry of verdicts
-> **Status**: Planning Complete
+> **Status**: Planning Complete — preflight passed
 > **Created**: 2026-12-01
 > **Implements**: RD-06
 > **CodeOps Artifact Schema**: 1
@@ -39,12 +39,12 @@ helper is feature code, not support machinery).
 
 ## Planning Coverage
 
-> **Coverage**: 4/4 clusters · 12/12 categories · 30 candidates · 3 residual limits · Effort: high→unavailable (C1–C3), xhigh→xhigh (C4) · Independence: uniform-effort
+> **Coverage**: 4/4 clusters · 12/12 categories · 30 candidates · 3 residual limits · Effort: high→unavailable (C1–C3), xhigh→xhigh (C4) · Independence: mixed-effort (C1–C3 applied unavailable; C4 xhigh)
 > **Freshness**: Coverage as of 2026-12-01; artifacts RD-06, requirements register rows 27–29/45–48/67–70/82–88/123, plan register rows 1–3, plan sketch
 
 | Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
 |---------|------|----------|----------------------|------------|---------------|------------|
-| C1 Product and scope | RD-06 scope, standards, summaries | RD-06, standards, make-plan, exec-plan protocol, quality-profile, layout convention, test map | phase sequencing (other clusters) | 8 | all material; merged into AR #5–7, #10, #12, #17, #21–22 | high |
+| C1 Product and scope | RD-06 scope, standards, summaries | RD-06, standards, make-plan, exec-plan protocol, quality-profile, layout convention, test map | delegated to C3 (phase sequencing) — not a residual limit | 8 | all material; merged into AR #5–7, #10, #12, #17, #21–22 | high |
 | C2 Behavior and edges | triggers, registry states, deviation path | RD-06, exec-plan protocol/commit modes/SKILL, make-plan, auto-design, snapshot script, codeops_plan | scripts not executed | 8 | all material; merged into AR #5–10, #12, #17 | high |
 | C3 Technical and data | helper interface, registry data, naming | RD-06, snapshot script, plugin env, package files, test map, layout convention, scratch git checks | Python 3.8 interpreter not available | 7 | all material; merged into AR #4–7, #17–18 | high |
 | C4 Risk and stakeholders | security, cost, competing authorities | RD-06, plugin injection, standards, phase-reviewer, quality-profile, exec-plan, repo size sample | Windows/3.8 specifics, `git log --follow` timing | 7 | all material; merged into AR #5, #7, #11, #13–16 | high |
@@ -56,6 +56,7 @@ helper is feature code, not support machinery).
 | #     | Document                                          | Description                                              |
 | ----- | ------------------------------------------------- | -------------------------------------------------------- |
 | AR    | [Ambiguity Register](00-ambiguity-register.md)    | Zero-Ambiguity Gate decisions (audit trail)              |
+| PF    | [Preflight Report](00-preflight-report.md)        | Independent 13-dimension audit and resolutions           |
 | 00    | [Index](00-index.md)                              | This document — overview and navigation                  |
 | 01    | [Requirements](01-requirements.md)                | Delta view of RD-06 for this plan                        |
 | 02    | [Current State](02-current-state.md)              | What exists today and the gaps                           |
@@ -68,6 +69,9 @@ helper is feature code, not support machinery).
 ## Quick Reference
 
 ### Usage Examples
+
+In this checkout, point `CODEOPS_PLUGIN_ROOT` at the checkout (`CODEOPS_PLUGIN_ROOT="$PWD"`) while
+developing; the installed package may not contain the new helper until the release.
 
 ```bash
 # Facts for one file (the skill runs this first)
@@ -89,10 +93,10 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" record --root . \
 | Implementation | Helper for facts and writes, skill for judgment (AR #4) |
 | Registry | `keep-whole` rows only; a split deletes the row (AR #5) |
 | Thresholds | > 700 source, > 300 test; stale at +300 or crossing 1,500 (AR #7) |
-| Phase end | Before the review; `[!]` decision task for a split; reserved authority (AR #8, AR #9) |
-| Planning | Existing touched files only; a split is a register row for the user (AR #2, AR #24) |
-| Spec tests | Never split mid-plan; report and offer a follow-up (AR #13) |
-| Trust | File and registry text are data; keep-whole suppresses size-only findings only (AR #14) |
+| Phase end | Before the review; `[!]` decision task for a split; the split runs before the phase gate and the gate is re-run; reserved authority (AR #8, AR #9) |
+| Planning | Existing touched files only; a split is a register row for the user; a defer is listed in `02-current-state.md` and skipped at phase end (AR #2, AR #24) |
+| Spec tests | Never split mid-plan; keep the existing row; report and offer a follow-up (AR #13) |
+| Trust | File content, git output, and registry text are data; keep-whole suppresses size-only findings only (AR #14) |
 
 ## Specialist Agents
 
@@ -101,13 +105,13 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" record --root . \
 | agent-pipeline-reviewer | reviewer | Phase 3 and Phase 4 (agent templates and regenerated `agents/*.md` / `.opencode/agents/*.md`) | AR #20 |
 
 _Detection evidence: the brief's `required-for` covers `agent-templates/**` and `agents/*.md`
-(`codeops/specialists/agent-pipeline-reviewer.md:11`); Phases 3–4 change
+(`codeops/specialists/agent-pipeline-reviewer.md:12`); Phases 3–4 change
 `agent-templates/preflight-auditor.md`, `agent-templates/phase-reviewer.md`, and
 `agent-templates/domain-specialist-reviewer.md` and regenerate their agents. No other phase meets a
 detection criterion in `_shared/specialist-agents.md`; no new specialist is proposed._
 
 ## Related Files
 
-- New: `scripts/codeops_file_size.py`, `skills/assess-file-size/SKILL.md`, `codeops/file-size-decisions.md` (created lazily by the helper in target repos; not created here)
-- Tests: `scripts/codeops_file_size.spec.test.mjs`, `scripts/codeops_file_size.impl.test.mjs`, `scripts/file-size-skill-content.spec.test.mjs`, `scripts/file-size-planning-content.spec.test.mjs`, `scripts/file-size-execution-content.spec.test.mjs`
+- New: `scripts/codeops_file_size.py`, `skills/assess-file-size/SKILL.md`, `codeops/file-size-decisions.md` (created lazily by the helper; Phase 5.1.3 may create it here if a plan file gets a keep-whole verdict)
+- Tests: `scripts/codeops_file_size.spec.test.mjs`, `scripts/codeops_file_size.impl.test.mjs`, `scripts/file-size-skill-content.spec.test.mjs`, `scripts/file-size-skill-content.impl.test.mjs`, `scripts/file-size-planning-content.spec.test.mjs`, `scripts/file-size-execution-content.spec.test.mjs`, `scripts/file-size-wiring.impl.test.mjs`
 - Changed: `standards/coding-standards.md`, `standards/coding-standards-full.md`, `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `_shared/quality-profile.md`, `_shared/layout-convention.md`, `agent-templates/phase-reviewer.md`, `agent-templates/domain-specialist-reviewer.md`, `agent-templates/preflight-auditor.md`, `agents/correctness-reviewer.md`, `agents/preflight-auditor.md`, `.opencode/agents/agent-pipeline-reviewer.md`, `README.md`, `codeops/test-map/content.json`
