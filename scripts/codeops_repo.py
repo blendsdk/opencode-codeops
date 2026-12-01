@@ -128,7 +128,7 @@ EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
 PATH_RE = re.compile(r"(?<![\w:/])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-FINGERPRINT_RE = re.compile(r"<!--\s*codeops:fp=v1:[0-9a-f]{16}\s*-->")
+FINGERPRINT_RE = re.compile(r"<!--\s*codeops:fp=(v1:[0-9a-f]{16})\s*-->")
 DUPLICATE_RE = re.compile(r"Duplicate of #(\d+)", re.IGNORECASE)
 REMOTE_CREDENTIAL_RE = re.compile(r"(?P<scheme>https?://)(?P<user>[^/@\s]+)@")
 GH_ERROR_STATUS_RE = re.compile(r"HTTP\s+(\d{3})")
@@ -515,6 +515,8 @@ def _map_failure(stderr: str, returncode: int, mutation: bool) -> RepoError:
         return RepoError("permission-denied", message)
     if code == 404 or "not found" in lowered:
         return RepoError("not-found", message)
+    if code == 422 or "unprocessable" in lowered:
+        return RepoError("invalid-input", message)
     if code == 429 or "rate limit" in lowered:
         return RepoError("rate-limited", message)
     return RepoError("cli-error", message)
@@ -1375,7 +1377,11 @@ def command_issue_search(context: Context, title: str) -> Dict[str, Any]:
     scrubbed, _ = scrub_text(title, context.settings.root)
     needle = normalize_title(scrubbed)
     items, truncated = list_issues(context, state="all", cap=DEFAULT_LIST_CAP)
-    matched = [item for item in items if needle in normalize_title(item.get("title") or "")]
+    matched = []
+    for item in items:
+        stored, _ = scrub_text(item.get("title") or "", context.settings.root)
+        if needle in normalize_title(stored):
+            matched.append(item)
     return {"items": matched, "truncated": truncated}
 
 
@@ -1481,6 +1487,384 @@ def command_issue_create(context: Context, payload_path: str, capture: bool) -> 
     return result
 
 
+def operation_marker(number: int, body: str) -> str:
+    """Return the deterministic hidden marker that makes a repeated post a no-op."""
+    digest = hashlib.sha256(f"{number}\n{body}".encode("utf-8")).hexdigest()[:16]
+    return f"<!-- codeops:op=v1:{digest} -->"
+
+
+def advisory_marker(summary: str, description: str) -> str:
+    """Return the deterministic marker that identifies a draft advisory attempt."""
+    digest = hashlib.sha256(f"{summary}\n{description}".encode("utf-8")).hexdigest()[:16]
+    return f"<!-- codeops:advisory=v1:{digest} -->"
+
+
+def _issue_state(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the compact issue state used by mutation results."""
+    return {
+        "number": raw.get("number"),
+        "state": raw.get("state"),
+        "stateReason": raw.get("state_reason"),
+    }
+
+
+def _body_file(text: str) -> str:
+    """Write one temporary body file and return its path for a provider command."""
+    descriptor, path = tempfile.mkstemp(prefix="codeops-repo-body-", suffix=".md")
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+def _run_with_body_file(runner: Runner, args: List[str], body: str, *, mutation: bool = True) -> str:
+    """Run a provider command with one temporary body file, removing it afterward."""
+    path = _body_file(body)
+    try:
+        return runner.gh([*args, "--body-file", path], mutation=mutation)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def command_issue_update(context: Context, number: int, payload_path: str) -> Dict[str, Any]:
+    """Update an issue body or its final label set, preserving the fingerprint line."""
+    payload = _load_payload(payload_path)
+    _require_fields(payload, (), ("title", "body", "labels"))
+    if not any(key in payload for key in ("body", "labels")):
+        raise RepoError("invalid-input", "payload must contain body or labels")
+    raw = _issue_by_number(context, number)
+    current = map_issue(raw)
+    if "title" in payload:
+        title = _bounded_string(payload, "title", MAX_TITLE)
+        if title != current["title"]:
+            raise RepoError("invalid-input", "the title is create-only and cannot change")
+    new_body: Optional[str] = None
+    if "body" in payload:
+        body = _bounded_string(payload, "body", MAX_BODY)
+        scrubbed, _ = scrub_text(body, context.settings.root)
+        existing = FINGERPRINT_RE.search(current["body"])
+        if existing:
+            new_body = body_with_fingerprint(scrubbed, existing.group(1))
+        else:
+            new_body = scrubbed
+    add: List[str] = []
+    remove: List[str] = []
+    if "labels" in payload:
+        requested = payload.get("labels")
+        if not isinstance(requested, list) or any(not isinstance(item, str) for item in requested):
+            raise RepoError("invalid-input", "payload field labels must be a list of strings")
+        if len(requested) > 50 or any(len(item) > 50 for item in requested):
+            raise RepoError("invalid-input", "payload labels exceed the bound")
+        desired = list(dict.fromkeys(requested))
+        add = [label for label in desired if label not in current["labels"]]
+        remove = [label for label in current["labels"] if label not in desired]
+    changed = bool(add or remove or (new_body is not None and new_body != current["body"]))
+    if not changed:
+        return {"issue": _issue_state(raw), "changed": False}
+    runner = Runner(context.settings, context)
+    if new_body is not None and new_body != current["body"]:
+        _run_with_body_file(runner, ["issue", "edit", str(number)], new_body)
+    if add or remove:
+        args = ["issue", "edit", str(number)]
+        for label in add:
+            args.extend(["--add-label", label])
+        for label in remove:
+            args.extend(["--remove-label", label])
+        runner.gh(args, mutation=True)
+    return {"issue": _issue_state(raw), "changed": True}
+
+
+def command_issue_comment(context: Context, number: int, payload_path: str, capture: bool) -> Dict[str, Any]:
+    """Post a comment once, guarding against a duplicate after an unknown outcome."""
+    if capture:
+        require_capture(context)
+    payload = _load_payload(payload_path)
+    _require_fields(payload, ("body",), ("body",))
+    body = _bounded_string(payload, "body", MAX_BODY)
+    scrubbed, _ = scrub_text(body, context.settings.root)
+    runner = Runner(context.settings, context)
+    raw = _issue_by_number(context, number)
+    marker = operation_marker(number, scrubbed)
+    comments = _all_comments(context, number, cap=DEFAULT_COMMENT_CAP)
+    if any(marker in comment["body"] or comment["body"] == scrubbed for comment in comments):
+        return {"issue": _issue_state(raw), "changed": False}
+    _run_with_body_file(
+        runner, ["issue", "comment", str(number)], f"{scrubbed}\n\n{marker}"
+    )
+    return {"issue": _issue_state(raw), "changed": True}
+
+
+def _all_comments(context: Context, number: int, cap: int) -> List[Dict[str, Any]]:
+    """Return mapped comments for one issue, up to the given cap."""
+    runner = Runner(context.settings, context)
+    comments: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        batch = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/issues/{number}/comments",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed comment listing")
+        comments.extend(map_comment(item) for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE or len(comments) >= cap:
+            break
+        page += 1
+    return comments[:cap]
+
+
+def command_issue_link(context: Context, parent: int, child: int) -> Dict[str, Any]:
+    """Link a child issue under a parent and reconcile an existing link."""
+    runner = Runner(context.settings, context)
+    raw = _issue_by_number(context, parent)
+    linked = runner.api("GET", f"/repos/{context.issue_repository}/issues/{parent}/sub_issues")
+    numbers = {
+        item.get("number") for item in linked or [] if isinstance(item, dict)
+    } if isinstance(linked, list) else set()
+    if child in numbers:
+        return {"issue": _issue_state(raw), "changed": False}
+    runner.gh(["issue", "edit", str(parent), "--add-sub-issue", str(child)], mutation=True)
+    return {"issue": _issue_state(raw), "changed": True}
+
+
+def command_issue_close(
+    context: Context,
+    number: int,
+    reason: str,
+    duplicate_of: Optional[int],
+    payload_path: Optional[str],
+) -> Dict[str, Any]:
+    """Close an issue with one of the three supported reasons."""
+    if reason not in CLOSE_REASONS:
+        raise RepoError("invalid-input", "reason must be completed, not-planned, or duplicate")
+    if reason != "duplicate" and duplicate_of is not None:
+        raise RepoError("invalid-input", "--duplicate-of is valid only with the duplicate reason")
+    if reason == "duplicate":
+        if duplicate_of is None:
+            raise RepoError("invalid-input", "a duplicate close requires --duplicate-of")
+        if duplicate_of == number:
+            raise RepoError("invalid-input", "an issue cannot duplicate itself")
+    comment_body = ""
+    if payload_path:
+        payload = _load_payload(payload_path)
+        _require_fields(payload, (), ("body",))
+        comment_body = _bounded_string(payload, "body", MAX_BODY, required=False)
+    raw = _issue_by_number(context, number)
+    if raw.get("state") == "closed":
+        return {"issue": _issue_state(raw), "changed": False}
+    runner = Runner(context.settings, context)
+    args = ["issue", "close", str(number), "--reason", CLOSE_REASONS[reason]]
+    if duplicate_of is not None:
+        args.extend(["--duplicate-of", str(duplicate_of)])
+    runner.gh(args, mutation=True)
+    comment = comment_body
+    if reason == "duplicate":
+        duplicate_line = f"Duplicate of #{duplicate_of}"
+        comment = f"{comment}\n\n{duplicate_line}" if comment else duplicate_line
+    if comment:
+        scrubbed, _ = scrub_text(comment, context.settings.root)
+        marker = operation_marker(number, scrubbed)
+        _run_with_body_file(
+            runner, ["issue", "comment", str(number)], f"{scrubbed}\n\n{marker}"
+        )
+    closed = dict(raw)
+    closed["state"] = "closed"
+    closed["state_reason"] = CLOSE_REASONS[reason]
+    return {"issue": _issue_state(closed), "changed": True}
+
+
+def command_issue_reopen(context: Context, number: int) -> Dict[str, Any]:
+    """Reopen a closed issue, treating an already-open issue as a no-op."""
+    raw = _issue_by_number(context, number)
+    if raw.get("state") == "open":
+        return {"issue": _issue_state(raw), "changed": False}
+    runner = Runner(context.settings, context)
+    runner.gh(["issue", "reopen", str(number)], mutation=True)
+    reopened = dict(raw)
+    reopened["state"] = "open"
+    reopened["state_reason"] = "reopened"
+    return {"issue": _issue_state(reopened), "changed": True}
+
+
+def command_issue_pin(context: Context, number: int) -> Dict[str, Any]:
+    """Pin an issue once, treating an existing pin as a no-op."""
+    raw = _issue_by_number(context, number)
+    if raw.get("pinned_comment") or raw.get("isPinned"):
+        return {"issue": _issue_state(raw), "changed": False}
+    runner = Runner(context.settings, context)
+    runner.api(
+        "POST",
+        f"/repos/{context.issue_repository}/issues/{number}/pin",
+        mutation=True,
+    )
+    return {"issue": _issue_state(raw), "changed": True}
+
+
+def _label_objects(context: Context) -> List[Dict[str, Any]]:
+    """Return every label object in the issue repository, paginating fully."""
+    runner = Runner(context.settings, context)
+    labels: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        batch = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/labels",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed label listing")
+        labels.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
+    return labels
+
+
+def map_label(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Map a provider label object to the neutral label shape."""
+    return {
+        "name": raw.get("name") or "",
+        "color": raw.get("color") or "",
+        "description": raw.get("description") or "",
+    }
+
+
+def command_label_list(context: Context) -> Dict[str, Any]:
+    """Return every label in the issue repository."""
+    return {"items": [map_label(label) for label in _label_objects(context)], "truncated": False}
+
+
+def command_label_create(
+    context: Context, name: str, color: str, payload_path: str
+) -> Dict[str, Any]:
+    """Create one label with a scrubbed description, or report the existing label."""
+    if not name or len(name) > 50:
+        raise RepoError("invalid-input", "label name must be 1 to 50 characters")
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", color or ""):
+        raise RepoError("invalid-input", "label color must be six hexadecimal characters")
+    payload = _load_payload(payload_path)
+    _require_fields(payload, (), ("description",))
+    description = _bounded_string(payload, "description", MAX_DESCRIPTION, required=False)
+    scrubbed, _ = scrub_text(description, context.settings.root)
+    labels = _label_objects(context)
+    existing = next((label for label in labels if label.get("name") == name), None)
+    if existing is not None:
+        context.warnings.append(f"label {name} already exists")
+        return {"label": map_label(existing), "created": False, "existing": True}
+    runner = Runner(context.settings, context)
+    response = runner.api(
+        "POST",
+        f"/repos/{context.issue_repository}/labels",
+        body={"name": name, "color": color, "description": scrubbed},
+        mutation=True,
+    )
+    label = map_label(response if isinstance(response, dict) else {"name": name, "color": color, "description": scrubbed})
+    return {"label": label, "created": True, "existing": False}
+
+
+def _security_path(context: Context) -> Optional[str]:
+    """Return the first readable SECURITY.md path, or None."""
+    runner = Runner(context.settings, context)
+    for candidate in ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md"):
+        try:
+            response = runner.api("GET", f"/repos/{context.issue_repository}/contents/{candidate}")
+        except RepoError:
+            continue
+        if isinstance(response, dict) and response.get("path"):
+            return response["path"]
+        return candidate
+    return None
+
+
+def _validate_advisory(payload: Dict[str, Any]) -> Tuple[str, str, str, List[Dict[str, Any]]]:
+    """Validate and bound the closed advisory payload."""
+    _require_fields(
+        payload,
+        ("summary", "description", "severity", "vulnerabilities"),
+        ("summary", "description", "severity", "vulnerabilities"),
+    )
+    summary = _bounded_string(payload, "summary", 1024)
+    description = _bounded_string(payload, "description", 65535)
+    severity = payload.get("severity")
+    if severity not in ("low", "medium", "high", "critical"):
+        raise RepoError("invalid-input", "severity must be low, medium, high, or critical")
+    vulnerabilities = payload.get("vulnerabilities")
+    if not isinstance(vulnerabilities, list):
+        raise RepoError("invalid-input", "vulnerabilities must be a list")
+    for item in vulnerabilities:
+        if not isinstance(item, dict):
+            raise RepoError("invalid-input", "each vulnerability must be an object")
+        package = item.get("package")
+        if not isinstance(package, dict) or not package.get("name") or not package.get("ecosystem"):
+            raise RepoError("invalid-input", "each vulnerability needs package name and ecosystem")
+        if not isinstance(item.get("vulnerable_version_range"), str):
+            raise RepoError("invalid-input", "each vulnerability needs vulnerable_version_range")
+        allowed = {"package", "vulnerable_version_range", "patched_versions"}
+        if set(item) - allowed:
+            raise RepoError("invalid-input", "unknown vulnerability field")
+        if "patched_versions" in item and not isinstance(item["patched_versions"], str):
+            raise RepoError("invalid-input", "patched_versions must be a string")
+    return summary, description, severity, vulnerabilities
+
+
+def command_advisory_draft(context: Context, payload_path: str) -> Dict[str, Any]:
+    """Create a private draft advisory, reconciling a retried attempt by marker."""
+    payload = _load_payload(payload_path)
+    summary, description, severity, vulnerabilities = _validate_advisory(payload)
+    scrubbed_summary, _ = scrub_text(summary, context.settings.root)
+    scrubbed_description, _ = scrub_text(description, context.settings.root)
+    marker = advisory_marker(scrubbed_summary, scrubbed_description)
+    runner = Runner(context.settings, context)
+    drafts = runner.api(
+        "GET",
+        f"/repos/{context.issue_repository}/security-advisories",
+        params={"state": "draft", "per_page": 100},
+    )
+    if isinstance(drafts, list):
+        for draft in drafts:
+            if isinstance(draft, dict) and marker in (draft.get("description") or ""):
+                return {
+                    "number": draft.get("id") or 0,
+                    "url": draft.get("html_url") or "",
+                    "state": "draft",
+                    "existing": True,
+                }
+    body = {
+        "summary": scrubbed_summary,
+        "description": f"{scrubbed_description}\n\n{marker}",
+        "severity": severity,
+        "vulnerabilities": vulnerabilities,
+    }
+    try:
+        created = runner.api(
+            "POST",
+            f"/repos/{context.issue_repository}/security-advisories",
+            body=body,
+            mutation=True,
+        )
+    except RepoError as error:
+        if error.code in ("permission-denied", "not-found"):
+            path = _security_path(context)
+            if path:
+                raise RepoError(
+                    error.code,
+                    f"{error.message}; report the issue in {path}",
+                    error.exit_code,
+                    error.warnings,
+                )
+        raise
+    created = created if isinstance(created, dict) else {}
+    return {
+        "number": created.get("id") or 0,
+        "url": created.get("html_url") or "",
+        "state": "draft",
+        "existing": False,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser for every supported command."""
     parser = argparse.ArgumentParser(
@@ -1517,8 +1901,46 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--payload", required=True)
     create.add_argument("--capture", action="store_true")
 
+    update = issue_commands.add_parser("update", help="update an issue body or labels")
+    update.add_argument("number")
+    update.add_argument("--payload", required=True)
+
+    comment = issue_commands.add_parser("comment", help="post one issue comment")
+    comment.add_argument("number")
+    comment.add_argument("--payload", required=True)
+    comment.add_argument("--capture", action="store_true")
+
+    link = issue_commands.add_parser("link", help="link a child issue to a parent")
+    link.add_argument("--parent", required=True)
+    link.add_argument("--child", required=True)
+
+    close = issue_commands.add_parser("close", help="close an issue")
+    close.add_argument("number")
+    close.add_argument("--reason", required=True)
+    close.add_argument("--duplicate-of")
+    close.add_argument("--payload")
+
+    reopen = issue_commands.add_parser("reopen", help="reopen an issue")
+    reopen.add_argument("number")
+
+    pin = issue_commands.add_parser("pin", help="pin an issue")
+    pin.add_argument("number")
+
     ref = issue_commands.add_parser("ref", help="render a commit reference")
     ref.add_argument("number")
+
+    label = commands.add_parser("label", help="label operations")
+    label_commands = label.add_subparsers(dest="label_command", required=True)
+    label_commands.add_parser("list", help="list every label")
+    label_create = label_commands.add_parser("create", help="create one label")
+    label_create.add_argument("--name", required=True)
+    label_create.add_argument("--color", required=True)
+    label_create.add_argument("--payload", required=True)
+
+    advisory = commands.add_parser("advisory", help="security advisory operations")
+    advisory_commands = advisory.add_subparsers(dest="advisory_command", required=True)
+    advisory_draft = advisory_commands.add_parser("draft", help="create a private draft advisory")
+    advisory_draft.add_argument("--payload", required=True)
 
     scrub = commands.add_parser("scrub", help="scrub a draft payload")
     scrub.add_argument("--payload", required=True)
@@ -1564,9 +1986,61 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         if args.issue_command == "create":
             require_provider(context)
             return command_issue_create(context, args.payload, args.capture)
+        if args.issue_command == "update":
+            require_provider(context)
+            return command_issue_update(
+                context, _positive_int(args.number, "issue number"), args.payload
+            )
+        if args.issue_command == "comment":
+            require_provider(context)
+            return command_issue_comment(
+                context,
+                _positive_int(args.number, "issue number"),
+                args.payload,
+                args.capture,
+            )
+        if args.issue_command == "link":
+            require_provider(context)
+            return command_issue_link(
+                context,
+                _positive_int(args.parent, "parent issue number"),
+                _positive_int(args.child, "child issue number"),
+            )
+        if args.issue_command == "close":
+            require_provider(context)
+            duplicate_of = (
+                _positive_int(args.duplicate_of, "duplicate target")
+                if args.duplicate_of is not None
+                else None
+            )
+            return command_issue_close(
+                context,
+                _positive_int(args.number, "issue number"),
+                args.reason,
+                duplicate_of,
+                args.payload,
+            )
+        if args.issue_command == "reopen":
+            require_provider(context)
+            return command_issue_reopen(
+                context, _positive_int(args.number, "issue number")
+            )
+        if args.issue_command == "pin":
+            require_provider(context)
+            return command_issue_pin(context, _positive_int(args.number, "issue number"))
         if args.issue_command == "ref":
             require_provider(context)
             return command_issue_ref(context, _positive_int(args.number, "issue number"))
+    if args.command == "label":
+        require_provider(context)
+        if args.label_command == "list":
+            return command_label_list(context)
+        if args.label_command == "create":
+            return command_label_create(context, args.name, args.color, args.payload)
+    if args.command == "advisory":
+        require_provider(context)
+        if args.advisory_command == "draft":
+            return command_advisory_draft(context, args.payload)
     raise RepoError("invalid-input", "unknown command")
 
 

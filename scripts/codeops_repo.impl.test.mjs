@@ -12,6 +12,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -171,10 +172,11 @@ try:
 except Exception:
     stdin_text = ""
 argv = sys.argv[1:]
-def record(key):
+def record(key, request=None):
     if log:
         with open(log, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"argv": argv, "stdin": stdin_text, "key": key}) + "\\n")
+            handle.write(json.dumps({"argv": argv, "stdin": stdin_text, "key": key,
+                                     "request": request or key}) + "\\n")
 def api_key(argv):
     method = "GET"; path = None; index = 0
     while index < len(argv):
@@ -197,10 +199,10 @@ if argv[:1] == ["api"]:
     key = "api:" + method + " " + path
     base = key.split("?", 1)[0]
     responses = state.get("responses", {})
-    chosen = base if base in responses else key
+    chosen = key if key in responses else base
     value = responses.get(chosen)
     if value is None:
-        record(chosen); sys.stderr.write("gh: Not Found (HTTP 404)\\n"); sys.exit(1)
+        record(chosen, key); sys.stderr.write("gh: Not Found (HTTP 404)\\n"); sys.exit(1)
     counter = {}
     if counter_path and os.path.exists(counter_path):
         try:
@@ -213,7 +215,7 @@ if argv[:1] == ["api"]:
         json.dump(counter, open(counter_path, "w", encoding="utf-8"))
     if isinstance(value, list):
         value = value[min(index, len(value) - 1)]
-    record(chosen)
+    record(chosen, key)
     if value.get("delay"):
         time.sleep(value["delay"])
     if value.get("json") is not None:
@@ -399,6 +401,104 @@ describe("schema subset and result shapes", () => {
       "url",
     ])
     assert.equal(item.external, true)
+  })
+})
+
+describe("lookup and allowlist internals", () => {
+  it("should follow one duplicate hop and stop at a self or repeat", () => {
+    const value = (() => {
+      const normalized = "duplicate issue"
+      const digest = createHash("sha256").update(`bug\n${normalized}\nsrc/a.ts`).digest("hex")
+      return `v1:${digest.slice(0, 16)}`
+    })()
+    const marker = `<!-- codeops:fp=${value} -->`
+    const fixture = forkFixture()
+    const payload = join(fixture.repo, "find.json")
+    writeFileSync(payload, JSON.stringify({ kind: "bug", title: "Duplicate issue", path: "src/a.ts" }), "utf8")
+
+    const chain = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [{ number: 7, state: "closed", body: `${marker}\n\nDuplicate of #3` }],
+        },
+        "api:GET /repos/org/proj/issues/3": {
+          json: { number: 3, state: "closed", state_reason: "completed", body: "" },
+        },
+      }),
+    })
+    const followed = run(fixture, chain, ["issue", "find", "--payload", payload]).json().result
+    assert.deepEqual(followed.match, { number: 3, state: "closed", stateReason: "completed" })
+
+    const self = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [{ number: 7, state: "open", body: `${marker}\n\nDuplicate of #7` }],
+        },
+      }),
+    })
+    const selfMatch = run(fixture, self, ["issue", "find", "--payload", payload]).json().result
+    assert.equal(selfMatch.match.number, 7)
+  })
+
+  it("should search the labeled and unlabeled listings before creating", () => {
+    const fixture = forkFixture({
+      config: validConfig({ repo: { enabled: true, labels: { provenance: "codeops" } } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const payload = join(fixture.repo, "issue.json")
+    writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
+    run(fixture, bin, ["issue", "create", "--payload", payload])
+    const listingKeys = readLog(bin.env.FAKE_GH_LOG)
+      .filter((entry) => entry.request.startsWith("api:GET /repos/org/proj/issues"))
+      .map((entry) => entry.request)
+    assert.ok(listingKeys.some((key) => key.includes("labels=codeops")))
+    assert.ok(listingKeys.some((key) => !key.includes("labels=")))
+  })
+
+  it("should reject an advisory vulnerability with the wrong field names", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const payload = join(fixture.repo, "advisory.json")
+    writeFileSync(
+      payload,
+      JSON.stringify({
+        summary: "S",
+        description: "D",
+        severity: "medium",
+        vulnerabilities: [{ package_name: "x", patched_version: "1.0.1" }],
+      }),
+      "utf8",
+    )
+    const result = run(fixture, bin, ["advisory", "draft", "--payload", payload])
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "invalid-input")
+    assert.equal(
+      readLog(bin.env.FAKE_GH_LOG).some((entry) => entry.key.includes("POST")),
+      false,
+    )
+  })
+
+  it("should reject an API method or path outside the allowlist", () => {
+    const script = `
+import importlib.util
+import sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("codeops_repo", ${JSON.stringify(SCRIPT)})
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+runner = module.Runner(module.Settings(root=Path(".")))
+runner._check_allowlist("GET", "/repos/org/proj/issues")
+try:
+    runner._check_allowlist("DELETE", "/repos/org/proj/issues/1")
+except module.RepoError as error:
+    print(error.code)
+`
+    const result = spawnSync(PYTHON, ["-c", script], { encoding: "utf8", timeout: 30000 })
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout.trim(), "invalid-input")
   })
 })
 

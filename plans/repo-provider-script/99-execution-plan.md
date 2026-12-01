@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 17:46
-> **Progress**: 9/37 tasks (24%)
+> **Last Updated**: 2026-12-01 17:54
+> **Progress**: 18/37 tasks (49%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -114,19 +114,19 @@ scrubbing, and credential stripping.
 **Objective**: Pin the issue read/write, fingerprint, labels, advisory, shell safety, allowlist,
 link/label/reopen commands, and close reasons.
 
-- [ ] 2.1.1 [spec-author] Write specification tests ST-11 … ST-22, ST-37, ST-38, and ST-41 … ST-44 — `scripts/codeops_repo.spec.test.mjs`
-- [ ] 2.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail
+- [x] 2.1.1 [spec-author] Write specification tests ST-11 … ST-22, ST-37, ST-38, and ST-41 … ST-44 — `scripts/codeops_repo.spec.test.mjs` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail ✅ (completed: 2026-12-01 17:54)
 
 ### Step 2.2: Implementation
 
 **Reference**: 03-02 · AR #13–#17, #21, #24–#26, #32
 **Objective**: Issue operations on the REST read path.
 
-- [ ] 2.2.1 REST issues read, `author_association`/`external`, pull-request filtering, caps, `issue get/list/search/find` (full body for get/find, display slice for list) — `scripts/codeops_repo.py`
-- [ ] 2.2.2 Fingerprint, idempotent create with the label-agnostic recent-listing union, label/provenance resolution, label read-back/body-marker fallback — `scripts/codeops_repo.py`
-- [ ] 2.2.3 `issue update/comment/link/close/reopen/pin/ref`, duplicate target + marker, exit-4 reconciliation — `scripts/codeops_repo.py`
-- [ ] 2.2.4 `label list` pagination, `label create`, advisory draft payload/permissions/API mapping/scrubbing/reconciliation — `scripts/codeops_repo.py`
-- [ ] 2.2.5 Green phase: ST-11 … ST-22, ST-37, ST-38, ST-41 … ST-44 pass
+- [x] 2.2.1 REST issues read, `author_association`/`external`, pull-request filtering, caps, `issue get/list/search/find` (full body for get/find, display slice for list) — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.2.2 Fingerprint, idempotent create with the label-agnostic recent-listing union, label/provenance resolution, label read-back/body-marker fallback — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.2.3 `issue update/comment/link/close/reopen/pin/ref`, duplicate target + marker, exit-4 reconciliation — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.2.4 `label list` pagination, `label create`, advisory draft payload/permissions/API mapping/scrubbing/reconciliation — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.2.5 Green phase: ST-11 … ST-22, ST-37, ST-38, ST-41 … ST-44 pass ✅ (completed: 2026-12-01 17:54)
 
 ### Step 2.3: Implementation tests & hardening
 
@@ -134,8 +134,8 @@ link/label/reopen commands, and close reasons.
 **Objective**: Label drop, duplicate chain/cycle, advisory validator/API mapping, marker
 reconciliation, create-lookup union, link/reopen.
 
-- [ ] 2.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
-- [ ] 2.3.2 Phase gate verification
+- [x] 2.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-01 17:54)
+- [x] 2.3.2 Phase gate verification ✅ (completed: 2026-12-01 17:54)
 
 **Deliverables**:
 - [ ] Issue operations and advisory in `scripts/codeops_repo.py`

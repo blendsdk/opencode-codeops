@@ -15,6 +15,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -284,10 +285,19 @@ except Exception:
     stdin_text = ""
 argv = sys.argv[1:]
 
-def record(key):
+def record(key, request=None):
+    body_file = None
+    if "--body-file" in argv:
+        position = argv.index("--body-file")
+        if position + 1 < len(argv):
+            try:
+                body_file = open(argv[position + 1], encoding="utf-8").read()
+            except OSError:
+                body_file = None
     if log:
         with open(log, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"argv": argv, "stdin": stdin_text, "key": key}) + "\\n")
+            handle.write(json.dumps({"argv": argv, "stdin": stdin_text, "key": key,
+                                     "request": request or key, "bodyFile": body_file}) + "\\n")
 
 def value_args(argv):
     result = []
@@ -337,7 +347,7 @@ def key_for(argv):
 key = key_for(argv)
 responses = state.get("responses", {})
 base = key.split("?", 1)[0] if key.startswith("api:") else key
-chosen_key = base if base in responses else key
+chosen_key = key if key in responses else base
 value = responses.get(chosen_key)
 if value is None:
     value = responses.get(key)
@@ -388,7 +398,7 @@ if counter_path:
 
 if isinstance(value, list):
     value = value[min(index, len(value) - 1)]
-record(chosen_key)
+record(chosen_key, key)
 if value.get("delay"):
     time.sleep(value["delay"])
 if value.get("json") is not None:
@@ -415,6 +425,99 @@ function envelope(result) {
 /** Assert that a text does not contain a secret. */
 function assertNoSecret(text, secret) {
   assert.equal(text.includes(secret), false, `output leaked ${secret}`)
+}
+
+/**
+ * Replace the fake `gh` state between two runs of one fixture.
+ *
+ * @param {{env: NodeJS.ProcessEnv}} bin - Fake executable directory.
+ * @param {object} state - New fake `gh` state.
+ */
+function setGhState(bin, state) {
+  writeFileSync(bin.env.FAKE_GH_STATE, JSON.stringify({ version: "2.103.0", signedIn: true, ...state }), "utf8")
+}
+
+/** Write a payload file into the fixture repository and return its path. */
+function writePayload(fixture, name, payload) {
+  const path = join(fixture.repo, name)
+  writeFileSync(path, JSON.stringify(payload), "utf8")
+  return path
+}
+
+/** Return the fingerprint of an issue identity, mirroring the published algorithm. */
+function fingerprint(kind, title, path) {
+  const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  const digest = createHash("sha256").update(`${kind}\n${normalized}\n${path || "-"}`).digest("hex")
+  return `v1:${digest.slice(0, 16)}`
+}
+
+/** Render the hidden fingerprint body line. */
+function fingerprintLine(value) {
+  return `<!-- codeops:fp=${value} -->`
+}
+
+/** Return the deterministic operation marker for a comment or update. */
+function operationMarker(number, body) {
+  const digest = createHash("sha256").update(`${number}\n${body}`).digest("hex")
+  return `<!-- codeops:op=v1:${digest.slice(0, 16)} -->`
+}
+
+/** Return the deterministic advisory marker. */
+function advisoryMarker(summary, description) {
+  const digest = createHash("sha256").update(`${summary}\n${description}`).digest("hex")
+  return `<!-- codeops:advisory=v1:${digest.slice(0, 16)} -->`
+}
+
+/** Build the exact API key for one issue-listing page. */
+function issuesQuery(page) {
+  const params = {
+    direction: "desc",
+    page,
+    per_page: 100,
+    sort: "created",
+    state: "all",
+  }
+  const query = Object.keys(params)
+    .sort()
+    .map((key) => `${key}=${encodeURIComponent(params[key])}`)
+    .join("&")
+  return `api:GET /repos/org/proj/issues?${query}`
+}
+
+/** Build the exact API key for one comment-listing page. */
+function commentsQuery(page) {
+  return `api:GET /repos/org/proj/issues/7/comments?page=${page}&per_page=100`
+}
+
+/** Build one provider issue object. */
+function issueFixture(overrides = {}) {
+  return {
+    number: 7,
+    state: "open",
+    state_reason: null,
+    title: "Parser drops trailing comments",
+    body: "A body",
+    user: { login: "alice" },
+    author_association: "CONTRIBUTOR",
+    labels: [{ name: "bug" }],
+    html_url: "https://github.com/org/proj/issues/7",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-02T00:00:00Z",
+    ...overrides,
+  }
+}
+
+/** Build one provider comment object. */
+function commentFixture(overrides = {}) {
+  return {
+    id: 900,
+    body: "A comment",
+    user: { login: "bob" },
+    author_association: "NONE",
+    html_url: "https://github.com/org/proj/issues/7#issuecomment-900",
+    created_at: "2026-01-03T00:00:00Z",
+    ...overrides,
+  }
 }
 
 describe("envelope, exit codes, and usage", () => {
@@ -928,5 +1031,640 @@ describe("scrubbing", () => {
     const match = body.result.matches[0]
     assert.match(match.location, /^\/body:\d+-\d+$/)
     assert.equal(JSON.stringify(body.result).includes("supersecretvalue1234567890"), false)
+  })
+})
+
+describe("issue reads, trust, and display caps", () => {
+  it("should filter pull requests and mark contributor text as external", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [
+            issueFixture({ number: 1, author_association: "OWNER" }),
+            issueFixture({ number: 2, author_association: "CONTRIBUTOR" }),
+            issueFixture({ number: 3, pull_request: { url: "https://example.test" } }),
+          ],
+        },
+        "api:GET /repos/org/proj/issues/1": {
+          json: issueFixture({ number: 1, author_association: "OWNER" }),
+        },
+        "api:GET /repos/org/proj/issues/1/comments": {
+          json: [commentFixture({ author_association: "OWNER" })],
+        },
+      }),
+    })
+    const items = run(fixture, bin, ["issue", "list"]).json().result.items
+    assert.equal(items.length, 2)
+    assert.equal(items.find((item) => item.number === 1).external, false)
+    assert.equal(items.find((item) => item.number === 2).external, true)
+
+    const detail = run(fixture, bin, ["issue", "get", "1"]).json().result
+    assert.equal(detail.comments[0].external, true)
+    assert.equal(detail.comments[0].authorAssociation, "OWNER")
+  })
+
+  it("should cap 450 issues at 200 and page through them", () => {
+    const fixture = forkFixture()
+    const responses = {}
+    for (let page = 1; page <= 5; page += 1) {
+      const count = page === 5 ? 50 : 100
+      const start = (page - 1) * 100
+      responses[issuesQuery(page)] = {
+        json: Array.from({ length: count }, (_, index) =>
+          issueFixture({ number: start + index + 1, body: "x".repeat(5000) }),
+        ),
+      }
+    }
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh(responses) })
+
+    const first = run(fixture, bin, ["issue", "list"]).json().result
+    assert.equal(first.items.length, 200)
+    assert.equal(first.truncated, true)
+    assert.ok(first.items.every((item) => item.body.length <= 500))
+
+    const full = run(fixture, bin, ["issue", "list", "--full"]).json().result
+    assert.equal(full.items.length, 450)
+    assert.ok(full.items.every((item) => item.body.length <= 2000))
+
+    const second = run(fixture, bin, ["issue", "list", "--page", "2"]).json().result
+    assert.equal(second.items.length, 100)
+    assert.equal(second.items[0].number, 101)
+  })
+
+  it("should return the full body for issue get and scan it for a fingerprint", () => {
+    const marker = fingerprintLine(fingerprint("bug", "A long body", "src/a.ts"))
+    const body = "y".repeat(700) + "\n\n" + marker
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": { json: [issueFixture({ number: 9, body })] },
+        "api:GET /repos/org/proj/issues/9": { json: issueFixture({ number: 9, body }) },
+        "api:GET /repos/org/proj/issues/9/comments": { json: [] },
+      }),
+    })
+    const listed = run(fixture, bin, ["issue", "list"]).json().result
+    assert.equal(listed.items[0].body.length, 500)
+    assert.equal(listed.truncated, true)
+
+    const detail = run(fixture, bin, ["issue", "get", "9"]).json().result
+    assert.equal(detail.issue.body, body)
+
+    const payload = writePayload(fixture, "find.json", {
+      kind: "bug",
+      title: "A long body",
+      path: "src/a.ts",
+    })
+    const found = run(fixture, bin, ["issue", "find", "--payload", payload]).json().result
+    assert.equal(found.match.number, 9)
+  })
+
+  it("should cap comments at 100 and expand them with --full", () => {
+    const fixture = forkFixture()
+    const responses = {
+      "api:GET /repos/org/proj/issues/7": { json: issueFixture() },
+      [commentsQuery(1)]: {
+        json: Array.from({ length: 100 }, (_, index) => commentFixture({ id: index + 1 })),
+      },
+      [commentsQuery(2)]: {
+        json: Array.from({ length: 50 }, (_, index) => commentFixture({ id: 101 + index })),
+      },
+    }
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh(responses) })
+    const truncated = run(fixture, bin, ["issue", "get", "7"]).json().result
+    assert.equal(truncated.comments.length, 100)
+    assert.equal(truncated.truncated, true)
+
+    const full = run(fixture, bin, ["issue", "get", "7", "--full"]).json().result
+    assert.equal(full.comments.length, 150)
+    assert.equal(full.truncated, false)
+  })
+
+  it("should search open and closed titles locally without a search API call", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [
+            issueFixture({ number: 1, state: "open", title: "Parser drops trailing comments" }),
+            issueFixture({ number: 2, state: "closed", title: "Contact alice@example.com" }),
+            issueFixture({ number: 3, state: "open", title: "Unrelated" }),
+          ],
+        },
+      }),
+    })
+    const parser = run(fixture, bin, ["issue", "search", "--title", "parser"]).json().result
+    assert.deepEqual(parser.items.map((item) => item.number), [1])
+
+    const email = run(fixture, bin, ["issue", "search", "--title", "alice@example.com"]).json().result
+    assert.deepEqual(email.items.map((item) => item.number), [2])
+    assert.equal(bin.ghLog().some((entry) => entry.argv[0] === "search"), false)
+  })
+})
+
+describe("fingerprints and idempotent create", () => {
+  const KIND = "bug"
+  const TITLE = "Parser  drops trailing-comments!"
+  const NORMALIZED = "parser drops trailing comments"
+  const PATH = "src/p.ts"
+
+  it("should normalize equivalent titles and change with kind, path, or a word", () => {
+    const same = fingerprint(KIND, NORMALIZED, PATH)
+    assert.equal(fingerprint(KIND, TITLE, PATH), same)
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [issueFixture({ body: `Body\n\n${fingerprintLine(same)}` })],
+        },
+      }),
+    })
+    const baseline = writePayload(fixture, "a.json", { kind: KIND, title: TITLE, path: PATH })
+    assert.equal(run(fixture, bin, ["issue", "find", "--payload", baseline]).json().result.match.number, 7)
+    for (const payload of [
+      { kind: "gap", title: TITLE, path: PATH },
+      { kind: KIND, title: TITLE, path: "src/q.ts" },
+      { kind: KIND, title: "Parser drops trailing comment", path: PATH },
+    ]) {
+      const file = writePayload(fixture, "b.json", payload)
+      assert.equal(run(fixture, bin, ["issue", "find", "--payload", file]).json().result.match, null)
+    }
+  })
+
+  it("should create once with the fingerprint line when no issue matches", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const payload = writePayload(fixture, "issue.json", {
+      title: "New issue",
+      body: "Body text",
+      kind: "bug",
+      path: "src/a.ts",
+    })
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload]).json().result
+    assert.equal(result.created, true)
+    assert.equal(result.number, 101)
+    const create = bin.ghLog().find((entry) => entry.key === "issue create")
+    assert.ok(create)
+    const expected = fingerprintLine(fingerprint("bug", "New issue", "src/a.ts"))
+    assert.ok(create.bodyFile.endsWith(expected))
+    assert.equal(create.bodyFile.split(expected).length, 2)
+  })
+
+  it("should return an existing closed issue without creating", () => {
+    const marker = fingerprintLine(fingerprint("bug", "Closed duplicate", "src/a.ts"))
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [
+            issueFixture({
+              number: 4,
+              state: "closed",
+              state_reason: "not planned",
+              body: marker,
+            }),
+          ],
+        },
+      }),
+    })
+    const payload = writePayload(fixture, "issue.json", {
+      title: "Closed duplicate",
+      body: "Body",
+      kind: "bug",
+      path: "src/a.ts",
+    })
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload]).json().result
+    assert.deepEqual(result, {
+      created: false,
+      match: { number: 4, state: "closed", stateReason: "not planned" },
+    })
+    assert.equal(bin.ghLog().some((entry) => entry.key === "issue create"), false)
+  })
+
+  it("should find a timed-out create on retry", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "issue create": { delay: 1, stdout: "https://github.com/org/proj/issues/101\n" } }),
+    })
+    const payload = writePayload(fixture, "issue.json", {
+      title: "Retry me",
+      body: "Body",
+      kind: "bug",
+      path: "src/a.ts",
+    })
+    const first = run(fixture, bin, ["--test-clock", "issue", "create", "--payload", payload], {
+      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+    })
+    assert.equal(first.status, 4)
+    assert.equal(first.json().error.code, "timeout-unknown")
+
+    const marker = fingerprintLine(fingerprint("bug", "Retry me", "src/a.ts"))
+    setGhState(bin, githubGh({ "api:GET /repos/org/proj/issues": { json: [issueFixture({ body: marker })] } }))
+    const retry = run(fixture, bin, ["issue", "create", "--payload", payload]).json().result
+    assert.equal(retry.created, false)
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "issue create").length, 1)
+  })
+
+  it("should report dropped labels and still find the unlabeled issue", () => {
+    const fixture = forkFixture({
+      config: validConfig({ repo: { enabled: true, labels: { bug: "codeops:bug", provenance: "codeops" } } }),
+    })
+    const marker = fingerprintLine(fingerprint("bug", "Fork issue", "src/a.ts"))
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/101": {
+          json: issueFixture({ number: 101, body: marker, labels: [] }),
+        },
+      }),
+    })
+    const payload = writePayload(fixture, "issue.json", {
+      title: "Fork issue",
+      body: "Body",
+      kind: "bug",
+      path: "src/a.ts",
+    })
+    const created = run(fixture, bin, ["issue", "create", "--payload", payload])
+    assert.equal(created.status, 0)
+    const result = created.json().result
+    assert.equal(result.labelsApplied, false)
+    assert.deepEqual(result.labelsDropped.sort(), ["codeops", "codeops:bug"])
+    assert.match(created.json().warnings.join("\n"), /codeops/)
+
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/issues": { json: [issueFixture({ number: 101, body: marker, labels: [] })] },
+      }),
+    )
+    const findPayload = writePayload(fixture, "find.json", {
+      kind: "bug",
+      title: "Fork issue",
+      path: "src/a.ts",
+    })
+    const found = run(fixture, bin, ["issue", "find", "--payload", findPayload]).json().result
+    assert.equal(found.match.number, 101)
+    const retry = run(fixture, bin, ["issue", "create", "--payload", payload]).json().result
+    assert.equal(retry.created, false)
+  })
+})
+
+describe("issue mutations", () => {
+  it("should link a child issue once and reconcile an existing link", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/10": { json: issueFixture({ number: 10 }) },
+        "api:GET /repos/org/proj/issues/10/sub_issues": { json: [] },
+      }),
+    })
+    const linked = run(fixture, bin, ["issue", "link", "--parent", "10", "--child", "12"]).json().result
+    assert.equal(linked.changed, true)
+    const edit = bin.ghLog().find((entry) => entry.key === "issue edit")
+    assert.ok(edit.argv.includes("--add-sub-issue"))
+    assert.equal(edit.argv[edit.argv.indexOf("--add-sub-issue") + 1], "12")
+
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/issues/10": { json: issueFixture({ number: 10 }) },
+        "api:GET /repos/org/proj/issues/10/sub_issues": { json: [{ number: 12 }] },
+      }),
+    )
+    const before = bin.ghLog().filter((entry) => entry.key === "issue edit").length
+    const again = run(fixture, bin, ["issue", "link", "--parent", "10", "--child", "12"]).json().result
+    assert.equal(again.changed, false)
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "issue edit").length, before)
+
+    const invalid = run(fixture, bin, ["issue", "link", "--parent", "10", "--child", "x"])
+    assert.equal(invalid.status, 1)
+    assert.equal(invalid.json().error.code, "invalid-input")
+  })
+
+  it("should update the body, preserve one fingerprint line, and set the final labels", () => {
+    const value = fingerprint("bug", "Parser drops trailing comments", "src/a.ts")
+    const marker = fingerprintLine(value)
+    const current = issueFixture({
+      body: `Old body\n\n${marker}`,
+      labels: [{ name: "bug" }, { name: "task" }],
+    })
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/issues/7": { json: current } }),
+    })
+    const bodyPayload = writePayload(fixture, "update.json", { body: "New body" })
+    const body = run(fixture, bin, ["issue", "update", "7", "--payload", bodyPayload]).json().result
+    assert.equal(body.changed, true)
+    const edit = bin.ghLog().find((entry) => entry.key === "issue edit")
+    assert.equal(edit.bodyFile.split(marker).length, 2)
+    assert.ok(edit.bodyFile.endsWith(marker))
+
+    const labelsPayload = writePayload(fixture, "labels.json", { labels: ["bug", "gap"] })
+    run(fixture, bin, ["issue", "update", "7", "--payload", labelsPayload])
+    const labelEdit = bin.ghLog().filter((entry) => entry.key === "issue edit").pop()
+    assert.equal(labelEdit.argv[labelEdit.argv.indexOf("--add-label") + 1], "gap")
+    assert.equal(labelEdit.argv[labelEdit.argv.indexOf("--remove-label") + 1], "task")
+
+    const titlePayload = writePayload(fixture, "title.json", { title: "A different title" })
+    const title = run(fixture, bin, ["issue", "update", "7", "--payload", titlePayload])
+    assert.equal(title.status, 1)
+    assert.equal(title.json().error.code, "invalid-input")
+  })
+
+  it("should comment once and reconcile a timed-out comment marker", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": { json: issueFixture() },
+        "api:GET /repos/org/proj/issues/7/comments": { json: [] },
+        "issue comment": { delay: 1, stdout: "https://github.com/org/proj/issues/7#issuecomment-1\n" },
+      }),
+    })
+    const payload = writePayload(fixture, "comment.json", { body: "Retry me" })
+    const first = run(fixture, bin, ["--test-clock", "issue", "comment", "7", "--payload", payload], {
+      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+    })
+    assert.equal(first.status, 4)
+
+    const marker = operationMarker(7, "Retry me")
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/issues/7": { json: issueFixture() },
+        "api:GET /repos/org/proj/issues/7/comments": {
+          json: [commentFixture({ body: `Retry me\n\n${marker}` })],
+        },
+      }),
+    )
+    const retry = run(fixture, bin, ["issue", "comment", "7", "--payload", payload]).json().result
+    assert.equal(retry.changed, false)
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "issue comment").length, 1)
+  })
+
+  it("should reconcile close, reopen, and pin when the state is already satisfied", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": {
+          json: issueFixture({ state: "closed", pinned_comment: { id: 1, body: "pinned" } }),
+        },
+      }),
+    })
+    const close = run(fixture, bin, ["issue", "close", "7", "--reason", "completed"]).json().result
+    assert.equal(close.changed, false)
+    const pin = run(fixture, bin, ["issue", "pin", "7"]).json().result
+    assert.equal(pin.changed, false)
+
+    setGhState(bin, githubGh({ "api:GET /repos/org/proj/issues/7": { json: issueFixture({ state: "open" }) } }))
+    const reopen = run(fixture, bin, ["issue", "reopen", "7"]).json().result
+    assert.equal(reopen.changed, false)
+    assert.equal(bin.ghLog().some((entry) => entry.key === "issue close"), false)
+    assert.equal(bin.ghLog().some((entry) => entry.key === "issue reopen"), false)
+  })
+
+  it("should reopen a closed issue", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/issues/7": { json: issueFixture({ state: "closed" }) } }),
+    })
+    const result = run(fixture, bin, ["issue", "reopen", "7"]).json().result
+    assert.equal(result.changed, true)
+    assert.equal(bin.ghLog().some((entry) => entry.key === "issue reopen"), true)
+  })
+
+  it("should close as a duplicate with the native target and a marker comment", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/issues/7": { json: issueFixture() } }),
+    })
+    const payload = writePayload(fixture, "close.json", { body: "Same root cause" })
+    const result = run(fixture, bin, [
+      "issue", "close", "7", "--reason", "duplicate", "--duplicate-of", "3", "--payload", payload,
+    ]).json().result
+    assert.equal(result.changed, true)
+    const close = bin.ghLog().find((entry) => entry.key === "issue close")
+    assert.equal(close.argv[close.argv.indexOf("--duplicate-of") + 1], "3")
+    const comment = bin.ghLog().find((entry) => entry.key === "issue comment")
+    assert.match(comment.bodyFile, /Duplicate of #3/)
+    assert.match(comment.bodyFile, /Same root cause/)
+
+    const missing = run(fixture, bin, ["issue", "close", "7", "--reason", "duplicate"])
+    assert.equal(missing.status, 1)
+    assert.equal(missing.json().error.code, "invalid-input")
+    const self = run(fixture, bin, [
+      "issue", "close", "7", "--reason", "duplicate", "--duplicate-of", "7",
+    ])
+    assert.equal(self.status, 1)
+    assert.equal(self.json().error.code, "invalid-input")
+  })
+
+  it("should map the three close reasons and scrub the close comment", () => {
+    for (const [reason, expected] of [
+      ["completed", "completed"],
+      ["not-planned", "not planned"],
+    ]) {
+      const fixture = forkFixture()
+      const bin = makeBin({
+        gitState: fixture.gitState,
+        ghState: githubGh({ "api:GET /repos/org/proj/issues/7": { json: issueFixture() } }),
+      })
+      run(fixture, bin, ["issue", "close", "7", "--reason", reason])
+      const close = bin.ghLog().find((entry) => entry.key === "issue close")
+      assert.equal(close.argv[close.argv.indexOf("--reason") + 1], expected)
+    }
+
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/issues/7": { json: issueFixture() } }),
+    })
+    const payload = writePayload(fixture, "close.json", { body: "closing token=supersecretvalue1234567890" })
+    run(fixture, bin, ["issue", "close", "7", "--reason", "completed", "--payload", payload])
+    const comment = bin.ghLog().find((entry) => entry.key === "issue comment")
+    assert.match(comment.bodyFile, /\[REDACTED:credential\]/)
+    assert.equal(comment.bodyFile.includes("supersecretvalue1234567890"), false)
+
+    const invalid = run(fixture, bin, ["issue", "close", "7", "--reason", "nope"])
+    assert.equal(invalid.status, 1)
+    assert.equal(invalid.json().error.code, "invalid-input")
+  })
+})
+
+describe("labels, advisories, and identifiers", () => {
+  it("should list every label and create one with a scrubbed description", () => {
+    const labels = Array.from({ length: 45 }, (_, index) => ({
+      name: `label-${index}`,
+      color: "ff0000",
+      description: "",
+    }))
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/org/proj/labels": { json: labels } }),
+    })
+    const listed = run(fixture, bin, ["label", "list"]).json().result
+    assert.equal(listed.items.length, 45)
+
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/labels": { json: [] },
+        "api:POST /repos/org/proj/labels": {
+          json: { name: "codeops", color: "ff0000", description: "scrubbed" },
+        },
+      }),
+    )
+    const payload = writePayload(fixture, "label.json", { description: "deploy token=abc123def456ghi789jkl012mno345pq" })
+    const created = run(fixture, bin, [
+      "label", "create", "--name", "codeops", "--color", "ff0000", "--payload", payload,
+    ]).json().result
+    assert.equal(created.created, true)
+    assert.equal(created.existing, false)
+    const post = bin.ghLog().find((entry) => entry.key.startsWith("api:POST /repos/org/proj/labels"))
+    const body = JSON.parse(post.stdin)
+    assert.match(body.description, /\[REDACTED:credential\]/)
+    assert.equal(body.description.includes("abc123def456ghi789jkl012mno345pq"), false)
+
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/labels": {
+          json: [{ name: "codeops", color: "ff0000", description: "existing" }],
+        },
+      }),
+    )
+    const existing = run(fixture, bin, [
+      "label", "create", "--name", "codeops", "--color", "ff0000", "--payload", payload,
+    ]).json().result
+    assert.equal(existing.created, false)
+    assert.equal(existing.existing, true)
+    assert.equal(
+      bin.ghLog().filter((entry) => entry.key.startsWith("api:POST /repos/org/proj/labels")).length,
+      1,
+    )
+  })
+
+  it("should draft a private advisory with the API field names and reconcile a retry", () => {
+    const fixture = forkFixture()
+    const payloadObject = {
+      summary: "Parser advisory",
+      description: "A description",
+      severity: "medium",
+      vulnerabilities: [
+        {
+          package: { name: "pkg", ecosystem: "npm" },
+          vulnerable_version_range: "<1.0.0",
+          patched_versions: "1.0.1",
+        },
+      ],
+    }
+    const payload = writePayload(fixture, "advisory.json", payloadObject)
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/security-advisories": { json: [] },
+        "api:POST /repos/org/proj/security-advisories": {
+          json: { id: 42, html_url: "https://github.com/org/proj/security-advisories/GHSA-x", state: "draft" },
+        },
+      }),
+    })
+    const created = run(fixture, bin, ["advisory", "draft", "--payload", payload]).json().result
+    assert.deepEqual(created, {
+      number: 42,
+      url: "https://github.com/org/proj/security-advisories/GHSA-x",
+      state: "draft",
+      existing: false,
+    })
+    const post = bin.ghLog().find((entry) => entry.key.startsWith("api:POST /repos/org/proj/security-advisories"))
+    const body = JSON.parse(post.stdin)
+    assert.equal(body.severity, "medium")
+    assert.equal(body.vulnerabilities[0].package.name, "pkg")
+    assert.equal(body.vulnerabilities[0].patched_versions, "1.0.1")
+    assert.equal("state" in body, false)
+
+    const publication = writePayload(fixture, "published.json", { ...payloadObject, state: "published" })
+    const rejected = run(fixture, bin, ["advisory", "draft", "--payload", publication])
+    assert.equal(rejected.status, 1)
+    assert.equal(rejected.json().error.code, "invalid-input")
+
+    const marker = advisoryMarker(payloadObject.summary, payloadObject.description)
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/security-advisories": {
+          json: [{ description: `${payloadObject.description}\n\n${marker}` }],
+        },
+      }),
+    )
+    const retried = run(fixture, bin, ["advisory", "draft", "--payload", payload]).json().result
+    assert.equal(retried.existing, true)
+    assert.equal(
+      bin.ghLog().filter((entry) => entry.key.startsWith("api:POST /repos/org/proj/security-advisories")).length,
+      1,
+    )
+  })
+
+  it("should map advisory 403 and 404 to the SECURITY.md fallback", () => {
+    for (const [status, code] of [
+      ["403", "permission-denied"],
+      ["404", "not-found"],
+    ]) {
+      const fixture = forkFixture()
+      const payload = writePayload(fixture, "advisory.json", {
+        summary: "S",
+        description: "D",
+        severity: "low",
+        vulnerabilities: [],
+      })
+      const bin = makeBin({
+        gitState: fixture.gitState,
+        ghState: githubGh({
+          "api:GET /repos/org/proj/security-advisories": { json: [] },
+          "api:POST /repos/org/proj/security-advisories": {
+            exit: 1,
+            stderr: `gh: HTTP ${status}: denied (https://api.github.com)`,
+          },
+          "api:GET /repos/org/proj/contents/SECURITY.md": { json: { path: "SECURITY.md" } },
+        }),
+      })
+      const result = run(fixture, bin, ["advisory", "draft", "--payload", payload])
+      assert.equal(result.status, 1)
+      assert.equal(result.json().error.code, code)
+      assert.match(result.json().error.message, /SECURITY\.md/)
+    }
+  })
+
+  it("should reject a title on argv, a non-numeric issue id, and a repository override", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const title = run(fixture, bin, ["issue", "find", "--title", "x"])
+    assert.equal(title.status, 2)
+
+    const identifier = run(fixture, bin, ["issue", "get", "abc"])
+    assert.equal(identifier.status, 1)
+    assert.equal(identifier.json().error.code, "invalid-input")
+
+    const override = run(fixture, bin, ["issue", "list", "--repo", "evil/x"])
+    assert.equal(override.status, 2)
+    assert.equal(bin.ghLog().some((entry) => entry.argv.includes("evil/x")), false)
+  })
+
+  it("should keep every subprocess call out of a shell", () => {
+    const source = readFileSync(SCRIPT, "utf8")
+    assert.equal(/shell\s*=\s*True/.test(source), false)
+    assert.equal(/\bos\.system\s*\(/.test(source), false)
+    assert.equal(/\bos\.popen\s*\(/.test(source), false)
   })
 })
