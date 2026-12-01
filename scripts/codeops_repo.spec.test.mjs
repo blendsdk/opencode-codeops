@@ -446,7 +446,10 @@ function writePayload(fixture, name, payload) {
 
 /** Return the fingerprint of an issue identity, mirroring the published algorithm. */
 function fingerprint(kind, title, path) {
-  const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  const normalized = title
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
   const digest = createHash("sha256").update(`${kind}\n${normalized}\n${path || "-"}`).digest("hex")
   return `v1:${digest.slice(0, 16)}`
 }
@@ -1000,6 +1003,45 @@ describe("scrubbing", () => {
     }
   })
 
+  it("should redact quoted credential values and hyphenated carrier keys", () => {
+    const fixture = forkFixture({ files: { "src/a.ts": "export const a = 1\n" } })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const text = [
+      'DB_PASSWORD="hunter2"',
+      "'api_key'='abcd1234'",
+      "X-Api-Key: abcd1234",
+      "xoxc-123456789012-abcdefghij",
+      "file:///home/alice/repo/src/a.ts",
+    ].join("\n")
+    const body = scrub(fixture, bin, text)
+    assert.equal(body.result.scrubbed, true)
+    assert.equal(body.result.payload.includes("hunter2"), false)
+    assert.equal(body.result.payload.includes("abcd1234"), false)
+    assert.match(body.result.payload, /\[REDACTED:credential\]/)
+    assert.match(body.result.payload, /\[REDACTED:slack-token\]/)
+    assert.match(body.result.payload, /file:\/\/src\/a\.ts/)
+  })
+
+  it("should report offsets that slice the original text", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const token = "Zx9Q2wEr7Ty1Up3As5Df7Gh9Jk2Lm4Np"
+    const text = `ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ${token}`
+    const body = scrub(fixture, bin, text)
+    const second = body.result.matches.find((match) => match.type === "high-entropy")
+    const [, start, end] = second.location.match(/:(\d+)-(\d+)$/).map(Number)
+    assert.equal(text.slice(start, end), token)
+  })
+
+  it("should mark a payload scrubbed when only URL credentials were removed", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const body = scrub(fixture, bin, "https://alice:s3cret@github.com/org/proj.git")
+    assert.equal(body.result.scrubbed, true)
+    assert.equal(body.result.payload.includes("s3cret"), false)
+    assert.equal(body.result.matches[0].type, "credential")
+  })
+
   it("should leave digests, references, URLs, and padded base64 unchanged", () => {
     const fixture = forkFixture()
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
@@ -1193,6 +1235,31 @@ describe("fingerprints and idempotent create", () => {
       const file = writePayload(fixture, "b.json", payload)
       assert.equal(run(fixture, bin, ["issue", "find", "--payload", file]).json().result.match, null)
     }
+  })
+
+  it("should keep non-Latin title words distinct", () => {
+    const value = fingerprint("bug", "Парсер теряет комментарии", "src/a.ts")
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [issueFixture({ body: fingerprintLine(value) })],
+        },
+      }),
+    })
+    const same = writePayload(fixture, "c.json", {
+      kind: "bug",
+      title: "Парсер теряет комментарии",
+      path: "src/a.ts",
+    })
+    assert.equal(run(fixture, bin, ["issue", "find", "--payload", same]).json().result.match.number, 7)
+    const other = writePayload(fixture, "d.json", {
+      kind: "bug",
+      title: "解析器丢弃尾随注释",
+      path: "src/a.ts",
+    })
+    assert.equal(run(fixture, bin, ["issue", "find", "--payload", other]).json().result.match, null)
   })
 
   it("should create once with the fingerprint line when no issue matches", () => {

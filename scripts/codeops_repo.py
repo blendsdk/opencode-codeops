@@ -37,7 +37,7 @@ import time
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 MINIMUM_GH_VERSION = "2.103.0"
 DEFAULT_CALL_TIMEOUT = 60.0
@@ -54,6 +54,7 @@ FULL_BODY_SLICE = 2000
 DEFAULT_COMMENT_CAP = 100
 FULL_COMMENT_CAP = 1000
 LOOKUP_CAP = 1000
+MAX_LABEL_PAGES = 100
 PER_PAGE = 100
 ENTROPY_BITS_PER_CHAR = 3.5
 ENTROPY_FLOOR = 32
@@ -106,7 +107,7 @@ TOKEN_RULES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
         re.compile(r"\b(?:ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{20,}"),
     ),
     ("aws-key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
-    ("slack-token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("slack-token", re.compile(r"\bxox[abprscde]-[A-Za-z0-9-]{10,}\b")),
     ("openai-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
     (
         "jwt",
@@ -121,12 +122,14 @@ TOKEN_RULES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ),
 )
 CREDENTIAL_RE = re.compile(
-    r"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|pass|secret|token|apikey|api_key"
-    r"|access_key|private_key)[A-Za-z0-9_.-]*)(\s*[:=]\s*)([^\s,;\"']+)"
+    r"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|pass|secret|token|api[-_]?key"
+    r"|access[-_]?key|private[-_]?key)[A-Za-z0-9_.-]*)(\s*[\"']?\s*[:=]\s*)"
+    r"(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;\"']+)"
 )
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
 PATH_RE = re.compile(r"(?<![\w:/])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*")
+FILE_URL_RE = re.compile(r"file://(/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]*)")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 FINGERPRINT_RE = re.compile(r"<!--\s*codeops:fp=(v1:[0-9a-f]{16})\s*-->")
 DUPLICATE_RE = re.compile(r"Duplicate of #(\d+)", re.IGNORECASE)
@@ -274,6 +277,10 @@ def _rewrite_path(path: str, root: Path) -> str:
 def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict[str, str]]]:
     """Redact credentials and rewrite paths in one string.
 
+    Each match's location is reported against the original input, even though
+    later rules run on already-mutated text. The running delta accumulates the
+    length change of every completed rule.
+
     Args:
         text: The text to inspect.
         root: Repository root used to rewrite absolute paths.
@@ -283,6 +290,17 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         The scrubbed text and the ordered match descriptions (type, action, location).
     """
     matches: List[Dict[str, str]] = []
+    state = {"delta": 0}
+
+    def apply_rule(
+        pattern: "re.Pattern[str]",
+        callback: Callable[["re.Match[str]", int], str],
+    ) -> None:
+        nonlocal text
+        base = state["delta"]
+        updated = pattern.sub(lambda match: callback(match, base), text)
+        state["delta"] = base + len(updated) - len(text)
+        text = updated
 
     def record(kind: str, action: str, start: int, end: int) -> None:
         matches.append(
@@ -293,44 +311,70 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
             }
         )
 
-    def redact_rule(kind: str, pattern: "re.Pattern[str]", replacement: str) -> None:
-        nonlocal text
-        spans = [(match.start(), match.end()) for match in pattern.finditer(text)]
-        for start, end in reversed(spans):
-            record(kind, "redacted", start, end)
-            text = text[:start] + replacement + text[end:]
+    def redact(match: "re.Match[str]", base: int, kind: str) -> str:
+        record(kind, "redacted", match.start() - base, match.end() - base)
+        return f"[REDACTED:{kind}]"
 
-    text = strip_credentials(text)
+    def strip_url_userinfo(match: "re.Match[str]", base: int) -> str:
+        record(
+            "credential",
+            "redacted",
+            match.start("user") - base,
+            match.end("user") - base,
+        )
+        return match.group("scheme") + "***@"
+
+    apply_rule(REMOTE_CREDENTIAL_RE, strip_url_userinfo)
     for kind, pattern in TOKEN_RULES:
-        redact_rule(kind, pattern, f"[REDACTED:{kind}]")
+        apply_rule(
+            pattern,
+            lambda match, base, kind=kind: redact(match, base, kind),
+        )
 
-    def replace_credential(match: "re.Match[str]") -> str:
-        record("credential", "redacted", match.start(3), match.end(3))
-        return match.group(1) + match.group(2) + "[REDACTED:credential]"
+    def replace_credential(match: "re.Match[str]", base: int) -> str:
+        value = match.group(3)
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            replacement = value[0] + "[REDACTED:credential]" + value[-1]
+        else:
+            replacement = "[REDACTED:credential]"
+        record(
+            "credential",
+            "redacted",
+            match.start(3) - base,
+            match.end(3) - base,
+        )
+        return match.group(1) + match.group(2) + replacement
 
-    text = CREDENTIAL_RE.sub(replace_credential, text)
+    apply_rule(CREDENTIAL_RE, replace_credential)
 
-    def replace_entropy(match: "re.Match[str]") -> str:
+    def replace_entropy(match: "re.Match[str]", base: int) -> str:
         candidate = match.group(0)
         if _is_entropy_exempt(candidate) or _entropy(candidate) < ENTROPY_BITS_PER_CHAR:
             return candidate
-        record("high-entropy", "redacted", match.start(), match.end())
+        record("high-entropy", "redacted", match.start() - base, match.end() - base)
         return "[REDACTED:high-entropy]"
 
-    text = HIGH_ENTROPY_RE.sub(replace_entropy, text)
+    apply_rule(HIGH_ENTROPY_RE, replace_entropy)
 
-    def replace_email(match: "re.Match[str]") -> str:
-        record("email", "redacted", match.start(), match.end())
+    def replace_email(match: "re.Match[str]", base: int) -> str:
+        record("email", "redacted", match.start() - base, match.end() - base)
         return "[REDACTED:email]"
 
-    text = EMAIL_RE.sub(replace_email, text)
+    apply_rule(EMAIL_RE, replace_email)
 
-    def replace_path(match: "re.Match[str]") -> str:
+    def replace_path(match: "re.Match[str]", base: int) -> str:
         rewritten = _rewrite_path(match.group(0), root)
-        record("path", "rewritten", match.start(), match.end())
+        record("path", "rewritten", match.start() - base, match.end() - base)
         return rewritten
 
-    text = PATH_RE.sub(replace_path, text)
+    apply_rule(PATH_RE, replace_path)
+
+    def replace_file_url(match: "re.Match[str]", base: int) -> str:
+        rewritten = _rewrite_path(match.group(1), root)
+        record("path", "rewritten", match.start() - base, match.end() - base)
+        return "file://" + rewritten
+
+    apply_rule(FILE_URL_RE, replace_file_url)
     return text, matches
 
 
@@ -362,8 +406,12 @@ def scrub_value(
 
 
 def normalize_title(title: str) -> str:
-    """Normalize a title for the fingerprint and for local search matching."""
-    return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
+    """Normalize a title for the fingerprint and for local search matching.
+
+    Unicode letters and digits are kept, so a title written in a non-Latin
+    script still produces a distinct identity instead of collapsing to empty.
+    """
+    return re.sub(r"[\W_]+", " ", title.casefold()).strip()
 
 
 def fingerprint(kind: str, title: str, path: str) -> str:
@@ -509,16 +557,16 @@ def _map_failure(stderr: str, returncode: int, mutation: bool) -> RepoError:
     status = GH_ERROR_STATUS_RE.search(stderr)
     code = int(status.group(1)) if status else None
     lowered = stderr.lower()
-    if code == 401 or "not logged" in lowered or "authentication" in lowered:
+    if returncode == 4 or code == 401 or "not logged" in lowered or "authentication" in lowered:
         return RepoError("not-authenticated", message, EXIT_SKIPPED)
+    if _is_rate_limit(stderr, returncode):
+        return RepoError("rate-limited", message)
     if code == 403 or "forbidden" in lowered or "saml" in lowered:
         return RepoError("permission-denied", message)
     if code == 404 or "not found" in lowered:
         return RepoError("not-found", message)
     if code == 422 or "unprocessable" in lowered:
         return RepoError("invalid-input", message)
-    if code == 429 or "rate limit" in lowered:
-        return RepoError("rate-limited", message)
     return RepoError("cli-error", message)
 
 
@@ -907,8 +955,14 @@ def map_comment(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _load_payload(path_text: str, *, allow_any: bool = False) -> Any:
-    """Load a JSON payload file and enforce the raw size bound."""
+    """Load a JSON payload file and enforce the raw size bound before reading."""
     path = Path(path_text)
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise RepoError("invalid-input", f"payload file cannot be read: {error}")
+    if size > MAX_SCRUB_CHARS * 4:
+        raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError as error:
@@ -1267,11 +1321,11 @@ def command_doctor(context: Context) -> Dict[str, Any]:
 
 
 def _list_labels(context: Context) -> List[str]:
-    """Return every label name in the issue repository, paginating fully."""
+    """Return every label name in the issue repository, up to the page ceiling."""
     runner = Runner(context.settings, context)
     names: List[str] = []
     page = 1
-    while True:
+    while page <= MAX_LABEL_PAGES:
         raw = runner.api(
             "GET",
             f"/repos/{context.issue_repository}/labels",
@@ -1302,7 +1356,8 @@ def command_scrub(context: Context, payload_path: str) -> Dict[str, Any]:
     if isinstance(payload, str) and len(payload) > MAX_SCRUB_CHARS:
         raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
     redacted, matches = scrub_value(payload, context.settings.root)
-    return {"payload": redacted, "matches": matches, "scrubbed": bool(matches)}
+    changed = bool(matches) or redacted != payload
+    return {"payload": redacted, "matches": matches, "scrubbed": changed}
 
 
 def command_issue_ref(context: Context, number: int) -> Dict[str, Any]:
@@ -1704,11 +1759,11 @@ def command_issue_pin(context: Context, number: int) -> Dict[str, Any]:
 
 
 def _label_objects(context: Context) -> List[Dict[str, Any]]:
-    """Return every label object in the issue repository, paginating fully."""
+    """Return every label object in the issue repository, up to the page ceiling."""
     runner = Runner(context.settings, context)
     labels: List[Dict[str, Any]] = []
     page = 1
-    while True:
+    while page <= MAX_LABEL_PAGES:
         batch = runner.api(
             "GET",
             f"/repos/{context.issue_repository}/labels",
