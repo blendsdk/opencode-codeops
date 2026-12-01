@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:20
-> **Progress**: 16/40 tasks (40%)
+> **Last Updated**: 2026-12-01 16:23
+> **Progress**: 26/40 tasks (65%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -150,28 +150,28 @@ Specialist: `agent-pipeline-reviewer` reviews this phase (agent template and reg
 **Reference**: 07 ST-44 … ST-50 · 03-03 §Standards, §make-plan, §Review packets and templates
 **Objective**: Pin the standards, make-plan, and preflight-auditor wording.
 
-- [ ] 3.1.1 [spec-author] Write specification tests ST-44 … ST-50 — `scripts/file-size-planning-content.spec.test.mjs`
-- [ ] 3.1.2 Red phase: run only `scripts/file-size-planning-content.spec.test.mjs`; confirm every behavioral case fails. ST-50 is a consistency case and passes by design (the template and agent are already in sync before the edit).
+- [x] 3.1.1 [spec-author] Write specification tests ST-44 … ST-50 — `scripts/file-size-planning-content.spec.test.mjs` ✅ (completed: 2026-12-01 16:23)
+- [x] 3.1.2 Red phase: run only `scripts/file-size-planning-content.spec.test.mjs`; confirm every behavioral case fails. ST-50 is a consistency case and passes by design (the template and agent are already in sync before the edit). ✅ (completed: 2026-12-01 16:23)
 
 ### Step 3.2: Implementation
 
 **Reference**: 03-03 · AR #2, #10, #15, #20, #21, #24
 **Objective**: Size becomes a signal in the standards and in planning.
 
-- [ ] 3.2.1 Rewrite the size sentences and the skills sentence — `standards/coding-standards.md`, `standards/coding-standards-full.md` (AR-21 resolution note)
-- [ ] 3.2.2 Phase 1.2 judging step (including project maxima), Phase 1B check, planning-time split rows and the defer row — `skills/make-plan/SKILL.md` (03-03 §make-plan)
-- [ ] 3.2.3 `File-size verdicts` template section (including `deferred`) and checklist item — `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md` (03-03 §make-plan)
-- [ ] 3.2.4 Plan-finding rule; regenerate the agent with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md` (03-03 §preflight-auditor, §Regeneration)
-- [ ] 3.2.5 Green phase: ST-44 … ST-50 pass (ST-50 as a consistency check)
+- [x] 3.2.1 Rewrite the size sentences and the skills sentence — `standards/coding-standards.md`, `standards/coding-standards-full.md` (AR-21 resolution note) ✅ (completed: 2026-12-01 16:23)
+- [x] 3.2.2 Phase 1.2 judging step (including project maxima), Phase 1B check, planning-time split rows and the defer row — `skills/make-plan/SKILL.md` (03-03 §make-plan) ✅ (completed: 2026-12-01 16:23)
+- [x] 3.2.3 `File-size verdicts` template section (including `deferred`) and checklist item — `skills/make-plan/templates.md`, `skills/make-plan/quality-checklist.md` (03-03 §make-plan) ✅ (completed: 2026-12-01 16:23)
+- [x] 3.2.4 Plan-finding rule; regenerate the agent with `CODEOPS_PLUGIN_ROOT="$PWD"` — `agent-templates/preflight-auditor.md`, `agents/preflight-auditor.md` (03-03 §preflight-auditor, §Regeneration) ✅ (completed: 2026-12-01 16:23)
+- [x] 3.2.5 Green phase: ST-44 … ST-50 pass (ST-50 as a consistency check) ✅ (completed: 2026-12-01 16:23)
 
 ### Step 3.3: Implementation tests & hardening
 
 **Reference**: 07 §Test Slices · AR #20, #23
 **Objective**: Cross-file consistency, test registration, and the local install.
 
-- [ ] 3.3.1 Write implementation tests: helper commands named in make-plan exist; `agents/preflight-auditor.md` starts with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root — `scripts/file-size-wiring.impl.test.mjs`
-- [ ] 3.3.2 Add `scripts/file-size-planning-content.spec.test.mjs` and `scripts/file-size-wiring.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/agents/` copies
-- [ ] 3.3.3 Phase gate verification
+- [x] 3.3.1 Write implementation tests: helper commands named in make-plan exist; `agents/preflight-auditor.md` starts with `---` at byte 0; the scratch regeneration is byte-identical with the pinned root — `scripts/file-size-wiring.impl.test.mjs` ✅ (completed: 2026-12-01 16:23)
+- [x] 3.3.2 Add `scripts/file-size-planning-content.spec.test.mjs` and `scripts/file-size-wiring.impl.test.mjs` to `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`; refresh the local install and confirm the updated `.opencode/agents/` copies ✅ (completed: 2026-12-01 16:23; map ok; install refreshed)
+- [x] 3.3.3 Phase gate verification ✅ (completed: 2026-12-01 16:23; npm run verify 1187 pass)
 
 **Deliverables**:
 - [ ] Standards, make-plan, templates, checklist, preflight-auditor template and agent updated

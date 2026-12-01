@@ -33,6 +33,8 @@
           "scripts/organize-tests-content.impl.test.mjs",
           "scripts/file-size-skill-content.spec.test.mjs",
           "scripts/file-size-skill-content.impl.test.mjs",
+          "scripts/file-size-planning-content.spec.test.mjs",
+          "scripts/file-size-wiring.impl.test.mjs",
           "scripts/ci-workflows-content.spec.test.mjs",
           "scripts/ci-workflows-content.impl.test.mjs"
         ]

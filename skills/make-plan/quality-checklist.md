@@ -21,6 +21,9 @@ Run this before finalizing the plan documents. The **Specification-First Testing
       or has an explicitly user-approved `Technical (complexity escalation)` AR entry
 - [ ] No complexity escalation relies on silence, generic recommendation acceptance,
       `--auto-design`, a finding ruling, or permission to apply fixes as approval
+- [ ] Every split task cites a `split` verdict and its ambiguity-register row; every touched
+      existing file over the size signal (or over a project AGENTS.md maximum) was judged
+      (`02-current-state.md` §File-size verdicts)
 
 ## ✅ Granularity
 - [ ] Each task is one reviewable change: 1-3 files, ~50-150 lines, immediately testable

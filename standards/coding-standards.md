@@ -8,7 +8,9 @@ Do not duplicate these standards in `~/.config/opencode/AGENTS.md` — the plugi
 ## Quality & structure
 - **DRY**; **clarity over cleverness** (junior-readable); **single responsibility**; **no dead
   code**; **consistency with the existing codebase is non-negotiable**; be explicit when in doubt.
-- Split files before ~700 lines (aim for 200–500); respect module boundaries (import public APIs only); imports at
+- **File size is a signal, not a rule:** a source file past ~700 lines or a test file past ~300
+  lines is assessed with the `assess-file-size` skill; split a file because it holds multiple
+  concerns, never for size alone. Respect module boundaries (import public APIs only); imports at
   the top; keep the dependency surface minimal.
 - **NON-NEGOTIABLE documentation:** write for a junior developer; explain complex logic,
   invariants, edge cases, and non-obvious decisions in a calm teaching tone. Document every
@@ -96,4 +98,5 @@ unknown path, shared change, or stale map falls back to the full verify. The can
 > (generate/refresh it with the `analyze-project` skill). Multi-step CodeOps workflows are available as
 > skills: `make-plan`, `exec-plan`, `make-requirements`, `retro-requirements`, `grill-me`,
 > `preflight`, `techdocs`, `roadmap`, `upgrade-plan`, `setup-codeops`, and `setup-routing`.
-> Guarded commits, GitHub issues, comment cleanup, and outcome reviews are skills as well.
+> Guarded commits, GitHub issues, comment cleanup, outcome reviews, and file-size assessment are
+> skills as well.
