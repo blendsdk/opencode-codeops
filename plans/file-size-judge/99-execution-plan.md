@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 15:30
-> **Progress**: 0/40 tasks (0%)
+> **Last Updated**: 2026-12-01 16:01
+> **Progress**: 2/40 tasks (5%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -54,7 +54,8 @@ updates this table and the total.
 
 ## Phase 1: Measurement helper
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill; this is also the plan-start tree used in Phase 5.1.3)_
+> **Phase baseline tree**: 2149634c2797f15ea426368459def403d18c7b45 _(plan-start tree; also used in Phase 5.1.3)_
+> **Expected modification set**: `scripts/codeops_file_size.py`, `scripts/codeops_file_size.spec.test.mjs`, `scripts/codeops_file_size.impl.test.mjs`, `codeops/file-size-decisions.md` (possible) · scope: strict
 > **Reasoning**: high — path containment, registry state, and git rename handling are correctness- and security-sensitive
 
 ### Step 1.1: Specification tests
@@ -62,8 +63,8 @@ updates this table and the total.
 **Reference**: 07 ST-1 … ST-33, ST-63 … ST-66 · 03-01
 **Objective**: Pin the helper's contract before it exists.
 
-- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-33 and ST-63 … ST-66 — `scripts/codeops_file_size.spec.test.mjs`
-- [ ] 1.1.2 Red phase: run only `scripts/codeops_file_size.spec.test.mjs`; confirm every behavioral case fails because the helper is absent
+- [x] 1.1.1 [spec-author] Write specification tests ST-1 … ST-33 and ST-63 … ST-66 — `scripts/codeops_file_size.spec.test.mjs` ✅ (completed: 2026-12-01 16:01; 37 spec cases written)
+- [x] 1.1.2 Red phase: run only `scripts/codeops_file_size.spec.test.mjs`; confirm every behavioral case fails because the helper is absent ✅ (completed: 2026-12-01 16:01; 37/37 fail: helper absent)
 
 ### Step 1.2: Implementation
 
