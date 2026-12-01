@@ -51,10 +51,12 @@ performing size-driven splits, and reviewers stop raising file size on its own.
       decides. (AR #28)
 - [ ] **FR-5 — Split preview.** A `split` verdict names the proposed new files, the symbols that
       move to each, and the imports that result, before any file is touched. (AR #28, AR #70)
-- [ ] **FR-6 — make-plan trigger.** When a plan creates a file or touches an existing file that is
-      over its threshold and has no current `keep-whole` row, make-plan runs the judge and records
-      the verdict in the plan. A plan contains a split task only when a `split` verdict produced it.
-      make-plan's "anything >700 lines? plan a split" check is replaced. (AR #82)
+- [ ] **FR-6 — make-plan trigger.** When a plan touches an existing file that is over its
+      threshold and has no current `keep-whole` row, make-plan runs the judge and records the
+      verdict in the plan. Files the plan creates do not exist yet, so they are judged by the
+      phase-end check (FR-7) once they exist. A plan contains a split task only when a `split`
+      verdict produced it. make-plan's "anything >700 lines? plan a split" check is replaced.
+      (AR #82; plan `file-size-judge` AR #2)
 - [ ] **FR-7 — exec-plan trigger.** At each phase end, exec-plan measures the source and test files
       the phase changed — including pre-existing files it only touched. Any file over its threshold
       without a current `keep-whole` row goes to the judge. Markdown, documentation, and
@@ -213,7 +215,7 @@ verdict was recorded.
 6. [ ] A file with `@generated` in its first 20 lines, a path under `vendor/`, and a `.lock` file are
        reported as excluded and never judged.
 7. [ ] `skills/make-plan/SKILL.md` no longer contains "anything >700 lines? plan a split" and
-       instructs running `assess-file-size` for planned or touched files over the threshold.
+       instructs running `assess-file-size` for touched existing files over the threshold.
 8. [ ] `skills/exec-plan/execution-protocol.md` defines the phase-end measurement of changed source
        and test files, excludes Markdown/docs/config, routes a `split` through `[!]` + user approval,
        and lists verdicts in the phase summary.
