@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 22:16
-> **Progress**: 12/44 tasks (27%)
+> **Last Updated**: 2026-12-01 22:56
+> **Progress**: 20/44 tasks (45%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -94,7 +94,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 2: Provider adapter integration
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: 72238377e098461a1f207f78f2f265b4e84928f3
 > **Reasoning**: high — one validity contract across all consumers and the fixture migration
 
 ### Step 2.1: Specification tests
@@ -102,26 +102,26 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-18 … ST-24 · 03-03 §RD-07
 **Objective**: Pin the doctor, permission, host/remote, repair, and fallback behavior.
 
-- [ ] 2.1.1 [spec-author] Add ST-18 … ST-24 and the `repoSection(partial)` deep-merge builder; migrate the shared `validConfig()` and reclassify the ten inline overrides (the missing-remote case becomes a warning/fallback) — `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs`
-- [ ] 2.1.2 Red phase: run only the adapter spec; confirm the new cases fail
+- [x] 2.1.1 [spec-author] Add ST-18 … ST-24 and the `repoSection(partial)` deep-merge builder; migrate the shared `validConfig()` and reclassify the ten inline overrides (the missing-remote case becomes a warning/fallback) — `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs` ✅ (completed: 2026-12-01 22:45; ST-18..24 + fixtures migrated)
+- [x] 2.1.2 Red phase: run only the adapter spec; confirm the new cases fail ✅ (completed: 2026-12-01 22:45; red: 8 expected failures)
 
 ### Step 2.2: Implementation
 
 **Reference**: 03-03 · AR #3, #19, #20, #30, #44, #50, #52, #57
 **Objective**: One validity contract and a reachable GHE/remote choice.
 
-- [ ] 2.2.1 Validate the whole config in `resolve_context`, add the missing-remote warning/fallback, and implement `--ignore-repo-config` as “ignore the section” — `scripts/codeops_repo.py` (03-03 §Validity; ST-22, ST-23)
-- [ ] 2.2.2 Validate `repo` in `doctor`, add the `label-write` row, and keep `issue-permission` — `scripts/codeops_repo.py` (03-03 §Doctor, §Permissions; ST-18, ST-19)
-- [ ] 2.2.3 Add `--host` (implies provider github), `--remote`, the structured `remotes` output, and `--ignore-repo-config` on `label list` — `scripts/codeops_repo.py` (03-03 §Read-only flags; ST-20 … ST-24)
-- [ ] 2.2.4 Green phase: ST-18 … ST-24 pass and both adapter suites pass
+- [x] 2.2.1 Validate the whole config in `resolve_context`, add the missing-remote warning/fallback, and implement `--ignore-repo-config` as “ignore the section” — `scripts/codeops_repo.py` (03-03 §Validity; ST-22, ST-23) ✅ (completed: 2026-12-01 22:49; whole-config validation + fallback)
+- [x] 2.2.2 Validate `repo` in `doctor`, add the `label-write` row, and keep `issue-permission` — `scripts/codeops_repo.py` (03-03 §Doctor, §Permissions; ST-18, ST-19) ✅ (completed: 2026-12-01 22:49; doctor repo + label-write)
+- [x] 2.2.3 Add `--host` (implies provider github), `--remote`, the structured `remotes` output, and `--ignore-repo-config` on `label list` — `scripts/codeops_repo.py` (03-03 §Read-only flags; ST-20 … ST-24) ✅ (completed: 2026-12-01 22:49; host/remote/ignore flags)
+- [x] 2.2.4 Green phase: ST-18 … ST-24 pass and both adapter suites pass ✅ (completed: 2026-12-01 22:52; 117/117 adapter tests)
 
 ### Step 2.3: Implementation tests and hardening
 
 **Reference**: 07 §Implementation
 **Objective**: Flag combinations, GHE visibility/consent, credential absence, repair-mode coverage.
 
-- [ ] 2.3.1 Add implementation tests: `--host` + `--remote` together, GHE visibility and consent, a credential URL absent, `--ignore-repo-config` with a non-`repo` error, the missing-remote fallback — the adapter impl spec
-- [ ] 2.3.2 Phase gate verification
+- [x] 2.3.1 Add implementation tests: `--host` + `--remote` together, GHE visibility and consent, a credential URL absent, `--ignore-repo-config` with a non-`repo` error, the missing-remote fallback — the adapter impl spec ✅ (completed: 2026-12-01 22:53; 22 impl tests)
+- [x] 2.3.2 Phase gate verification ✅ (completed: 2026-12-01 22:56; npm run verify PASS 1375)
 
 **Deliverables**:
 - Adapter validity contract, permission rows, flags, and fixtures updated

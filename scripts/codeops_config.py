@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from codeops_repo import load_config, validate_config
+from codeops_repo import HOST_PATTERN, load_config, validate_config
 
 #: Repository-relative config path shared by every command.
 CONFIG_RELATIVE = ("codeops", "codeops.json")
@@ -59,11 +59,6 @@ CONSENT_FILE_MODE = 0o600
 
 #: Permission bits for the private directory that holds the consent file.
 CONSENT_DIRECTORY_MODE = 0o700
-
-#: Host names accepted for a consent key (lowercase DNS labels).
-HOST_PATTERN = re.compile(
-    r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z"
-)
 
 #: Repository owner and name accepted for a consent key. A leading
 #: alphanumeric keeps `.`, `..`, and a leading dash out of the key.

@@ -79,6 +79,14 @@ SCHEMA_METADATA_KEYWORDS = frozenset(
 SCHEMA_TYPES = frozenset(
     {"object", "array", "string", "integer", "number", "boolean", "null"}
 )
+
+#: One anchored bare-host pattern shared by the schema, the config helper, and
+#: the `--host` flag: lowercase DNS labels, at least one dot, no port, scheme,
+#: path, userinfo, or whitespace.
+HOST_PATTERN = re.compile(
+    r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z"
+)
+
 DEFAULT_LIST_CAP = 200
 FULL_LIST_CAP = 1000
 DEFAULT_BODY_SLICE = 500
@@ -220,6 +228,12 @@ class Settings:
     test_clock: bool = False
     call_timeout: float = DEFAULT_CALL_TIMEOUT
     backoffs: Tuple[float, ...] = RATE_LIMIT_BACKOFFS
+    #: Bare host override for a read-only discovery command; never written.
+    host: Optional[str] = None
+    #: Issue-remote override for a read-only discovery command; never written.
+    remote: Optional[str] = None
+    #: Drop the `repo` section before validation and manual checks.
+    ignore_repo_config: bool = False
 
     @classmethod
     def build(cls, root: Path, test_clock: bool) -> "Settings":
@@ -267,6 +281,8 @@ class Context:
     config: Optional[Dict[str, Any]] = None
     config_error: Optional[str] = None
     config_present: bool = False
+    #: Remote names with a structured host and repository, never a raw URL.
+    remotes: List[Dict[str, Optional[str]]] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
 
     @property
@@ -878,6 +894,48 @@ def _matches_type(value: Any, expected: str) -> bool:
     return False
 
 
+def normalize_host(host: Optional[str]) -> Optional[str]:
+    """Return a lowercased host with `www.github.com` folded to `github.com`.
+
+    Hostnames are case-insensitive, and the provider treats the `www` spelling
+    as the same GitHub identity, so diagnostics, consent keys, and `--host`
+    checks all use one spelling.
+    """
+    if not host:
+        return host
+    normalized = host.strip().lower()
+    if normalized == "www.github.com":
+        return "github.com"
+    return normalized
+
+
+def is_azure_host(host: Optional[str]) -> bool:
+    """Return whether a host belongs to a known Azure DevOps endpoint."""
+    if not host:
+        return False
+    return host in ("dev.azure.com", "ssh.dev.azure.com") or host.endswith(".visualstudio.com")
+
+
+def summarize_remotes(remotes: Dict[str, str]) -> List[Dict[str, Optional[str]]]:
+    """Return remote names with a structured host and repository, never a URL.
+
+    The issue-remote choice and the per-user consent key both need a stable
+    `host` plus `owner/name` identity. Raw remote URLs can embed credentials, so
+    they never leave this function.
+    """
+    summaries: List[Dict[str, Optional[str]]] = []
+    for name in sorted(remotes):
+        _, host, owner, repo_name = parse_remote(remotes[name])
+        summaries.append(
+            {
+                "name": name,
+                "host": host,
+                "repository": f"{owner}/{repo_name}" if owner and repo_name else None,
+            }
+        )
+    return summaries
+
+
 def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str]]:
     """Parse a remote URL into `(provider, host, owner, name)`.
 
@@ -897,6 +955,7 @@ def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str],
         host, _, path = cleaned.partition(":")
     else:
         return None, None, None, None
+    host = normalize_host(host)
     if not host:
         return None, None, None, None
     if path.endswith(".git"):
@@ -997,7 +1056,14 @@ def _push_default_branch(
 
 
 def resolve_context(settings: Settings, strict_config: bool) -> Context:
-    """Detect the provider, repositories, configuration, and CLI state."""
+    """Detect the provider, repositories, configuration, and CLI state.
+
+    The committed configuration is one validity contract for every consumer.
+    `--ignore-repo-config` drops the `repo` section before validation and
+    before the manual host/provider checks, so `setup-repo` can repair a
+    malformed section. A read-only command is non-strict and warns instead of
+    raising for an invalid configuration.
+    """
     context = Context(settings=settings)
     runner = Runner(settings)
     context.config, context.config_error, context.config_present = load_config(settings.root)
@@ -1005,24 +1071,36 @@ def resolve_context(settings: Settings, strict_config: bool) -> Context:
         raise RepoError("invalid-input", context.config_error)
     if context.config_error:
         context.warnings.append(context.config_error)
-    if strict_config and isinstance(context.config, dict):
-        errors = validate_config({key: value for key, value in context.config.items() if key != "repo"})
+    if settings.ignore_repo_config and isinstance(context.config, dict):
+        context.config = {key: value for key, value in context.config.items() if key != "repo"}
+    if isinstance(context.config, dict):
+        errors = validate_config(context.config)
         if errors:
-            raise RepoError("invalid-input", "invalid configuration: " + "; ".join(errors))
+            message = "invalid configuration: " + "; ".join(errors)
+            if strict_config:
+                raise RepoError("invalid-input", message)
+            context.warnings.append(message)
 
     remotes = _git_remotes(runner)
+    context.remotes = summarize_remotes(remotes)
     context.branch = _git_branch(runner)
     repo_config = context.repo_config
 
     configured_remote = repo_config.get("remote")
-    if configured_remote is not None:
-        if not isinstance(configured_remote, str) or configured_remote not in remotes:
-            message = f"invalid-input: repository remote {configured_remote!r} does not exist"
-            if strict_config:
-                raise RepoError("invalid-input", message)
-            context.warnings.append(message)
-            configured_remote = None
-    issue_remote = configured_remote or ("upstream" if "upstream" in remotes else "origin")
+    if settings.remote is not None:
+        if settings.remote not in remotes:
+            raise RepoError(
+                "invalid-input", f"repository remote {settings.remote!r} does not exist"
+            )
+        issue_remote = settings.remote
+    elif isinstance(configured_remote, str) and configured_remote in remotes:
+        issue_remote = configured_remote
+    else:
+        if configured_remote is not None:
+            context.warnings.append(
+                f"invalid-input: repository remote {configured_remote!r} does not exist; using the default"
+            )
+        issue_remote = "upstream" if "upstream" in remotes else "origin"
     if issue_remote not in remotes:
         message = "invalid-input: no issue repository remote was found"
         if strict_config:
@@ -1051,36 +1129,47 @@ def resolve_context(settings: Settings, strict_config: bool) -> Context:
     if push_owner and push_name:
         context.push_repository = f"{push_owner}/{push_name}"
 
-    configured_provider = repo_config.get("provider")
-    configured_host = repo_config.get("host")
-    if configured_provider is not None and configured_provider not in ("github", "azure"):
-        message = "invalid-input: repo.provider must be github or azure"
-        if strict_config:
-            raise RepoError("invalid-input", message)
-        context.warnings.append(message)
-        configured_provider = None
-    if configured_host is not None and not isinstance(configured_host, str):
-        message = "invalid-input: repo.host must be a host name"
-        if strict_config:
-            raise RepoError("invalid-input", message)
-        context.warnings.append(message)
-        configured_host = None
-    if configured_provider and provider and configured_provider != provider:
-        message = f"invalid-input: repo.provider {configured_provider!r} contradicts the remote"
-        if strict_config:
-            raise RepoError("invalid-input", message)
-        context.warnings.append(message)
-        configured_provider = None
-    if configured_provider:
-        context.provider = configured_provider
-    if configured_host:
-        if host and host != configured_host:
-            message = f"invalid-input: repo.host {configured_host!r} contradicts the remote"
+    if settings.host is not None:
+        override_host = normalize_host(settings.host)
+        if not override_host or not HOST_PATTERN.match(override_host):
+            raise RepoError("invalid-input", "--host must be a bare host name")
+        context.host = override_host
+        context.provider = "azure" if is_azure_host(override_host) else "github"
+    else:
+        configured_provider = repo_config.get("provider")
+        configured_host = repo_config.get("host")
+        if configured_provider is not None and configured_provider not in ("github", "azure"):
+            message = "invalid-input: repo.provider must be github or azure"
             if strict_config:
                 raise RepoError("invalid-input", message)
             context.warnings.append(message)
-        else:
-            context.host = configured_host
+            configured_provider = None
+        if isinstance(configured_host, str):
+            configured_host = normalize_host(configured_host)
+        if configured_host is not None and (
+            not isinstance(configured_host, str) or not HOST_PATTERN.match(configured_host)
+        ):
+            message = "invalid-input: repo.host must be a bare host name"
+            if strict_config:
+                raise RepoError("invalid-input", message)
+            context.warnings.append(message)
+            configured_host = None
+        if configured_provider and provider and configured_provider != provider:
+            message = f"invalid-input: repo.provider {configured_provider!r} contradicts the remote"
+            if strict_config:
+                raise RepoError("invalid-input", message)
+            context.warnings.append(message)
+            configured_provider = None
+        if configured_provider:
+            context.provider = configured_provider
+        if configured_host:
+            if host and host != configured_host:
+                message = f"invalid-input: repo.host {configured_host!r} contradicts the remote"
+                if strict_config:
+                    raise RepoError("invalid-input", message)
+                context.warnings.append(message)
+            else:
+                context.host = configured_host
 
     context.cli_path = shutil.which("gh")
     if context.cli_path:
@@ -1402,6 +1491,8 @@ def command_detect(context: Context) -> Dict[str, Any]:
         "host": context.host,
         "issueRepository": context.issue_repository,
         "pushRepository": context.push_repository,
+        "issueRemote": context.issue_remote,
+        "remotes": context.remotes,
         "visibility": context.visibility,
         "cli": cli,
         "signedIn": context.signed_in,
@@ -1498,8 +1589,19 @@ def command_doctor(context: Context) -> Dict[str, Any]:
                 "read" if readable else "no read permission",
             )
         )
+        writable = any(
+            bool(permissions.get(key)) for key in ("triage", "push", "maintain", "admin")
+        )
+        checks.append(
+            _doctor_check(
+                "label-write",
+                "pass" if writable else "warn",
+                "write" if writable else "no label write permission",
+            )
+        )
     else:
         checks.append(_doctor_check("issue-permission", "warn", "not readable"))
+        checks.append(_doctor_check("label-write", "warn", "not readable"))
 
     labels = context.labels_config
     label_names = [value for value in labels.values() if isinstance(value, str) and value]
@@ -1593,19 +1695,15 @@ def command_doctor(context: Context) -> Dict[str, Any]:
     else:
         config = dict(context.config or {})
         has_repo = "repo" in config
-        config.pop("repo", None)
         errors = validate_config(config)
         if errors:
             checks.append(_doctor_check("repo-config", "fail", "; ".join(errors)))
         elif has_repo:
-            checks.append(
-                _doctor_check(
-                    "repo-config",
-                    "warn",
-                    "the repo section is a setup-repo extension and is not schema-checked",
-                )
-            )
-        elif not has_repo:
+            section = config.get("repo")
+            enabled = isinstance(section, dict) and section.get("enabled") is True
+            detail = "valid" if enabled else "valid (integration disabled)"
+            checks.append(_doctor_check("repo-config", "pass", detail))
+        else:
             checks.append(
                 _doctor_check(
                     "repo-config",
@@ -1613,8 +1711,6 @@ def command_doctor(context: Context) -> Dict[str, Any]:
                     "the repo section is absent; run setup-repo to enable integration",
                 )
             )
-        else:
-            checks.append(_doctor_check("repo-config", "pass", "valid"))
     return {"checks": checks}
 
 
@@ -2834,10 +2930,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("detect", help="report provider, repositories, and CLI state")
+    detect = commands.add_parser("detect", help="report provider, repositories, and CLI state")
+    detect.add_argument("--host")
+    detect.add_argument("--remote")
 
     doctor = commands.add_parser("doctor", help="report integration health")
     doctor.add_argument("--format", choices=("json", "table"), default="json")
+    doctor.add_argument("--host")
+    doctor.add_argument("--remote")
 
     issue = commands.add_parser("issue", help="issue operations")
     issue_commands = issue.add_subparsers(dest="issue_command", required=True)
@@ -2892,7 +2992,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     label = commands.add_parser("label", help="label operations")
     label_commands = label.add_subparsers(dest="label_command", required=True)
-    label_commands.add_parser("list", help="list every label")
+    label_list = label_commands.add_parser("list", help="list every label")
+    label_list.add_argument("--host")
+    label_list.add_argument("--remote")
+    label_list.add_argument("--ignore-repo-config", action="store_true")
     label_create = label_commands.add_parser("create", help="create one label")
     label_create.add_argument("--name", required=True)
     label_create.add_argument("--color", required=True)
@@ -3044,6 +3147,8 @@ VALUE_OPTIONS = {
     "--reason",
     "--duplicate-of",
     "--format",
+    "--host",
+    "--remote",
     "--name",
     "--color",
     "--commit",
@@ -3121,6 +3226,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         provided = Path(root_text).expanduser() if root_text else Path.cwd()
         settings = Settings.build(resolve_toplevel(provided), test_clock)
+        settings.host = getattr(args, "host", None)
+        settings.remote = getattr(args, "remote", None)
+        settings.ignore_repo_config = bool(getattr(args, "ignore_repo_config", False))
     except RepoError as error:
         _emit(None, None, error, error.warnings)
         return error.exit_code

@@ -269,7 +269,7 @@ describe("codeops_config.py compatibility", () => {
     for (const forbidden of ["removeprefix(", "removesuffix(", "is_relative_to(", "zoneinfo"]) {
       assert.ok(!source.includes(forbidden), `the helper must not use ${forbidden}`)
     }
-    assert.match(source, /from codeops_repo import load_config, validate_config/)
+    assert.match(source, /from codeops_repo import HOST_PATTERN, load_config, validate_config/)
     assert.doesNotMatch(source, /def _validate_schema/)
     assert.ok(!existsSync(join(ROOT, "scripts", "codeops_config.pyc")))
   })

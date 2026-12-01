@@ -122,14 +122,41 @@ function run(fixture, bin, args, extraEnv = {}) {
   }
 }
 
+/**
+ * Build a complete `repo` section, deep-merging overrides into the defaults.
+ *
+ * @param {object} [partial] - Fields that replace the defaults.
+ * @returns {object} A complete `repo` object.
+ */
+function repoSection(partial = {}) {
+  const base = {
+    enabled: true,
+    provider: "github",
+    labels: {
+      bug: "bug",
+      gap: "enhancement",
+      "tech-debt": "tech-debt",
+      task: "task",
+      provenance: "codeops",
+    },
+    pinDashboard: false,
+  }
+  return {
+    ...base,
+    ...partial,
+    labels: { ...base.labels, ...(partial.labels || {}) },
+  }
+}
+
 /** Minimal valid configuration with integration enabled. */
 function validConfig(extra = {}) {
+  const { repo, ...rest } = extra
   return {
     schema: 1,
     mode: "strict",
     artifacts: { layout: "flat", root: "." },
-    repo: { enabled: true },
-    ...extra,
+    repo: repoSection(repo || {}),
+    ...rest,
   }
 }
 
@@ -149,6 +176,16 @@ function githubGh(responses = {}) {
     responses: {
       "api:GET /repos/org/proj": { json: metadata() },
       "api:GET /repos/org/proj/issues": { json: [] },
+      "api:GET /repos/org/proj/issues/101": {
+        json: {
+          number: 101,
+          state: "open",
+          state_reason: null,
+          title: "Created issue",
+          body: "",
+          labels: [{ name: "bug" }, { name: "codeops" }],
+        },
+      },
       ...responses,
     },
   }
@@ -343,7 +380,7 @@ describe("argument lists and host pinning", () => {
   it("should pin an enterprise host on the provider subcommand target", () => {
     const fixture = makeRepo({
       remotes: { origin: "git@ghe.acme.test:org/proj.git" },
-      config: validConfig({ repo: { provider: "github", host: "ghe.acme.test", enabled: true } }),
+      config: validConfig({ repo: { host: "ghe.acme.test" } }),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const payload = join(fixture.repo, "issue.json")
@@ -482,7 +519,7 @@ describe("lookup and allowlist internals", () => {
 
   it("should search the labeled and unlabeled listings before creating", () => {
     const fixture = forkFixture({
-      config: validConfig({ repo: { enabled: true, labels: { provenance: "codeops" } } }),
+      config: validConfig({ repo: { labels: { provenance: "codeops" } } }),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const payload = join(fixture.repo, "issue.json")
@@ -584,11 +621,110 @@ describe("log safety bounds", () => {
   })
 })
 
+describe("read-only discovery composition", () => {
+  it("ST-20 — composes --host and --remote on every API call", () => {
+    const fixture = makeRepo({
+      remotes: {
+        origin: "git@github.com:me/fork.git",
+        upstream: "https://github.com/org/proj.git",
+      },
+      config: validConfig(),
+    })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/me/fork": { json: metadata("private") } }),
+    })
+    const detected = run(fixture, bin, ["detect", "--host", "ghe.example.com", "--remote", "origin"]).json()
+    assert.equal(detected.provider, "github")
+    assert.equal(detected.result.host, "ghe.example.com")
+    assert.equal(detected.result.issueRepository, "me/fork")
+    assert.equal(detected.result.issueRemote, "origin")
+    const apiCalls = readLog(bin.env.FAKE_GH_LOG).filter((entry) => entry.argv[0] === "api")
+    assert.ok(apiCalls.length > 0)
+    for (const call of apiCalls) {
+      const index = call.argv.indexOf("--hostname")
+      assert.ok(index >= 0, "api call lacks --hostname")
+      assert.equal(call.argv[index + 1], "ghe.example.com")
+    }
+  })
+
+  it("ST-20 — a GHE detection yields the per-user consent identity", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@ghe.example.com:acme/shop.git" },
+      config: validConfig(),
+    })
+    const init = spawnSync("git", ["init", "--quiet"], { cwd: fixture.repo, encoding: "utf8" })
+    assert.equal(init.status, 0, init.stderr)
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({ "api:GET /repos/acme/shop": { json: metadata("private") } }),
+    })
+    const detected = run(fixture, bin, ["detect", "--host", "ghe.example.com"]).json()
+    assert.equal(detected.result.visibility, "private")
+    assert.equal(detected.result.issueRepository, "acme/shop")
+    const dataDirectory = tempDir("codeops-repo-impl-consent-")
+    const consent = spawnSync(
+      PYTHON,
+      [
+        join(ROOT, "scripts", "codeops_config.py"),
+        "consent",
+        "get",
+        "--root",
+        ".",
+        "--host",
+        detected.result.host,
+        "--owner",
+        "acme",
+        "--name",
+        "shop",
+      ],
+      { cwd: fixture.repo, encoding: "utf8", env: { ...process.env, CODEOPS_DATA_DIR: dataDirectory } },
+    )
+    assert.equal(consent.status, 0, consent.stderr)
+    assert.equal(JSON.parse(consent.stdout).key, "ghe.example.com/acme/shop")
+  })
+
+  it("ST-22 — --ignore-repo-config drops only the repo section", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: validConfig({ quality: { independentReview: "yes" } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["label", "list", "--ignore-repo-config"])
+    assert.equal(result.status, 1)
+    assert.match(result.json().error.message, /quality/)
+  })
+
+  it("ST-23 — a missing configured remote falls back to the git default", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: validConfig({ repo: { remote: "nope" } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect"])
+    assert.equal(result.status, 0)
+    assert.match(result.json().warnings.join("\n"), /nope/)
+    assert.equal(result.json().result.issueRemote, "origin")
+  })
+
+  it("ST-24 — a credential remote never reaches the detect envelope", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "https://user:token@github.com/org/proj.git" },
+      config: validConfig(),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect"])
+    assert.equal(result.status, 0)
+    assert.doesNotMatch(result.stdout, /token/)
+    assert.doesNotMatch(result.stdout, /https?:\/\//)
+  })
+})
+
 describe("mocked full flow", () => {
   it("should run detect, doctor, create, find, comment, pipeline status, and scrub", () => {
     const fixture = forkFixture({
       config: validConfig({
-        repo: { enabled: true, labels: { bug: "codeops:bug", provenance: "codeops" } },
+        repo: { labels: { bug: "codeops:bug", provenance: "codeops" } },
       }),
     })
     const bin = makeBin({

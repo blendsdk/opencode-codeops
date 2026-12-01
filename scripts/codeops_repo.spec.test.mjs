@@ -169,15 +169,50 @@ function run(fixture, bin, args, { cwd, noGh = false } = {}) {
   }
 }
 
+/**
+ * Build a complete `repo` section, deep-merging overrides into the defaults.
+ *
+ * A partial override keeps every default label, so a case can change one field
+ * without accidentally making the section invalid.
+ *
+ * @param {object} [partial] - Fields that replace the defaults.
+ * @returns {object} A complete `repo` object.
+ */
+function repoSection(partial = {}) {
+  const base = {
+    enabled: true,
+    provider: "github",
+    labels: {
+      bug: "bug",
+      gap: "enhancement",
+      "tech-debt": "tech-debt",
+      task: "task",
+      provenance: "codeops",
+    },
+    pinDashboard: false,
+  }
+  return {
+    ...base,
+    ...partial,
+    labels: { ...base.labels, ...(partial.labels || {}) },
+  }
+}
+
 /** Minimal configuration that satisfies the committed schema and enables integration. */
 function validConfig(extra = {}) {
+  const { repo, ...rest } = extra
   return {
     schema: 1,
     mode: "strict",
     artifacts: { layout: "flat", root: "." },
-    repo: { enabled: true },
-    ...extra,
+    repo: repoSection(repo || {}),
+    ...rest,
   }
+}
+
+/** Minimal valid configuration without a repo section. */
+function baseConfig() {
+  return { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." } }
 }
 
 /** Repository metadata used by the visibility and permission checks. */
@@ -208,6 +243,9 @@ function githubGh(responses = {}) {
     responses: {
       "api:GET /repos/org/proj": ok(metadata()),
       "api:GET /repos/org/proj/issues": ok([]),
+      "api:GET /repos/org/proj/issues/101": ok(
+        issueFixture({ number: 101, labels: [{ name: "bug" }, { name: "codeops" }] }),
+      ),
       ...responses,
     },
   }
@@ -678,7 +716,7 @@ describe("provider and repository detection", () => {
   it("should report Azure diagnostics but skip provider-requiring commands", () => {
     const fixture = makeRepo({
       remotes: { origin: "https://dev.azure.com/acme/Shop/_git/web" },
-      config: validConfig(),
+      config: baseConfig(),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const detected = run(fixture, bin, ["detect"])
@@ -700,7 +738,7 @@ describe("provider and repository detection", () => {
   it("should report an unknown host as no provider without failing diagnostics", () => {
     const fixture = makeRepo({
       remotes: { origin: "https://gitlab.com/org/proj.git" },
-      config: validConfig(),
+      config: baseConfig(),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const detected = run(fixture, bin, ["detect"])
@@ -716,7 +754,7 @@ describe("provider and repository detection", () => {
   it("should keep a configured enterprise host pinned on every API call", () => {
     const fixture = makeRepo({
       remotes: { origin: "git@ghe.acme.test:org/proj.git" },
-      config: validConfig({ repo: { provider: "github", host: "ghe.acme.test", enabled: true } }),
+      config: validConfig({ repo: { host: "ghe.acme.test" } }),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const detected = run(fixture, bin, ["detect"]).json()
@@ -736,7 +774,7 @@ describe("provider and repository detection", () => {
   it("should reject an enterprise host that disagrees with the remote", () => {
     const fixture = makeRepo({
       remotes: { origin: "git@ghe1.acme.test:org/proj.git" },
-      config: validConfig({ repo: { provider: "github", host: "ghe2.acme.test" } }),
+      config: validConfig({ repo: { host: "ghe2.acme.test" } }),
     })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const result = run(fixture, bin, ["issue", "get", "1"])
@@ -774,24 +812,32 @@ describe("provider and repository detection", () => {
     )
   })
 
-  it("should reject a provider mismatch and a missing configured remote", () => {
+  it("should reject a provider mismatch", () => {
     const mismatch = makeRepo({
       remotes: { origin: "https://dev.azure.com/acme/Shop/_git/web" },
-      config: validConfig({ repo: { provider: "github", host: "github.com" } }),
+      config: validConfig({ repo: { host: "github.com" } }),
     })
     const mismatchBin = makeBin({ gitState: mismatch.gitState, ghState: githubGh() })
     const mismatchResult = run(mismatch, mismatchBin, ["issue", "get", "1"])
     assert.equal(mismatchResult.status, 1)
     assert.equal(mismatchResult.json().error.code, "invalid-input")
+  })
 
-    const missing = makeRepo({
+  it("ST-23 — should warn and fall back when the configured remote is missing", () => {
+    const fixture = makeRepo({
       remotes: { origin: "git@github.com:org/proj.git" },
       config: validConfig({ repo: { remote: "nope" } }),
     })
-    const missingBin = makeBin({ gitState: missing.gitState, ghState: githubGh() })
-    const missingResult = run(missing, missingBin, ["issue", "get", "1"])
-    assert.equal(missingResult.status, 1)
-    assert.equal(missingResult.json().error.code, "invalid-input")
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/1": ok(issueFixture({ number: 1 })),
+        "api:GET /repos/org/proj/issues/1/comments": ok([]),
+      }),
+    })
+    const result = run(fixture, bin, ["issue", "get", "1"])
+    assert.equal(result.status, 0, result.stdout)
+    assert.match(result.json().warnings.join("\n"), /nope/)
   })
 
   it("should take the push repository from the branch push remote", () => {
@@ -830,6 +876,167 @@ describe("provider and repository detection", () => {
       const detected = run(fixture, bin, ["detect"]).json()
       assert.equal(detected.result.visibility, visibility)
     }
+  })
+})
+
+describe("repository config and read-only discovery flags", () => {
+  it("ST-18 — doctor reports the repo section state", () => {
+    const absent = baseConfig()
+    const cases = [
+      ["pass", /valid/, validConfig()],
+      ["pass", /integration disabled/, validConfig({ repo: { enabled: false } })],
+      ["warn", /setup-repo/, absent],
+      ["fail", /\/repo\/labels\/bug/, validConfig({ repo: { labels: { bug: "" } } })],
+    ]
+    for (const [status, detail, config] of cases) {
+      const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config })
+      const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+      const body = run(fixture, bin, ["doctor"]).json()
+      const row = body.result.checks.find((check) => check.name === "repo-config")
+      assert.equal(row.status, status, JSON.stringify(config))
+      assert.match(row.detail, detail)
+    }
+  })
+
+  it("ST-19 — doctor reports read and label-write permissions separately", () => {
+    const cases = [
+      [{ pull: true }, "pass", "warn"],
+      [{ pull: true, triage: true }, "pass", "pass"],
+      [{ pull: true, push: true }, "pass", "pass"],
+      [{ pull: true, maintain: true }, "pass", "pass"],
+      [{ pull: true, admin: true }, "pass", "pass"],
+    ]
+    for (const [permissions, readStatus, writeStatus] of cases) {
+      const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config: validConfig() })
+      const bin = makeBin({
+        gitState: fixture.gitState,
+        ghState: githubGh({ "api:GET /repos/org/proj": ok(metadata("private", permissions)) }),
+      })
+      const body = run(fixture, bin, ["doctor"]).json()
+      const read = body.result.checks.find((check) => check.name === "issue-permission")
+      const write = body.result.checks.find((check) => check.name === "label-write")
+      assert.equal(read.status, readStatus, JSON.stringify(permissions))
+      assert.equal(write.status, writeStatus, JSON.stringify(permissions))
+    }
+  })
+
+  it("ST-19 — label create is not gated by the capture setting", () => {
+    for (const config of [
+      validConfig({ repo: { enabled: false } }),
+      { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." } },
+    ]) {
+      const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config })
+      const bin = makeBin({
+        gitState: fixture.gitState,
+        ghState: githubGh({
+          "api:GET /repos/org/proj/labels": ok([]),
+          "api:POST /repos/org/proj/labels": ok({ name: "bug", color: "d73a4a", description: "x" }),
+        }),
+      })
+      const payload = writePayload(fixture, "label.json", { description: "Something is not working" })
+      const result = run(fixture, bin, ["label", "create", "--name", "bug", "--color", "d73a4a", "--payload", payload])
+      assert.equal(result.status, 0, result.stdout)
+      assert.equal(result.json().result.created, true)
+    }
+  })
+
+  it("ST-20 — detect accepts --host and --remote and returns structured remotes", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const detected = run(fixture, bin, ["detect", "--host", "ghe.example.com", "--remote", "origin"]).json()
+    assert.equal(detected.provider, "github")
+    assert.equal(detected.result.host, "ghe.example.com")
+    assert.equal(detected.result.issueRepository, "me/fork")
+    assert.equal(detected.result.issueRemote, "origin")
+    assert.deepEqual(detected.result.remotes, [
+      { name: "origin", host: "github.com", repository: "me/fork" },
+      { name: "upstream", host: "github.com", repository: "org/proj" },
+    ])
+    assert.doesNotMatch(JSON.stringify(detected.result.remotes), /https?:|git@/)
+  })
+
+  it("ST-20 — normalizes www.github.com and exposes two disagreeing remotes", () => {
+    const fixture = makeRepo({
+      remotes: {
+        origin: "git@github.com:me/fork.git",
+        upstream: "https://www.github.com/org/proj.git",
+      },
+      config: validConfig(),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const detected = run(fixture, bin, ["detect"]).json()
+    assert.equal(detected.result.host, "github.com")
+    assert.equal(detected.result.issueRemote, "upstream")
+    assert.deepEqual(
+      detected.result.remotes.map((remote) => remote.repository),
+      ["me/fork", "org/proj"],
+    )
+  })
+
+  it("ST-21 — GitLab and Azure stay non-writable", () => {
+    const gitlab = makeRepo({ remotes: { origin: "https://gitlab.com/org/proj.git" }, config: baseConfig() })
+    const gitlabBin = makeBin({ gitState: gitlab.gitState, ghState: githubGh() })
+    const gitlabDetect = run(gitlab, gitlabBin, ["detect"]).json()
+    assert.equal(gitlabDetect.provider, null)
+    assert.match(gitlabDetect.warnings.join("\n"), /no-provider/)
+    const gitlabList = run(gitlab, gitlabBin, ["label", "list"])
+    assert.equal(gitlabList.status, 3)
+    assert.equal(gitlabList.json().error.code, "no-provider")
+
+    const azure = makeRepo({
+      remotes: { origin: "https://dev.azure.com/acme/Shop/_git/web" },
+      config: baseConfig(),
+    })
+    const azureBin = makeBin({ gitState: azure.gitState, ghState: githubGh() })
+    const azureDetect = run(azure, azureBin, ["detect"]).json()
+    assert.equal(azureDetect.provider, "azure")
+    assert.match(azureDetect.warnings.join("\n"), /4\.1\.0/)
+    const azureList = run(azure, azureBin, ["label", "list"])
+    assert.equal(azureList.status, 3)
+    assert.equal(azureList.json().error.code, "unsupported-host")
+    assert.match(azureList.json().warnings.join("\n"), /4\.1\.0/)
+  })
+
+  it("ST-22 — label list can ignore a malformed repo section but not another error", () => {
+    const malformed = { ...validConfig(), repo: { enabled: true } }
+    const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config: malformed })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/labels": ok([{ name: "bug", color: "d73a4a", description: "" }]),
+      }),
+    })
+    const strict = run(fixture, bin, ["label", "list"])
+    assert.equal(strict.status, 1)
+    assert.equal(strict.json().error.code, "invalid-input")
+
+    const ignored = run(fixture, bin, ["label", "list", "--ignore-repo-config"])
+    assert.equal(ignored.status, 0, ignored.stdout)
+    assert.equal(ignored.json().result.items[0].name, "bug")
+
+    const invalidMode = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: { ...malformed, mode: "loose" },
+    })
+    const invalidBin = makeBin({ gitState: invalidMode.gitState, ghState: githubGh() })
+    const stopped = run(invalidMode, invalidBin, ["label", "list", "--ignore-repo-config"])
+    assert.equal(stopped.status, 1)
+    assert.match(stopped.json().error.message, /mode/)
+  })
+
+  it("ST-24 — detect never returns a remote URL or a credential", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "https://user:token@github.com/org/proj.git" },
+      config: validConfig(),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["detect"])
+    assert.equal(result.status, 0)
+    assert.doesNotMatch(result.stdout, /token/)
+    assert.doesNotMatch(result.stdout, /https?:\/\//)
+    assert.deepEqual(result.json().result.remotes, [
+      { name: "origin", host: "github.com", repository: "org/proj" },
+    ])
   })
 })
 
@@ -926,8 +1133,8 @@ describe("payload transport and roots", () => {
 })
 
 describe("doctor", () => {
-  it("should report the ordered checks and warn for a non-schema repo section", () => {
-    const fixture = forkFixture({ config: validConfig({ repo: { enabled: true } }) })
+  it("should report the ordered checks and pass a valid repo section", () => {
+    const fixture = forkFixture()
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
@@ -948,14 +1155,20 @@ describe("doctor", () => {
       "push-repository",
       "visibility",
       "issue-permission",
+      "label-write",
+      "label:bug",
+      "label:enhancement",
+      "label:tech-debt",
+      "label:task",
+      "label:codeops",
       "sub-issues",
       "pin",
       "branch-rules",
       "repo-config",
     ])
     const config = body.result.checks.find((check) => check.name === "repo-config")
-    assert.equal(config.status, "warn")
-    assert.match(config.detail, /repo/)
+    assert.equal(config.status, "pass")
+    assert.match(config.detail, /valid/)
   })
 
   it("should warn for a missing configuration file and fail an invalid one", () => {
@@ -1601,7 +1814,7 @@ describe("fingerprints and idempotent create", () => {
 
   it("should report dropped labels and still find the unlabeled issue", () => {
     const fixture = forkFixture({
-      config: validConfig({ repo: { enabled: true, labels: { bug: "codeops:bug", provenance: "codeops" } } }),
+      config: validConfig({ repo: { labels: { bug: "codeops:bug", provenance: "codeops" } } }),
     })
     const marker = fingerprintLine(fingerprint("bug", "Fork issue", "src/a.ts"))
     const bin = makeBin({
