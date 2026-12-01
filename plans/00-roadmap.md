@@ -3,8 +3,8 @@
 > **Feature-Set**: opencode-codeops
 > **Status**: In Progress
 > **Created**: 2026-10-04
-> **Last Updated**: 2026-12-01
-> **Progress**: 8 / 11 (73%)
+> **Last Updated**: 2026-12-02
+> **Progress**: 8 / 12 (67%)
 > **CodeOps Artifact Schema**: 1
 
 ## Legend
@@ -46,3 +46,4 @@
 | RD-09 | Issue Capture During Work | [RD-09](../requirements/RD-09-issue-capture.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-08 |
 | RD-10 | The issues Skill and Plans From Issues | [RD-10](../requirements/RD-10-issues-skill-and-plans-from-issues.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-09 |
 | RD-11 | CI Watching After CodeOps Pushes | [RD-11](../requirements/RD-11-ci-watching.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-09 |
+| RD-12 | Remove the local Discovery page and agent tools | [RD-12](../requirements/RD-12-remove-discovery.md) | — | RD Drafted | ✏️ | 2026-12-02 00:27 | — |

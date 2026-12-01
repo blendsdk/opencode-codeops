@@ -93,7 +93,7 @@ candidates have different merge rules and different gates.
 
 - A separate coverage agent, a new catalog role, or a new installer role mapping.
 - Write access, fixes, or automatic remediation in coverage mode.
-- Direct user interaction, Discovery publishing, or question-round ownership.
+- Direct user interaction or question-round ownership.
 - Materiality decisions or gate verdicts — those stay with the lead.
 - A new result schema version or a JSON-only output requirement.
 

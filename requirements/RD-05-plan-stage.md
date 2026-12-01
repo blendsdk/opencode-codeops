@@ -65,10 +65,9 @@ the real code, with the real interfaces, data, and tests.
 - [ ] **FR-11 — `--thorough`.** A single exact standalone token before the first `--` sentinel
       expands to 12 clusters and announces `Coverage hunt thorough — 12 clusters`. More than one is
       an argument error.
-- [ ] **FR-12 — Discovery integration.** When the consolidated round exceeds
-      `chatMaxQuestions` and Discovery is enabled, publish it through the existing
-      `_shared/discovery.md` surface with `kind=plan` and `artifact=<plan dir>`. Otherwise stay in
-      chat. No new page, endpoint, or key scheme.
+- [ ] **FR-12 — Question rounds.** The consolidated round stays in chat; RD-12 removes the local
+      Discovery page, its tools, and the `--no-discovery` flag. No page, endpoint, or question key
+      scheme is created.
 - [ ] **FR-13 — Fallback.** RD-01 fallback applies. Inline clusters are marked
       `inline fallback`; failed clusters are retried or run inline; no category is skipped.
 - [ ] **FR-14 — Metrics.** The five RD-01 events are recorded with `stage=planning` when metrics
@@ -140,8 +139,7 @@ The hunt never runs before the scope baseline exists, and never after Phase 1C i
 | `--thorough` | Before the first `--` sentinel | 12 single-category clusters | More than one is an argument error |
 
 `--no-coverage-hunt` with `--thorough` is an argument error. Both compose with `--auto-design`,
-`--explore-scope`, `--auto-effort`, and `--no-discovery`. They never grant authority, expand scope,
-or change a gate.
+`--explore-scope`, and `--auto-effort`. They never grant authority, expand scope, or change a gate.
 
 ### Coverage map placement
 
@@ -186,16 +184,14 @@ These are prompts, not new categories. The exact partition and materiality rules
   and the visible stop packet.
 - Prior decisions are not reopened without new evidence.
 
-### Discovery integration
+### Question rounds
 
-Use `_shared/discovery.md` exactly:
+RD-12 removes the local Discovery page, its three tools, and its config key, so the consolidated
+round is always asked in chat:
 
-- `discovery.enabled: true`, the three Discovery tools available, and no `--no-discovery`.
-- A round at or below `chatMaxQuestions` stays in chat; a larger round is published.
-- One plan per artifact: `kind=plan`, `artifact=<plan folder>`.
-- Stable keys: `DQ-<n>`; `CV-NNN` remains the candidate identifier.
+- `CV-NNN` remains the stable candidate identifier; no `DQ-<n>` page keys are used.
 - Complexity escalations stay in chat.
-- After publishing, send one chat line and end the turn; do not poll.
+- Ask the round once, in batches when it is long, and wait for the user's answers.
 
 ### Fallback
 

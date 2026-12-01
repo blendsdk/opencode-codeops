@@ -2,7 +2,7 @@
 
 > Two feature sets share this flat requirements directory and its register: **Independent
 > Planning Coverage** (RD-01 … RD-05, below) and **CodeOps 4.0.0 — file-size judge and GitHub repo
-> integration** (RD-06 … RD-11, [at the end](#codeops-400--file-size-judge-and-github-repo-integration)).
+> integration and Discovery removal** (RD-06 … RD-12, [at the end](#codeops-400--file-size-judge-and-github-repo-integration)).
 
 ## Independent Planning Coverage
 
@@ -286,13 +286,14 @@ passthrough, pipeline re-runs, configurable thresholds, a YAML parser, plugin ho
 
 | # | Document | Description | Depends On |
 |---|----------|-------------|------------|
-| **AR** | [Ambiguity Register](00-ambiguity-register.md) | AR-27 … AR-128 and the coverage map | — |
+| **AR** | [Ambiguity Register](00-ambiguity-register.md) | AR-27 … AR-131 and the coverage map | — |
 | **RD-06** | [File-Size Judge](RD-06-file-size-judge.md) | Size as a signal, `assess-file-size`, registry, make-plan/exec-plan triggers, reviewer rule | — |
 | **RD-07** | [Repo Provider Script](RD-07-repo-provider-script.md) | `codeops_repo.py`: detection, doctor, issue and pipeline commands, envelope, fingerprint, scrubbing, allowlist | — |
 | **RD-08** | [setup-repo and Configuration](RD-08-setup-repo-and-config.md) | Opt-in, `repo` config section and schema, labels, per-user auto-create opt-in | RD-07 |
 | **RD-09** | [Issue Capture](RD-09-issue-capture.md) | Qualification, template, storage, dedupe, approval batch, security findings, dashboard | RD-07, RD-08 |
 | **RD-10** | [issues Skill and Plans From Issues](RD-10-issues-skill-and-plans-from-issues.md) | Rename, create/cluster/close, tracking issues, `--issues`, references, closing | RD-07, RD-09 |
 | **RD-11** | [CI Watching](RD-11-ci-watching.md) | When and what to watch, attribution, fix path, persistence | RD-07, RD-09 |
+| **RD-12** | [Remove Discovery](RD-12-remove-discovery.md) | Remove the local page, the three tools, the five flag families, the config key, the tests, and the UI dependencies | — |
 
 ### Dependency Graph
 
@@ -304,6 +305,8 @@ RD-07 (Repo Provider Script)
         └── RD-09 (Issue Capture)
               ├── RD-10 (issues Skill and Plans From Issues)
               └── RD-11 (CI Watching)
+
+RD-12 (Remove Discovery) — independent; removes the unused answer surface
 ```
 
 ### Suggested Implementation Order
@@ -313,8 +316,9 @@ RD-07 (Repo Provider Script)
 | **A** | RD-06 | Independent; stops mechanical splits immediately |
 | **B** | RD-07 → RD-08 | The script and the opt-in setup |
 | **C** | RD-09 → RD-10 → RD-11 | Capture, the issue loop, CI watching |
+| **D** | RD-12 | Independent; removes the unused Discovery surface before the 4.0.0 release |
 
-All six are Must Have for the single 4.0.0 release.
+All seven are Must Have for the single 4.0.0 release.
 
 ### Key Architecture Decisions
 
@@ -386,6 +390,6 @@ and the AGENTS.md managed blocks.
 
 ### How to Use These Documents
 
-Plan RD-06 first, then RD-07 → RD-11, each with `make-plan` (full 2.x path), `preflight`, and
-`exec-plan`. The plans' `## Specialist Agents` tables list `agent-pipeline-reviewer` for phases that
+Plan RD-06 first, then RD-07 → RD-11, and RD-12 independently, each with `make-plan` (full 2.x
+path), `preflight`, and `exec-plan`. The plans' `## Specialist Agents` tables list `agent-pipeline-reviewer` for phases that
 change agent templates, generated agents, the installer, or AGENTS.md managed blocks.

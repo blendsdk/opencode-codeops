@@ -134,10 +134,10 @@ contract and the pre-gate coverage visibility.
 
 ---
 
-# Ambiguity Register: CodeOps 4.0.0 — file-size judge and GitHub repo integration (RD-06 … RD-11)
+# Ambiguity Register: CodeOps 4.0.0 — file-size judge, GitHub repo integration, and Discovery removal (RD-06 … RD-12)
 
-> **Status**: ✅ GATE PASSED — all 102 items resolved (AR-27 … AR-128); user confirmed the complete register 2026-12-01 13:16
-> **Last Updated**: 2026-12-01 13:16
+> **Status**: ✅ GATE PASSED — all 105 items resolved (AR-27 … AR-131); the 4.0.0 set was confirmed 2026-12-01 and extended by RD-12 on 2026-12-02
+> **Last Updated**: 2026-12-02
 
 ## Selected domain lenses
 
@@ -252,11 +252,14 @@ contract and the pre-gate coverage visibility.
 | 126 | Behavioral | RD-09 authoring details | As presented | ✅ Resolved — User accepted recommendation: capture rules owned by `_shared/issue-capture.md`; deferred candidates return in the next batch; the dashboard is created as a line in the first approved batch; recurrence comment "Seen again in <plan/phase> on <date>: <evidence>" | ✅ Resolved |
 | 127 | Integration points | RD-10 authoring details | As presented | ✅ Resolved — User accepted recommendation: cross-repository canonical reference `gh:owner/repo#n`; pending closes in a `## Issue closes` ledger section; the tracking issue closes last, once all members are closed; `make-plan --issues` runs the full process including the coverage hunt | ✅ Resolved |
 | 128 | Behavioral | RD-11 authoring details | As presented | ✅ Resolved — User accepted recommendation: poll every 30 s (at most 60 polls); infrastructure patterns runner lost/out of space, network/DNS, service unavailable, rate/quota exceeded, cancelled by the platform; fix tasks `Fix CI: <job> — <cause>`; rules owned by `_shared/ci-watch.md`; `## CI watches` ledger section with seven states | ✅ Resolved |
+| 129 | Scope | RD-12: remove the local Discovery page and tools; does the `discovery` config key survive? | A remove the runtime but keep the key as a deprecated shim / B remove the page, tools, flags, and key completely in 4.0.0 with no shim or migration / C deprecate in 4.0.0 and remove in 5.0.0 | ✅ User: B — complete removal in 4.0.0. Nobody uses 3.x, so no shim and no migration; the key leaves the schema and an old config fails with `/discovery: unknown property`, which names the fix | ✅ Resolved |
+| 130 | Data & state | RD-12: what happens to existing `<data dir>/discovery` files on a user's machine? | A leave them untouched and document them as removable / B delete them on upgrade / C prompt per run | ✅ Resolved — A. Deleting user files is outside the workspace-hygiene rules; the release note says the files are unused and may be removed by hand. No destructive step | ✅ Resolved |
+| 131 | Integration points | RD-12: which flags and docs go, and does the methodology Discovery stay? | A remove all five flag families (`--no-discovery`, `--enable/--disable-discovery`, `--with/--without-discovery`) now; chat is the only answer surface; the methodology stays / B keep the flags as no-ops for one release / C remove the methodology too | ✅ User: A — all feature flags go now. The requirements/planning Discovery interview and the coverage hunt stay and ask in chat; there is no page to opt out of | ✅ Resolved |
 
 ## Coverage Map
 
 > **Coverage**: 4/4 clusters · 12/12 categories · 56 candidates (40 material root causes after dedupe) · 0 residual limits blocking · Effort: high/xhigh→unavailable (fail-open) · Independence: uniform-effort
-> **Freshness**: Coverage as of 2026-12-01 13:14; artifacts `_draft/discovery-notes.md`, rows AR-27 … AR-81
+> **Freshness**: STALE — requirements changed by add_requirement on 2026-12-02 (RD-12); re-run the coverage hunt.
 
 | Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
 |---------|------|----------|----------------------|------------|---------------|------------|

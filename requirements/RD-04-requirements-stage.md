@@ -76,9 +76,9 @@ add mode.
       expands the run to one cluster per category (12 clusters) and announces
       `Coverage hunt thorough — 12 clusters`. Zero occurrences mean four clusters; more than one is
       an argument error.
-- [ ] **FR-13 — Discovery and scope integration.** The consolidated round uses the existing
-      Discovery surface when `_shared/discovery.md` conditions hold; otherwise it stays in chat.
-      `make-requirements` parses `--no-discovery` and `--explore-scope`, and
+- [ ] **FR-13 — Question rounds and scope integration.** The consolidated round stays in chat;
+      RD-12 removes the local Discovery page and its tools, so there is no page to publish to and no
+      `--no-discovery` flag. `make-requirements` parses `--explore-scope`, and
       `_shared/scope-expansion-control.md` lists it as a supported workflow. It creates no new page,
       endpoint, or question key scheme.
 - [ ] **FR-14 — Fallback.** The RD-01 fallback rules apply. Inline clusters are marked
