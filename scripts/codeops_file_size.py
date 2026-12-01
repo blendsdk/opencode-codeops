@@ -450,7 +450,17 @@ def rename_map(root: Path, base: str, rows: list) -> dict:
     if rows and head_exists(root):
         oldest = min(row["date"] for row in rows)
         data = git_stdout(
-            root, ["log", "-M", "--diff-filter=R", "--name-status", "-z", "--format=", f"--since={oldest}", "HEAD"]
+            root,
+            [
+                "log",
+                "-M",
+                "--diff-filter=R",
+                "--name-status",
+                "-z",
+                "--format=",
+                f"--since={oldest}T00:00:00",
+                "HEAD",
+            ],
         )
         for old, new in parse_rename_records(data):
             mapping[old] = new

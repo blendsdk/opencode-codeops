@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:06
-> **Progress**: 7/40 tasks (18%)
+> **Last Updated**: 2026-12-01 16:12
+> **Progress**: 9/40 tasks (22%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -82,8 +82,8 @@ updates this table and the total.
 **Reference**: 07 §Implementation Tests · 03-01 §Compatibility
 **Objective**: Edge cases, internals, and the Python 3.8 guard.
 
-- [ ] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests)
-- [ ] 1.3.2 Phase gate verification
+- [x] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-01 16:07; 14/14 impl tests)
+- [x] 1.3.2 Phase gate verification ✅ (completed: 2026-12-01 16:12; npm run verify 1158 pass)
 
 **Deliverables**:
 - [ ] `scripts/codeops_file_size.py` with the three commands of 03-01
