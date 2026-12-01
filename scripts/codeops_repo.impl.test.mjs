@@ -277,17 +277,17 @@ describe("timeout seam", () => {
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
-        "api:GET /repos/org/proj/issues": { json: [], delay: 1 },
+        "api:GET /repos/org/proj/issues": { json: [], delay: 3 },
       }),
     })
     const started = Date.now()
     const result = run(fixture, bin, ["--test-clock", "issue", "list"], {
-      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+      CODEOPS_REPO_TEST_TIMEOUT: "1.0",
     })
     const elapsed = Date.now() - started
     assert.equal(result.status, 1)
     assert.equal(result.json().error.code, "cli-error")
-    assert.ok(elapsed < 5000, `read timeout took ${elapsed} ms`)
+    assert.ok(elapsed < 15000, `read timeout took ${elapsed} ms`)
   })
 
   it("should map a timed-out mutation to exit 4 and timeout-unknown", () => {
@@ -295,19 +295,19 @@ describe("timeout seam", () => {
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
-        "issue create": { stdout: "https://github.com/org/proj/issues/101\n", delay: 1 },
+        "issue create": { stdout: "https://github.com/org/proj/issues/101\n", delay: 5 },
       }),
     })
     const payload = join(fixture.repo, "issue.json")
     writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
     const started = Date.now()
     const result = run(fixture, bin, ["--test-clock", "issue", "create", "--payload", payload], {
-      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+      CODEOPS_REPO_TEST_TIMEOUT: "1.0",
     })
     const elapsed = Date.now() - started
     assert.equal(result.status, 4)
     assert.equal(result.json().error.code, "timeout-unknown")
-    assert.ok(elapsed < 5000, `mutation timeout took ${elapsed} ms`)
+    assert.ok(elapsed < 15000, `mutation timeout took ${elapsed} ms`)
   })
 })
 

@@ -30,6 +30,24 @@
 | RV-015 | 1 | MINOR | dead-surface | fixed |
 | RV-016 | 1 | MINOR | temp-root | fixed |
 | RV-017 | 1 | MINOR | plan-bookkeeping | fixed |
+| RV-018 | 3 | MAJOR | required-checks/matching | fixed |
+| RV-019 | 3 | MAJOR | pipeline/pagination | fixed |
+| RV-020 | 3 | MAJOR | required-checks/supersession | fixed |
+| RV-021 | 3 | MAJOR | scrub/offset-performance | fixed |
+| RV-022 | 3 | MAJOR | log/control-characters | fixed |
+| RV-023 | 3 | MINOR | run-state | fixed |
+| RV-024 | 3 | MINOR | watch/warnings | fixed |
+| RV-025 | 3 | MINOR | log/full-flag | fixed |
+| RV-026 | 3 | MINOR | api-raw/retries | fixed |
+| RV-027 | 3 | MINOR | error-containment | fixed |
+| RV-028 | 3 | MINOR | log/header-scrub | fixed |
+| RV-029 | 3 | MINOR | standards-bundle | fixed |
+| RV-030 | 3 | MINOR | branch-resolution | fixed |
+| RV-031 | 3 | MINOR | log/caps | fixed |
+| SA-012 | 3 | MAJOR | scrub/performance | fixed |
+| SA-013 | 3 | MAJOR | log/control-characters | fixed |
+| SA-014 | 3 | MINOR | error-containment | fixed |
+| SA-015 | 3 | MINOR | archive/bounds | fixed |
 
 The Phase 1 security audit's single major finding was the quoted-credential bypass in the scrub
 detector (SA-001); the eight minor findings were adjacent robustness defects in the same choke

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 18:17
-> **Progress**: 26/37 tasks (70%)
+> **Last Updated**: 2026-12-01 18:20
+> **Progress**: 33/37 tasks (89%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -149,7 +149,8 @@ reconciliation, create-lookup union, link/reopen.
 
 ## Phase 3: Pipelines
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: `eaed069553b1a6bf58366e80c92ee599cd97b33f`
+> **Scope mode**: strict
 > **Reasoning**: high — required-check resolution, external check contexts, and the watch timeout
 > drive the fix loop and issue closure
 
@@ -200,26 +201,26 @@ reconciliation, create-lookup union, link/reopen.
 **Reference**: 07 ST-35, ST-36, ST-39 · 03-03
 **Objective**: Pin the CI-log hard gate, archive traversal, refusal, and the Python 3.8 guard.
 
-- [ ] 4.1.1 [spec-author] Write specification tests ST-35, ST-36, ST-39 — `scripts/codeops_repo.spec.test.mjs`
-- [ ] 4.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail
+- [x] 4.1.1 [spec-author] Write specification tests ST-35, ST-36, ST-39 — `scripts/codeops_repo.spec.test.mjs` ✅ (completed: 2026-12-01 18:20)
+- [x] 4.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail ✅ (completed: 2026-12-01 18:20)
 
 ### Step 4.2: Implementation
 
 **Reference**: 03-03 · AR #27, #29
 **Objective**: The CI-log hard gate and the release floors.
 
-- [ ] 4.2.1 CI-log hard gate: redact in place, record secret types, rotate warning, mode 0600, refuse unsafe content with `cli-error` and no file — `scripts/codeops_repo.py`
-- [ ] 4.2.2 Archive traversal validation, per-entry scrubbing, deterministic concatenation, byte caps, 5 MB full-log ceiling, `truncated` — `scripts/codeops_repo.py`
-- [ ] 4.2.3 Python 3.8 syntax/API guard, static re-check, and the release-smoke checklist note — `scripts/codeops_repo.py`
-- [ ] 4.2.4 Green phase: ST-35, ST-36, ST-39 pass
+- [x] 4.2.1 CI-log hard gate: redact in place, record secret types, rotate warning, mode 0600, refuse unsafe content with `cli-error` and no file — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:20)
+- [x] 4.2.2 Archive traversal validation, per-entry scrubbing, deterministic concatenation, byte caps, 5 MB full-log ceiling, `truncated` — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:20)
+- [x] 4.2.3 Python 3.8 syntax/API guard, static re-check, and the release-smoke checklist note — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:20)
+- [x] 4.2.4 Green phase: ST-35, ST-36, ST-39 pass ✅ (completed: 2026-12-01 18:20)
 
 ### Step 4.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-03
 **Objective**: Archive traversal, concatenation, byte caps, refusal, Python 3.8 guard.
 
-- [ ] 4.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
-- [ ] 4.3.2 Phase gate verification
+- [x] 4.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-01 18:20)
+- [~] 4.3.2 Phase gate verification ⏳ (implemented: 2026-12-01 18:20)
 
 **Deliverables**:
 - [ ] The CI-log hard gate and portability checks in `scripts/codeops_repo.py`

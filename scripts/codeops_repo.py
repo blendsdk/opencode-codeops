@@ -24,6 +24,7 @@ The script targets Python 3.8 and the standard library only.
 from __future__ import annotations
 
 import argparse
+import bisect
 import hashlib
 import io
 import json
@@ -37,6 +38,7 @@ import tempfile
 import time
 import urllib.parse
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
@@ -63,7 +65,12 @@ TEST_POLL_SECONDS = 0.02
 LOG_JOB_CAP = 20
 LOG_LINES_PER_JOB = 200
 LOG_TOTAL_LINES = 2000
+LOG_EXCERPT_BYTES = 1024 * 1024
+LOG_FULL_LINES_PER_JOB = 1000
+LOG_FULL_TOTAL_LINES = 4000
+LOG_FULL_EXCERPT_BYTES = 5 * 1024 * 1024
 LOG_FILE_BYTES = 5 * 1024 * 1024
+LOG_ARCHIVE_ENTRIES = 100
 FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
 PER_PAGE = 100
 ENTROPY_BITS_PER_CHAR = 3.5
@@ -139,6 +146,14 @@ EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
 URL_RE = re.compile(r"https?://\S+")
 PATH_RE = re.compile(r"(?<![\w:/])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*")
+ANSI_RE = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
+)
+CONTROL_RE = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f"
+    r"\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e"
+    r"\u2060-\u2064\u2066-\u206f\ufeff]"
+)
 FILE_URL_RE = re.compile(r"file://(/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]*)")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 FINGERPRINT_RE = re.compile(r"<!--\s*codeops:fp=(v1:[0-9a-f]{16})\s*-->")
@@ -296,8 +311,9 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     """Redact credentials and rewrite paths in one string.
 
     Each match's location is reported against the original input, even though
-    later rules run on already-mutated text. The running delta accumulates the
-    length change of every completed rule.
+    later rules run on already-mutated text. A sorted edit map stores the
+    current end and cumulative shift of every prior replacement, so a match is
+    mapped back with one binary search instead of a full scan.
 
     Args:
         text: The text to inspect.
@@ -309,33 +325,44 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     """
     matches: List[Dict[str, str]] = []
     edits: List[Tuple[int, int, int]] = []
+    ends: List[int] = []
+    shifts: List[int] = []
 
-    def to_original(position: int, snapshot: List[Tuple[int, int, int]]) -> int:
-        """Map a position in the current text back to the original string."""
+    def rebuild_map() -> None:
+        """Rebuild the ordered current-end and cumulative-shift arrays."""
+        nonlocal ends, shifts
+        edits.sort(key=lambda edit: edit[0])
+        ends = []
+        shifts = []
         shift = 0
-        for original_start, original_end, new_length in snapshot:
-            current_start = original_start + shift
-            if current_start + new_length <= position:
-                shift += new_length - (original_end - original_start)
-            else:
-                break
+        for original_start, original_end, new_length in edits:
+            current_end = original_start + shift + new_length
+            shift += new_length - (original_end - original_start)
+            ends.append(current_end)
+            shifts.append(shift)
+
+    def to_original(position: int, end_map: List[int], shift_map: List[int]) -> int:
+        """Map a position in the current text back to the original string."""
+        count = bisect.bisect_right(end_map, position)
+        shift = shift_map[count - 1] if count else 0
         return position - shift
 
     def apply_rule(
         pattern: "re.Pattern[str]",
-        callback: Callable[["re.Match[str]", List[Tuple[int, int, int]]], str],
+        callback: Callable[["re.Match[str]", List[int], List[int]], str],
     ) -> None:
         nonlocal text
-        snapshot = list(edits)
+        end_map = list(ends)
+        shift_map = list(shifts)
         new_edits: List[Tuple[int, int, int]] = []
 
         def wrapped(match: "re.Match[str]") -> str:
-            replacement = callback(match, snapshot)
+            replacement = callback(match, end_map, shift_map)
             if replacement != match.group(0):
                 new_edits.append(
                     (
-                        to_original(match.start(), snapshot),
-                        to_original(match.end(), snapshot),
+                        to_original(match.start(), end_map, shift_map),
+                        to_original(match.end(), end_map, shift_map),
                         len(replacement),
                     )
                 )
@@ -343,6 +370,7 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
 
         updated = pattern.sub(wrapped, text)
         edits.extend(new_edits)
+        rebuild_map()
         text = updated
 
     def record(kind: str, action: str, start: int, end: int) -> None:
@@ -355,24 +383,24 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         )
 
     def redact(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]], kind: str
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int], kind: str
     ) -> str:
         record(
             kind,
             "redacted",
-            to_original(match.start(), snapshot),
-            to_original(match.end(), snapshot),
+            to_original(match.start(), end_map, shift_map),
+            to_original(match.end(), end_map, shift_map),
         )
         return f"[REDACTED:{kind}]"
 
     def strip_url_userinfo(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         record(
             "credential",
             "redacted",
-            to_original(match.start("user"), snapshot),
-            to_original(match.end("user"), snapshot),
+            to_original(match.start("user"), end_map, shift_map),
+            to_original(match.end("user"), end_map, shift_map),
         )
         return match.group("scheme") + "***@"
 
@@ -380,11 +408,11 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     for kind, pattern in TOKEN_RULES:
         apply_rule(
             pattern,
-            lambda match, snapshot, kind=kind: redact(match, snapshot, kind),
+            lambda match, end_map, shift_map, kind=kind: redact(match, end_map, shift_map, kind),
         )
 
     def replace_credential(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         value = match.group(3)
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
@@ -394,8 +422,8 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         record(
             "credential",
             "redacted",
-            to_original(match.start(3), snapshot),
-            to_original(match.end(3), snapshot),
+            to_original(match.start(3), end_map, shift_map),
+            to_original(match.end(3), end_map, shift_map),
         )
         return match.group(1) + match.group(2) + replacement
 
@@ -404,7 +432,7 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     url_spans = [match.span() for match in URL_RE.finditer(text)]
 
     def replace_entropy(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         candidate = match.group(0)
         inside_url = any(
@@ -419,49 +447,49 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         record(
             "high-entropy",
             "redacted",
-            to_original(match.start(), snapshot),
-            to_original(match.end(), snapshot),
+            to_original(match.start(), end_map, shift_map),
+            to_original(match.end(), end_map, shift_map),
         )
         return "[REDACTED:high-entropy]"
 
     apply_rule(HIGH_ENTROPY_RE, replace_entropy)
 
     def replace_email(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         record(
             "email",
             "redacted",
-            to_original(match.start(), snapshot),
-            to_original(match.end(), snapshot),
+            to_original(match.start(), end_map, shift_map),
+            to_original(match.end(), end_map, shift_map),
         )
         return "[REDACTED:email]"
 
     apply_rule(EMAIL_RE, replace_email)
 
     def replace_path(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         rewritten = _rewrite_path(match.group(0), root)
         record(
             "path",
             "rewritten",
-            to_original(match.start(), snapshot),
-            to_original(match.end(), snapshot),
+            to_original(match.start(), end_map, shift_map),
+            to_original(match.end(), end_map, shift_map),
         )
         return rewritten
 
     apply_rule(PATH_RE, replace_path)
 
     def replace_file_url(
-        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+        match: "re.Match[str]", end_map: List[int], shift_map: List[int]
     ) -> str:
         rewritten = _rewrite_path(match.group(1), root)
         record(
             "path",
             "rewritten",
-            to_original(match.start(), snapshot),
-            to_original(match.end(), snapshot),
+            to_original(match.start(), end_map, shift_map),
+            to_original(match.end(), end_map, shift_map),
         )
         return "file://" + rewritten
 
@@ -584,21 +612,7 @@ class Runner:
         command = ["gh", "api", path, "--method", "GET"]
         if self.context and self.context.host:
             command.extend(["--hostname", self.context.host])
-        try:
-            completed = subprocess.run(
-                command,
-                cwd=str(self.settings.root),
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                timeout=self.settings.call_timeout,
-                check=False,
-                shell=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            raise RepoError("cli-error", "the provider command timed out")
-        if completed.returncode != 0:
-            stderr = (completed.stderr or b"").decode("utf-8", "replace")
-            raise _map_failure(stderr, completed.returncode)
+        completed = self._run(command, mutation=False, binary=True)
         return completed.stdout or b""
 
     def _gh_command(self, args: List[str]) -> List[str]:
@@ -608,24 +622,34 @@ class Runner:
             command = ["gh", args[0], *args[1:], "-R", self.context.pin]
         return command
 
-    def _run(self, command: List[str], *, mutation: bool, input_text: Optional[str] = None) -> "subprocess.CompletedProcess[str]":
+    def _run(
+        self,
+        command: List[str],
+        *,
+        mutation: bool,
+        input_text: Optional[str] = None,
+        binary: bool = False,
+    ) -> "subprocess.CompletedProcess[Any]":
         """Execute one argument list with the timeout, retry, and error policy."""
         attempt = 0
         while True:
+            options: Dict[str, Any] = {
+                "cwd": str(self.settings.root),
+                "input": input_text,
+                "stdin": subprocess.DEVNULL if input_text is None else None,
+                "capture_output": True,
+                "timeout": self.settings.call_timeout,
+                "check": False,
+                "shell": False,
+            }
+            if binary:
+                options["text"] = False
+            else:
+                options["text"] = True
+                options["encoding"] = "utf-8"
+                options["errors"] = "replace"
             try:
-                completed = subprocess.run(
-                    command,
-                    cwd=str(self.settings.root),
-                    input=input_text,
-                    stdin=subprocess.DEVNULL if input_text is None else None,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    capture_output=True,
-                    timeout=self.settings.call_timeout,
-                    check=False,
-                    shell=False,
-                )
+                completed = subprocess.run(command, **options)
             except subprocess.TimeoutExpired:
                 if mutation:
                     raise RepoError(
@@ -636,7 +660,9 @@ class Runner:
                 raise RepoError("cli-error", "the provider command timed out")
             if completed.returncode == 0:
                 return completed
-            stderr = completed.stderr or ""
+            stderr = completed.stderr or (b"" if binary else "")
+            if binary:
+                stderr = stderr.decode("utf-8", "replace")
             if _is_rate_limit(stderr, completed.returncode) and attempt < len(self.settings.backoffs):
                 self.settings.sleep(self.settings.backoffs[attempt])
                 attempt += 1
@@ -2076,12 +2102,12 @@ def command_advisory_draft(context: Context, payload_path: str) -> Dict[str, Any
 def _map_run_status(
     raw: Dict[str, Any], warnings: List[str]
 ) -> Dict[str, Any]:
-    """Map one provider workflow run to the six-value neutral run shape."""
+    """Map one provider workflow run, check run, or job to the neutral run shape."""
     status = raw.get("status") or ""
     conclusion = raw.get("conclusion")
-    if status == "queued":
+    if status in ("queued", "requested", "waiting", "pending"):
         mapped = "queued"
-    elif status == "in_progress":
+    elif status in ("in_progress", "running"):
         mapped = "running"
     elif conclusion == "cancelled":
         mapped = "cancelled"
@@ -2117,23 +2143,42 @@ def _validate_ref(value: str, label: str) -> str:
 
 
 def _fetch_runs(
-    context: Context, commit: Optional[str], branch: Optional[str]
-) -> List[Dict[str, Any]]:
-    """Read the workflow runs for one commit or branch."""
+    context: Context,
+    commit: Optional[str],
+    branch: Optional[str],
+    cap: int = DEFAULT_LIST_CAP,
+) -> Tuple[List[Dict[str, Any]], bool]:
+    """Read the workflow runs for one commit or branch, paging up to the cap."""
     runner = Runner(context.settings, context)
-    params: Dict[str, Any] = {"per_page": PER_PAGE}
-    if commit:
-        params["head_sha"] = commit
-    else:
-        params["branch"] = branch
-    raw = runner.api("GET", f"/repos/{context.issue_repository}/actions/runs", params=params)
-    runs = raw.get("workflow_runs") if isinstance(raw, dict) else raw
-    return [item for item in runs or [] if isinstance(item, dict)]
+    collected: List[Dict[str, Any]] = []
+    truncated = False
+    page = 1
+    while page <= (cap // PER_PAGE) + 1:
+        params: Dict[str, Any] = {"per_page": PER_PAGE, "page": page}
+        if commit:
+            params["head_sha"] = commit
+        else:
+            params["branch"] = branch
+        raw = runner.api(
+            "GET", f"/repos/{context.issue_repository}/actions/runs", params=params
+        )
+        batch = raw.get("workflow_runs") if isinstance(raw, dict) else raw
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed run listing")
+        collected.extend(item for item in batch if isinstance(item, dict))
+        if len(collected) >= cap:
+            truncated = True
+            break
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
+    return collected[:cap], truncated or len(collected) > cap
 
 
 def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
     """Resolve the branch whose required checks govern a commit."""
     runner = Runner(context.settings, context)
+    default = _push_default_branch(runner, context.push_remote, context.branch)
     try:
         pulls = runner.api("GET", f"/repos/{context.issue_repository}/commits/{commit}/pulls")
     except RepoError:
@@ -2152,6 +2197,9 @@ def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
             warnings.append(
                 f"ignored a pull request from the third repository {full_name}"
             )
+    if len(valid) > 1:
+        warnings.append("several pull-request bases apply; using the push default branch")
+        return default
     if valid:
         return valid[0]
     try:
@@ -2163,11 +2211,12 @@ def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
     names = [
         item.get("name") for item in heads or [] if isinstance(item, dict) and item.get("name")
     ]
+    if len(names) > 1:
+        warnings.append("several branches point at the commit; using the push default branch")
+        return default
     if names:
-        if len(names) > 1:
-            warnings.append("several branches point at the commit; using " + names[0])
         return names[0]
-    return _push_default_branch(runner, context.push_remote, context.branch)
+    return default
 
 
 def _required_set(
@@ -2190,8 +2239,9 @@ def _required_set(
     except RepoError as error:
         failures.append(error)
     if rules is None and protection is None:
+        codes = ", ".join(sorted({error.code for error in failures})) or "unreadable"
         warnings.append(
-            "branch rules are not readable; every triggered run is treated as required"
+            f"branch rules are not readable ({codes}); every triggered run is treated as required"
         )
         return "unknown", []
     contexts: List[str] = []
@@ -2215,6 +2265,120 @@ def _required_set(
     if not unique:
         return "all", []
     return "rules", unique
+
+
+def _fetch_check_runs(
+    context: Context, commit: str, warnings: List[str]
+) -> List[Dict[str, Any]]:
+    """Read the commit check runs that can satisfy a required context."""
+    runner = Runner(context.settings, context)
+    try:
+        raw = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/commits/{commit}/check-runs",
+            params={"per_page": PER_PAGE},
+        )
+    except RepoError:
+        return []
+    checks = raw.get("check_runs") if isinstance(raw, dict) else raw
+    mapped: List[Dict[str, Any]] = []
+    for item in checks or []:
+        if not isinstance(item, dict):
+            continue
+        mapped.append(
+            _map_run_status(
+                {
+                    "id": item.get("id"),
+                    "name": item.get("name"),
+                    "status": item.get("status"),
+                    "conclusion": item.get("conclusion"),
+                    "html_url": item.get("html_url") or item.get("details_url"),
+                    "head_sha": item.get("head_sha") or commit,
+                    "created_at": item.get("started_at") or item.get("completed_at") or "",
+                },
+                warnings,
+            )
+        )
+    return mapped
+
+
+def _fetch_statuses(context: Context, commit: str) -> List[Dict[str, Any]]:
+    """Read the commit statuses that can satisfy a required context."""
+    runner = Runner(context.settings, context)
+    try:
+        raw = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/commits/{commit}/status",
+            params={"per_page": PER_PAGE},
+        )
+    except RepoError:
+        return []
+    statuses = raw.get("statuses") if isinstance(raw, dict) else raw
+    mapped: List[Dict[str, Any]] = []
+    for item in statuses or []:
+        if not isinstance(item, dict) or not item.get("context"):
+            continue
+        state = item.get("state") or ""
+        mapped.append(
+            {
+                "id": 0,
+                "name": item.get("context"),
+                "status": {
+                    "pending": "queued",
+                    "success": "success",
+                    "failure": "failure",
+                    "error": "failure",
+                }.get(state, "none"),
+                "conclusion": state,
+                "url": item.get("target_url") or "",
+                "headSha": commit,
+                "createdAt": item.get("created_at") or "",
+                "required": True,
+            }
+        )
+    return mapped
+
+
+def _fetch_jobs_for_runs(
+    context: Context, runs: List[Dict[str, Any]], wanted: List[str]
+) -> List[Dict[str, Any]]:
+    """Read job names for the triggered runs when a context is not found yet."""
+    runner = Runner(context.settings, context)
+    wanted_set = set(wanted)
+    jobs: List[Dict[str, Any]] = []
+    for run in runs[:LOG_JOB_CAP]:
+        run_id = run.get("id")
+        if not run_id:
+            continue
+        try:
+            raw = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/actions/runs/{int(run_id)}/jobs",
+                params={"per_page": PER_PAGE},
+            )
+        except RepoError:
+            continue
+        batch = raw.get("jobs") if isinstance(raw, dict) else raw
+        for item in batch or []:
+            if not isinstance(item, dict) or item.get("name") not in wanted_set:
+                continue
+            jobs.append(
+                _map_run_status(
+                    {
+                        "id": item.get("id"),
+                        "name": item.get("name"),
+                        "status": item.get("status"),
+                        "conclusion": item.get("conclusion"),
+                        "html_url": item.get("html_url"),
+                        "head_sha": run.get("headSha"),
+                        "created_at": item.get("started_at")
+                        or item.get("completed_at")
+                        or "",
+                    },
+                    [],
+                )
+            )
+    return jobs
 
 
 def _aggregate_state(runs: List[Dict[str, Any]]) -> str:
@@ -2244,18 +2408,24 @@ def _pipeline_status(
     """Build the required-check status for one commit."""
     branch = _resolve_branch(context, commit, warnings)
     required, contexts = _required_set(context, branch, warnings)
-    runs = [_map_run_status(item, warnings) for item in _fetch_runs(context, commit, None)]
+    workflow_runs, truncated = _fetch_runs(context, commit, None, cap=DEFAULT_LIST_CAP)
+    runs = [_map_run_status(item, warnings) for item in workflow_runs]
     if required == "rules":
-        matched: set = set()
-        final: List[Dict[str, Any]] = []
+        pool = list(runs)
+        pool.extend(_fetch_check_runs(context, commit, warnings))
+        pool.extend(_fetch_statuses(context, commit))
+        by_name: Dict[str, List[Dict[str, Any]]] = {}
+        for run in pool:
+            by_name.setdefault(run["name"], []).append(run)
+        missing = [name for name in contexts if name not in by_name]
+        if missing and runs:
+            for job in _fetch_jobs_for_runs(context, runs, missing):
+                by_name.setdefault(job["name"], []).append(job)
+        final = list(runs)
+        required_ids = set()
         for name in contexts:
-            found = [run for run in runs if run["name"] == name]
-            if found:
-                for run in found:
-                    run["required"] = True
-                    matched.add(id(run))
-                    final.append(run)
-            else:
+            candidates = by_name.get(name) or []
+            if not candidates:
                 final.append(
                     {
                         "id": 0,
@@ -2271,12 +2441,19 @@ def _pipeline_status(
                 warnings.append(
                     f"required context {name} did not trigger for commit {commit}"
                 )
+                continue
+            chosen = max(candidates, key=lambda run: run.get("createdAt") or "")
+            if not any(item is chosen for item in final):
+                final.append(chosen)
+            chosen["required"] = True
+            required_ids.add(id(chosen))
         for run in runs:
-            if id(run) not in matched:
+            if id(run) not in required_ids:
                 run["required"] = False
-                final.append(run)
         runs = final
-    truncated = False
+    else:
+        for run in runs:
+            run["required"] = True
     if len(runs) > DEFAULT_LIST_CAP:
         runs = runs[:DEFAULT_LIST_CAP]
         truncated = True
@@ -2299,15 +2476,9 @@ def command_pipeline_list(
     if branch:
         branch = _validate_ref(branch, "branch")
     warnings: List[str] = []
-    runs = [
-        _map_run_status(item, warnings)
-        for item in _fetch_runs(context, commit, branch)
-    ]
+    raw_runs, truncated = _fetch_runs(context, commit, branch, cap=DEFAULT_LIST_CAP)
+    runs = [_map_run_status(item, warnings) for item in raw_runs]
     context.warnings.extend(warnings)
-    truncated = False
-    if len(runs) > DEFAULT_LIST_CAP:
-        runs = runs[:DEFAULT_LIST_CAP]
-        truncated = True
     return {"runs": runs, "truncated": truncated}
 
 
@@ -2321,17 +2492,27 @@ def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) 
     if timeout_minutes <= 0:
         raise RepoError("invalid-input", "timeout must be a positive number of minutes")
     commit = _validate_ref(commit, "commit")
+    seen = set(context.warnings)
+
+    def remember(items: List[str]) -> None:
+        for item in items:
+            if item not in seen:
+                seen.add(item)
+                context.warnings.append(item)
+
     scale = TEST_WATCH_SCALE if context.settings.test_clock else 60.0
     deadline = time.monotonic() + timeout_minutes * scale
     while True:
-        result = _pipeline_status(context, commit, context.warnings)
+        poll: List[str] = []
+        result = _pipeline_status(context, commit, poll)
+        remember(poll)
         if result["state"] not in ("queued", "running"):
             return result
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             result["state"] = "timed-out"
-            context.warnings.append(
-                "the CI watch timed out with runs still pending; re-run watch to continue"
+            remember(
+                ["the CI watch timed out with runs still pending; re-run watch to continue"]
             )
             return result
         interval = (
@@ -2342,20 +2523,34 @@ def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) 
 
 def _decode_log(data: bytes) -> str:
     """Decode a plain or zip-compressed job log into deterministic text."""
-    if data[:2] == b"PK":
+    if data[:2] != b"PK":
+        return data.decode("utf-8", "replace")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, OSError):
+        raise RepoError("cli-error", "the job log archive is not readable")
+    names = sorted(archive.namelist())
+    if len(names) > LOG_ARCHIVE_ENTRIES:
+        raise RepoError("cli-error", "the job log archive has too many entries")
+    parts: List[str] = []
+    for name in names:
+        normalized = name.replace("\\", "/")
+        if normalized.startswith("/") or ".." in normalized.split("/"):
+            raise RepoError("cli-error", f"unsafe log archive entry: {name}")
+        info = archive.getinfo(name)
+        if info.file_size > LOG_FILE_BYTES:
+            raise RepoError("cli-error", f"log archive entry exceeds the size ceiling: {name}")
         try:
-            archive = zipfile.ZipFile(io.BytesIO(data))
-        except zipfile.BadZipFile:
-            raise RepoError("cli-error", "the job log archive is not readable")
-        parts: List[str] = []
-        for name in sorted(archive.namelist()):
-            normalized = name.replace("\\", "/")
-            if normalized.startswith("/") or ".." in normalized.split("/"):
-                raise RepoError("cli-error", f"unsafe log archive entry: {name}")
             content = archive.read(name).decode("utf-8", "replace")
-            parts.append(f"=== {name} ===\n{content}")
-        return "\n".join(parts)
-    return data.decode("utf-8", "replace")
+        except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError, zlib.error):
+            raise RepoError("cli-error", f"log archive entry is not readable: {name}")
+        parts.append(f"=== {name} ===\n{content}")
+    return "\n".join(parts)
+
+
+def _strip_control(text: str) -> str:
+    """Remove ANSI escape sequences and non-printing control/format characters."""
+    return CONTROL_RE.sub("", ANSI_RE.sub("", text))
 
 
 def _write_private_file(text: str) -> str:
@@ -2365,14 +2560,15 @@ def _write_private_file(text: str) -> str:
     )
     try:
         os.fchmod(descriptor, 0o600)
+        payload = text.encode("utf-8")[:LOG_FILE_BYTES].decode("utf-8", "ignore")
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(text[:LOG_FILE_BYTES])
+            handle.write(payload)
     except OSError:
         try:
             os.unlink(path)
         except OSError:
             pass
-        raise
+        raise RepoError("cli-error", "the log file could not be written")
     return path
 
 
@@ -2395,46 +2591,64 @@ def command_pipeline_logs(
     ]
     truncated = len(selected) > LOG_JOB_CAP
     selected = selected[:LOG_JOB_CAP]
+    line_cap = LOG_FULL_LINES_PER_JOB if full else LOG_LINES_PER_JOB
+    total_cap = LOG_FULL_TOTAL_LINES if full else LOG_TOTAL_LINES
+    byte_cap = LOG_FULL_EXCERPT_BYTES if full else LOG_EXCERPT_BYTES
     secret_types: List[str] = []
     result_jobs: List[Dict[str, Any]] = []
     sections: List[str] = []
     total_lines = 0
+    excerpt_bytes = 0
     for job in selected:
+        job_id = job.get("id")
+        if isinstance(job_id, bool) or not isinstance(job_id, int) or job_id <= 0:
+            raise RepoError("cli-error", "malformed job listing")
         data = runner.api_raw(
-            f"/repos/{context.issue_repository}/actions/jobs/{int(job.get('id'))}/logs"
+            f"/repos/{context.issue_repository}/actions/jobs/{job_id}/logs"
         )
         text = _decode_log(data)
+        if len(text) > LOG_FILE_BYTES:
+            text = text[:LOG_FILE_BYTES]
+            truncated = True
         if re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", text) and not re.search(
             r"-----END [A-Z ]*PRIVATE KEY-----", text
         ):
+            context.warnings.append(
+                "the job log contains an unterminated private key (private-key) and was not written"
+            )
             raise RepoError(
                 "cli-error",
                 "the job log contains an unterminated private key and cannot be made safe",
             )
         scrubbed, matches = scrub_text(text, context.settings.root)
+        scrubbed = _strip_control(scrubbed)
         for match in matches:
             if match["action"] == "redacted" and match["type"] not in secret_types:
                 secret_types.append(match["type"])
-        lines = scrubbed.splitlines()
-        excerpt = lines[-LOG_LINES_PER_JOB:]
-        allowed = max(0, min(len(excerpt), LOG_TOTAL_LINES - total_lines))
-        if allowed < len(excerpt):
+        lines = scrubbed.splitlines()[-line_cap:]
+        allowed = max(0, min(len(lines), total_cap - total_lines))
+        if allowed < len(lines):
             truncated = True
-        excerpt = excerpt[:allowed]
-        total_lines += len(excerpt)
+        final_lines: List[str] = []
+        for line in lines[:allowed]:
+            cost = len(line.encode("utf-8")) + (1 if final_lines else 0)
+            if excerpt_bytes + cost > byte_cap:
+                truncated = True
+                break
+            final_lines.append(line)
+            excerpt_bytes += cost
+        total_lines += len(final_lines)
         result_jobs.append(
             {
-                "id": job.get("id"),
+                "id": job_id,
                 "name": job.get("name") or "",
                 "status": job.get("status") or "",
                 "conclusion": job.get("conclusion"),
-                "lines": excerpt,
+                "lines": final_lines,
             }
         )
-        sections.append(f"=== {job.get('name') or job.get('id')} ===\n{scrubbed}")
-        if full and len("\n".join(sections)) >= LOG_FILE_BYTES:
-            truncated = True
-            break
+        header, _ = scrub_text(str(job.get("name") or job_id), context.settings.root)
+        sections.append(f"=== {header} ===\n{scrubbed}")
     content = "\n".join(sections)
     if len(content.encode("utf-8")) > LOG_FILE_BYTES:
         content = content.encode("utf-8")[:LOG_FILE_BYTES].decode("utf-8", "ignore")
@@ -2764,6 +2978,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         warnings.extend(error.warnings)
         _emit(context.provider if context else None, None, error, warnings)
         return error.exit_code
+    except Exception:
+        warnings = list(context.warnings) if context else []
+        _emit(
+            context.provider if context else None,
+            None,
+            RepoError("cli-error", "an unexpected internal failure occurred"),
+            warnings,
+        )
+        return EXIT_ERROR
 
 
 if __name__ == "__main__":
