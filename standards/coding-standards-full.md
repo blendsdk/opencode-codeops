@@ -32,7 +32,7 @@ These apply to all code I write unless this project's `AGENTS.md` overrides a sp
 - Doc comments carry **no change history, bug-fix notes, or "fixed in vX" annotations** — that belongs in the commit / PR body, where the developer and reviewer see it. A doc comment describes what the entity *is and does now*, not how it got there.
 
 ## Architecture & boundaries
-- **Split files before ~700 lines** or when they hold multiple concerns; aim for 200–500 lines per file (700 is the ceiling, not the goal). Use foundation-first layering with a single public entry point (`index`/`mod`/`__init__`).
+- **File size is an assessment signal, not a split rule.** Split a file when it holds multiple concerns. A source file past ~700 lines or a test file past ~300 lines is assessed with `assess-file-size`, which keeps it whole or proposes a split from evidence; a file past ~1,500 lines needs a stronger, explicitly stated justification to stay whole. Use foundation-first layering with a single public entry point (`index`/`mod`/`__init__`).
 - **Respect module/package boundaries** — import from public APIs, never reach into another module's internals.
 - Keep imports at the top; separate type-only imports from value imports where supported; avoid deprecated import styles.
 - Separate runtime dependencies from dev/build dependencies; keep the dependency surface minimal.
@@ -104,7 +104,7 @@ back to the full verify. The canonical protocol is `_shared/test-selection.md`.
 - **Maximum, granular coverage:** happy path, edge/boundary cases, error/invalid inputs, and integration — each test focused on one thing with a clear failure message.
 - **End-to-end tests** for complete workflows wherever feasible.
 - **Prefer real objects over mocks.** Only mock true externals (DB, HTTP, filesystem) or not-yet-built implementations.
-- **Split test files by concern** (~200–300 lines max): `[feature].[concern].test.[ext]`.
+- **Split test files by concern** (`[feature].[concern].test.[ext]`); a test file past ~300 lines is assessed, not split for size alone.
 - **Specification vs. implementation tests (non-negotiable).** Keep them in separate files:
   - *Specification tests* (`[feature].spec.test.[ext]`) derive expectations from requirements/acceptance criteria/API contracts — **never** from reading the implementation. They are immutable oracles: if a spec test fails after implementation, the **implementation** is wrong. Don't weaken or "fix" a spec test to match broken code without explicit approval. Each carries a traceability comment that states, in plain language, the behavior or acceptance criterion it verifies (e.g. `// password must be at least 8 characters`) — the requirement's *substance*, never a path or ID into `requirements/` (per the Documentation ban), so the oracle stays self-contained if the planning folder is ever removed.
   - *Implementation tests* (`[feature].impl.test.[ext]`) cover internals, edge cases, and error paths.

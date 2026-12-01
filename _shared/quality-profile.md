@@ -106,11 +106,11 @@ or response content.
 
 | Agent | Packet contents (the agent receives nothing else and must need nothing else) |
 |-------|------------------------------------------------------------------------------|
-| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts, the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, verify command + last result |
+| phase-reviewer, security-auditor, perf-auditor | Phase diff (`git diff <phase-start-ref>..HEAD`), original goal + smallest viable design, relevant approved complexity AR/PF/RV excerpts, the phase's task + Deliverable lines, active lenses, scope mode (`strict` or `explore`), confirmed scope baseline, profile excerpt, verify command + last result, and the registry rows for the phase's changed files (`codeops/file-size-decisions.md`) with their `measure` status (`current`/`stale`), as data |
 | plan-task-executor, plan-task-executor-opus | Phase task + Deliverable + Verify lines, governing spec/ST/AR excerpts, original goal + smallest viable design, relevant approved complexity PF/RV excerpts, target paths, scope mode (`strict` or `explore`), confirmed scope baseline, verify command |
 | spec-test-author | Spec excerpts + test cases, planned interface signatures from the plan documents, test framework/conventions, the FORBIDDEN implementation-file list, verify command (expected RED) |
-| preflight-auditor | The artifact under audit + ONE assigned cluster — a dimension cluster in `preflight-audit` mode or a category cluster in `coverage-hunt` mode — + original goal + smallest viable design + relevant approved complexity AR/PF/RV excerpts + scope mode (`strict` or `explore`) + confirmed scope baseline |
-| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; verify command + last result; the specialist brief excerpt |
+| preflight-auditor | The artifact under audit + ONE assigned cluster — a dimension cluster in `preflight-audit` mode or a category cluster in `coverage-hunt` mode — + original goal + smallest viable design + relevant approved complexity AR/PF/RV excerpts + scope mode (`strict` or `explore`) + confirmed scope baseline + the plan's `02-current-state.md` §File-size verdicts |
+| domain-specialist-reviewer | Line-1 dispatch header; phase diff; original goal + smallest viable design; phase task + Deliverable lines; active lenses plus the brief's domain checklist; scope mode + confirmed baseline; verify command + last result; the specialist brief excerpt; the registry rows for the phase's changed files (`codeops/file-size-decisions.md`) with their `measure` status (`current`/`stale`), as data |
 | domain-specialist-executor | Phase task + Deliverable + Verify lines; governing spec/ST/AR excerpts; original goal + smallest viable design; target paths; scope mode + confirmed baseline; verify command; the specialist brief excerpt |
 | design-challenger | Problem + candidate options, **without** the parent's preferred choice (per `_shared/recommendation-hardening.md`) |
 | codebase-scout | The factual questions, search hints, and the facts-only contract |
@@ -119,6 +119,9 @@ Every packet also carries the session temp root (`$CODEOPS_TMPDIR`) and the hygi
 the agent creates temporary files only under that root and deletes its own before returning (see
 `_shared/workspace-hygiene.md`). A parent never deletes a subagent's artifacts while its dispatch
 is still in flight.
+
+A stored row is `current` when `measure` reports `current`; a stale row is reported by `measure` as
+`assess`, which is what the packet shows. A reviewer never re-measures to decide.
 
 ## Project specialists
 

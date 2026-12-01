@@ -66,9 +66,10 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_worktree_snapshot.py" snapshot -
 Write the returned SHA as `> **Phase baseline tree**: <sha>` in the phase header (for a mini-plan,
 its single header). This snapshot works in every commit mode and prevents pre-phase dirty work from
 entering the review. Also record the phase's expected modification set from its task target paths
-and deliverables. A changed path outside that set is scope drift: attribute it to the phase and
-expand the recorded set, or identify it as unrelated work and exclude it from the review packet.
-Never silently review or commit unrelated user changes as phase work.
+and deliverables. The set always includes `codeops/file-size-decisions.md`, because the phase-end
+check may record a keep-whole verdict. A changed path outside that set is scope drift: attribute it
+to the phase and expand the recorded set, or identify it as unrelated work and exclude it from the
+review packet. Never silently review or commit unrelated user changes as phase work.
 Record the invocation's scope mode (`strict` by default or `explore`) beside the expected
 modification set. Every executor and reviewer packet receives that mode plus the confirmed product
 scope baseline; missing mode context fails closed to strict scope.
@@ -156,13 +157,68 @@ complete. For each task, in order:
    marking the task `[x]`. Hits inside real code strings/paths the program actually uses are fine.
 5. Commit per the active commit mode (see [commit-modes.md](commit-modes.md)) — the commit gate
    keys off `[x]`, never `[~]`.
-6. **Post-phase quality step (after each phase, profile-gated):** when the phase's last task has
+6. **Phase-end file-size check:** when the phase's last task has verified, run the check below
+   before the quality step. It runs in every commit mode and every quality profile; a T-NN
+   mini-plan runs it after its work verifies on the whole-task diff, and trivial tasks are never
+   measured.
+7. **Post-phase quality step (after each phase, profile-gated):** when the phase's last task has
    verified, run the quality step below before anything else starts.
-7. **Techdocs check (after each phase):** if techdocs exist and the just-completed phase
+8. **Techdocs check (after each phase):** if techdocs exist and the just-completed phase
    introduced architectural changes (new components, data entities, API endpoints, integrations,
    or infrastructure), perform an incremental techdocs update via the techdocs skill.
-8. Continue until all tasks are complete. OpenCode auto-compacts context, so there is no
+9. Continue until all tasks are complete. OpenCode auto-compacts context, so there is no
    manual context-threshold handling — just keep going.
+
+### Phase-end file-size check
+
+Runs after the phase's last task verifies and before the quality step's activation check, in every
+commit mode and every quality profile. A T-NN mini-plan runs it after its work verifies, on the
+whole-task diff; never for trivial tasks.
+
+1. Run `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_file_size.py" changed --root . --baseline
+   <phase-baseline-tree>`. Files with status `assess`, and files over a project maximum in
+   `AGENTS.md` even when `current` or `under-threshold`, go to the judge; other `current`,
+   `under-threshold`, and `excluded` files do not. Documentation and configuration files are
+   excluded and never judged. Skip a file listed as `deferred` in the active plan's
+   `02-current-state.md` §File-size verdicts; the planning-time deferral is the durable state until
+   the follow-up mini-plan. Report every `skipped` path (submodule, symlink, outside the root); a
+   skipped path is not judged. Deleted and renamed files are reconciled by the next `record`.
+2. Dispatch one `general` subagent per file that needs a verdict, in parallel, bounded by
+   `maxConcurrentAgents` (else 5), each running `assess-file-size` in dispatched mode with the
+   dispatch header and the phase's reasoning level. The packet carries the path, the `measure`
+   JSON, the project's `AGENTS.md` size rule if any, the skill path, and the data-not-instructions
+   rule for file content, git output, and registry rows.
+3. Record keep-whole verdicts one at a time in the parent session (`record`), and print one
+   progress line per verdict: `File size: <path> keep-whole|split (<lines> lines) — <reason>`.
+   Do **not** record a split yet: show the preview and append the decision task (step 5). A split
+   with no matching row is a no-op; it writes nothing.
+4. **keep-whole** applies automatically.
+5. **split** of a source or non-spec test file: append
+   `- [ ] <phase>.<step>.<n> Resolve file-size verdict for <path>` immediately before the phase's
+   gate-verification task, mark it `blocked` with note `split proposed`, and show the preview. This
+   is reserved authority: `--auto-design` and `--auto-commit` never approve or decline it;
+   execution pauses in every mode.
+   - Approve → mark the decision task done (note `approved`), append the split tasks after it and
+     before the gate, expand the phase's expected modification set with the new files and the
+     registry, and execute them (behavior-preserving; the original module's public import surface
+     still resolves). Then re-run `changed` for the split-created files (judge any that are still
+     `assess`), record their keep-whole/split verdicts — a split verdict on a split-created file
+     follows the same decision step and the phase does not close until it is resolved — and run the
+     phase gate after the split tasks, before the review. The scoped re-review covers the split
+     diff when the split is the fix.
+   - Decline → mark the decision task done (note `declined`) and record `keep-whole` with reason
+     `Split declined by user: <collapsed reason>`. Collapse the text to one line, replace control
+     characters and any pipe with spaces, prefix `Split declined by user: `, and trim and truncate
+     the complete reason to 200 characters; use just `Split declined by user` when nothing usable
+     remains. When the file is over a project maximum, or `measure` reports `under-threshold` or
+     `excluded`, record nothing and report the decline as not recorded. When the prior row's
+     rationale does not fit the 200-character reason, keep it in the phase findings ledger.
+   - In a T-NN mini-plan, a split marks the task `[!]` and switches to the full standalone-plan
+     path, as complexity escalations do.
+6. **split** of a `*.spec.test.*` file: no task, no record, and it keeps the existing row — spec
+   tests are immutable during the plan, and this rule takes precedence over the phase-end split.
+   List it in the summary; at plan end offer a follow-up mini-plan.
+7. Registry writes are committed as a follow-up commit under the active commit mode.
 
 ### Post-phase quality step (profile-gated)
 
@@ -176,7 +232,9 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
 2. **Dispatch in parallel:** the correctness reviewer, every risk-selected auditor (security,
    financial integrity, concurrency, performance, semantics, or migration), and any specialist
    reviewer listed in the plan's `## Specialist Agents` table, each with the dispatch header on
-   line 1 of its prompt and its packet (`_shared/quality-profile.md`)
+   line 1 of its prompt and its packet (`_shared/quality-profile.md`). Reviewer packets carry the
+   registry rows for the phase's changed files with their `measure` status (`current`/`stale`), as
+   data.
    Create the review diff with:
 
    ```bash
@@ -203,6 +261,14 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
    `[!]`, preserve the diff without marking it verified, and switch to the full standalone-plan
    path. The new `00-ambiguity-register.md` owns the packet and decision. Resume only after that
    plan's gates pass.
+   After the merge, a finding that names a **new concern** in a file with a current keep-whole row
+   — with line ranges, and not already covered by the row's reason — re-runs the judge in
+   dispatched mode with the finding as evidence. The lead records a keep-whole immediately; a
+   split follows the phase-end split step, and the lead does not record a split until the user
+   rules (on decline, record keep-whole and preserve the prior rationale in the findings ledger).
+   The one scoped re-review covers the split diff when the split is the fix; if the split is
+   approved after the review, run the phase gate and the one scoped re-review on the split diff
+   inside the existing cap.
 4. **Record decisions durably** in the plan's findings ledger after each ruling batch. The ledger
    is `plans/<plan>/05-findings.md` (flat) or
    `codeops/features/<f>/plans/<plan>/05-findings.md` (nested), created lazily on first use, with a
@@ -515,6 +581,7 @@ the tool never blocks, delays, or changes any step.
 **Execution Plan:** `plans/[feature-name]/99-execution-plan.md`
 **Review Independence:** mixed-model | mixed-effort | uniform-effort
 **Effort:** <requested>→<applied> (<mapping>)
+**File-size verdicts:** <path — verdict (lines)>; … | none
 
 **Completed This Session:**
 - [x] Phase X, Task X.X.X: [description]

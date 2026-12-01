@@ -17,6 +17,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `roadmap` | Live feature-set roadmap — make, update, review, archive |
 | `analyze-project` | Analyze repo and create/refresh CodeOps-aware `AGENTS.md` guidance |
 | `organize-tests` | Build or refresh a test-impact map; additive map, AGENTS block, and CI patch |
+| `assess-file-size` | Judge whether a large file stays whole or splits — evidence, verdict, recorded keep-whole |
 | `analyze-agents` | Run the project-level specialist check on demand — proposals or a recorded None, with check state |
 | `setup-codeops` | Set up or migrate CodeOps in a git repo |
 | `setup-routing` | Configure per-role subagent model and policy routing |

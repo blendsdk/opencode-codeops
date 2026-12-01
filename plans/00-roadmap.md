@@ -40,8 +40,8 @@
 | RD-02 | Coverage Auditor Mode | [RD-02](../requirements/RD-02-coverage-auditor-mode.md) | — | Done | ✅ | 2026-11-24 01:50 | depends on RD-01 |
 | RD-04 | Requirements-Stage Integration | [RD-04](../requirements/RD-04-requirements-stage.md) | — | Done | ✅ | 2026-11-24 09:06 | depends on RD-01, RD-02, RD-03 |
 | RD-05 | Plan-Stage Integration | [RD-05](../requirements/RD-05-plan-stage.md) | — | Done | ✅ | 2026-11-24 09:14 | depends on RD-01, RD-02, RD-03 |
-| RD-06 | File-Size Judge | [RD-06](../requirements/RD-06-file-size-judge.md) | [file-size-judge](file-size-judge/00-index.md) | Executing | 🔄 | 2026-12-01 16:00 | — |
-| RD-07 | Repo Provider Script (codeops_repo.py) | [RD-07](../requirements/RD-07-repo-provider-script.md) | [repo-provider-script](repo-provider-script/00-index.md) | Done | ✅ | 2026-12-01 19:10 | full gate waits on RD-06 |
+| RD-06 | File-Size Judge | [RD-06](../requirements/RD-06-file-size-judge.md) | [file-size-judge](file-size-judge/00-index.md) | Done | ✅ | 2026-12-01 16:45 | — |
+| RD-07 | Repo Provider Script (codeops_repo.py) | [RD-07](../requirements/RD-07-repo-provider-script.md) | [repo-provider-script](repo-provider-script/00-index.md) | Done | ✅ | 2026-12-01 19:10 | — |
 | RD-08 | setup-repo and Repository Configuration | [RD-08](../requirements/RD-08-setup-repo-and-config.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07 |
 | RD-09 | Issue Capture During Work | [RD-09](../requirements/RD-09-issue-capture.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-08 |
 | RD-10 | The issues Skill and Plans From Issues | [RD-10](../requirements/RD-10-issues-skill-and-plans-from-issues.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-09 |

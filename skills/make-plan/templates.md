@@ -227,6 +227,14 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
 ### Code Analysis
 [Key code snippets and analysis]
 
+## File-size verdicts
+
+| Path | Lines | Verdict | Reason / AR |
+| ---- | ----- | ------- | ----------- |
+| [path] | [n] | keep-whole / split / deferred | [reason, the user's deferral reason, or AR # for a split ruling] |
+
+[Or: `None — no touched existing file is over the size signal.`]
+
 ## Gaps Identified
 
 ### Gap 1: [Name]

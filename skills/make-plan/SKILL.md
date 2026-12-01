@@ -193,6 +193,24 @@ When Discovery applies, publish the interview per [../../_shared/discovery.md](.
 
 Read relevant source files; identify affected components; find similar/reference patterns; note technical debt; review project docs and AGENTS.md. If `docs/index.md` exists with `techdocs: true` frontmatter, read the relevant architecture sections first (see the techdocs skill).
 
+For every **existing** file the plan will touch, run the `assess-file-size` judge in planning mode
+before designing the change. Start from the helper's `measure` output; each file it reports as
+`assess`, and each file over a project maximum in `AGENTS.md` even when `measure` says
+`under-threshold` or `current`, gets a verdict. Files the plan creates are not judged: design each
+with one concern, and they are measured at phase end.
+
+A planning-time `split` verdict becomes an ambiguity-register row for the user's ruling, with the
+split preview. Approve → split tasks, sequenced before the feature tasks that touch the file.
+Decline → collapse the user text to one line, replace control characters and any pipe with spaces,
+prefix `Split declined by user: `, and trim and truncate the complete reason to 200 characters;
+record `keep-whole` with that reason, or with just `Split declined by user` when nothing usable
+remains. When the file is over a project maximum, or `measure` reports `under-threshold` or
+`excluded`, record nothing and report the decline as not recorded. Defer → the split is not
+performed and the file is recorded as `deferred` in `02-current-state.md` §File-size verdicts with
+the same collapsed user reason; it is skipped at phase end, and a follow-up mini-plan is offered.
+No split is recorded before the ruling. A planning-time keep-whole is recorded immediately and
+listed in `02-current-state.md`.
+
 ### 1.3 Confirm scope
 
 Present a scope confirmation (feature, IN scope, OUT of scope, key decisions needed) and ask the user to confirm or adjust. While doing this, start compiling the **Ambiguity Register** — finalized and enforced in Phase 1C.
@@ -365,7 +383,7 @@ their existing lightweight path.
 
 ## Phase 1B — Pre-Implementation Re-evaluation
 
-Before writing documents (and again before each execution phase), re-check: Completeness (all requirements + edge cases), Context/Reasoning (can you justify each phase?), Task Granularity (2–4h tasks, independently testable), Dependencies (documented, no cycles), Testing (every task has validation), Architecture (anything >700 lines? plan a split), Scope Boundaries, No Dead Code, and Security (every user-input path identified; injection/auth/authz/rate-limiting/data protection addressed). Establish the smallest viable design as the baseline. Run every material support surface beyond it through the shared Complexity Escalation Gate. Re-evaluate when requirements change or new constraints surface.
+Before writing documents (and again before each execution phase), re-check: Completeness (all requirements + edge cases), Context/Reasoning (can you justify each phase?), Task Granularity (2–4h tasks, independently testable), Dependencies (documented, no cycles), Testing (every task has validation), Architecture (any split task cites a `split` verdict; touched files over the size signal were judged — see `assess-file-size`), Scope Boundaries, No Dead Code, and Security (every user-input path identified; injection/auth/authz/rate-limiting/data protection addressed). Establish the smallest viable design as the baseline. Run every material support surface beyond it through the shared Complexity Escalation Gate. Re-evaluate when requirements change or new constraints surface.
 Completeness, security, and edge-case review close the requested behavior; they do not authorize
 adjacent features. Apply the necessary-correction burden of proof before treating newly discovered
 work as required.

@@ -215,6 +215,21 @@ function writeRegistry(repo, rows) {
 }
 
 /**
+ * Read the decoded paths of the registry rows.
+ *
+ * @param {string} repo - Repository path.
+ * @returns {string[]} Decoded repository-relative paths.
+ */
+function registryPaths(repo) {
+  const target = join(repo, REGISTRY)
+  if (!existsSync(target)) return []
+  return readFileSync(target, "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("| Path "))
+    .map((line) => decodeURIComponent(line.split("|")[1].trim()))
+}
+
+/**
  * Run `changed` against a baseline tree.
  *
  * @param {string} repo - Repository path.
@@ -406,16 +421,17 @@ describe("measure and classification", () => {
   it("should report 90-day and total commit history, treat an untracked file as zero, and respect literal pathspecs", () => {
     const repo = initRepo()
     const old = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString()
-    write(repo, "src/a.ts", "one\n")
+    write(repo, "src/a.ts", lines(750))
     commit(repo, "old", old)
     for (const line of ["two", "three", "four"]) {
-      write(repo, "src/a.ts", `one\n${line}\n`)
+      write(repo, "src/a.ts", lines(750) + `${line}\n`)
       commit(repo, line)
     }
+    write(repo, "pages/[id].tsx", Array.from({ length: 750 }, (_, index) => `route ${index + 1}`).join("\n") + "\n")
+    commit(repo, "route")
+    write(repo, "pages/i.tsx", Array.from({ length: 750 }, (_, index) => `sibling ${index + 1}`).join("\n") + "\n")
+    commit(repo, "sibling")
     lineFile(repo, "src/n.ts", 750)
-    lineFile(repo, "pages/[id].tsx", 750)
-    lineFile(repo, "pages/i.tsx", 750)
-    commit(repo, "routes")
     assert.deepEqual(measure(repo, "src/a.ts").history, { last90Days: 3, total: 4 })
     assert.deepEqual(measure(repo, "src/n.ts").history, { last90Days: 0, total: 0 })
     assert.deepEqual(measure(repo, "pages/[id].tsx").history, { last90Days: 1, total: 1 })
@@ -542,8 +558,8 @@ describe("registry", () => {
 
   it("should follow a worktree and a committed rename, including non-ASCII paths", () => {
     const repo = initRepo()
-    lineFile(repo, "src/a.ts", 750)
-    lineFile(repo, "src/ä.ts", 750)
+    write(repo, "src/a.ts", Array.from({ length: 750 }, (_, index) => `parser ${index + 1}`).join("\n") + "\n")
+    write(repo, "src/ä.ts", Array.from({ length: 750 }, (_, index) => `table ${index + 1}`).join("\n") + "\n")
     writeRegistry(repo, [
       ["src/a.ts", "keep-whole", "One parser", 750, localDate()],
       ["src/ä.ts", "keep-whole", "One table", 750, localDate()],
@@ -559,11 +575,11 @@ describe("registry", () => {
     assert.equal(unicode.status, "current")
     assert.equal(unicode.renamedFrom, "src/ä.ts")
     runJson(repo, ["record", "--root", repo, "--path", "src/b.ts", "--verdict", "keep-whole", "--reason", "One parser"])
-    const text = readFileSync(join(repo, REGISTRY), "utf8")
-    assert.match(text, /\| src\/b\.ts \|/)
-    assert.doesNotMatch(text, /\| src\/a\.ts \|/)
-    assert.match(text, /\| src\/ö\.ts \|/)
-    assert.doesNotMatch(text, /\| src\/ä\.ts \|/)
+    const paths = registryPaths(repo)
+    assert.ok(paths.includes("src/b.ts"))
+    assert.ok(!paths.includes("src/a.ts"))
+    assert.ok(paths.includes("src/ö.ts"))
+    assert.ok(!paths.includes("src/ä.ts"))
   })
 
   it("should keep an uncommitted deletion and prune a committed one", () => {
@@ -584,8 +600,7 @@ describe("registry", () => {
 
   it("should fail closed on a malformed registry from measure, record, and changed", () => {
     const malformed = [
-      "# Wrong header\n",
-      "| Path | Verdict | Reason | Lines | Date |\n|------|---------|--------|-------|------|\n| src/a.ts | keep-whole | One parser | 750 | " + localDate() + " |\n",
+      PREAMBLE.replace("| Path | Verdict | Reason | Lines | Date |", "| Path | Verdict | Reason | Lines |"),
       PREAMBLE + "| src/a.ts | keep-whole | One parser | 750 |\n",
       PREAMBLE + "| src/a.ts | keep-whole | One parser | 750 | " + localDate() + " |\n| src/a.ts | keep-whole | One parser | 750 | " + localDate() + " |\n",
       PREAMBLE + "| src/a.ts | split | One parser | 750 | " + localDate() + " |\n",
@@ -663,11 +678,12 @@ describe("registry", () => {
 describe("changed", () => {
   it("should report added, modified, renamed, deleted, and skipped paths", () => {
     const repo = initRepo()
-    lineFile(repo, "src/big.ts", 100)
-    lineFile(repo, "src/small.ts", 100)
-    lineFile(repo, "src/old.ts", 100)
-    lineFile(repo, "src/r1.ts", 100)
-    lineFile(repo, "src/keep.ts", 100)
+    const tagged = (tag, count) => Array.from({ length: count }, (_, index) => `${tag} ${index + 1}`).join("\n") + "\n"
+    write(repo, "src/big.ts", tagged("big", 100))
+    write(repo, "src/small.ts", tagged("small", 100))
+    write(repo, "src/old.ts", tagged("old", 100))
+    write(repo, "src/r1.ts", tagged("r1", 100))
+    write(repo, "src/keep.ts", tagged("keep", 100))
     const subRepo = tempDir("file-size-submodule-")
     git(subRepo, ["init", "-q", "-b", "main"])
     git(subRepo, ["config", "user.email", "spec@example.com"])

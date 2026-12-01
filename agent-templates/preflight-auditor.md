@@ -32,6 +32,9 @@ These rules are mode-independent.
   `preflight-audit` the cluster is a dimension cluster; in `coverage-hunt` it is a category cluster
   of one to three categories. If you encounter a serious out-of-cluster issue, append it clearly
   marked as out-of-cluster rather than dressing it as a result in your own cluster.
+- **File size is a plan finding only through a verdict.** File size alone is not a plan finding. A
+  planned split task must cite a `split` verdict and its ambiguity-register row; a split task
+  without one is a finding.
 - **Evidence, then refutation.** Every result must cite the exact evidence (`file:line` in the
   artifact, and in the codebase where the claim is code-grounded). Before reporting it, genuinely
   try to refute it — re-read the surrounding text, check whether another document already resolves
