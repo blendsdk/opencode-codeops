@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass
@@ -361,6 +362,27 @@ def _same_status(suffix: str, emoji: str, label: str, note: str) -> bool:
     return not note or recorded == note
 
 
+def _write_atomically(path: Path, text: str) -> None:
+    """Replace a file's content so a crash leaves either the old or the new plan, never a torn one.
+
+    The new text goes to a temporary file beside the target (same filesystem), is flushed to disk,
+    and is then renamed over the target. A symlinked plan is resolved first so the link stays a
+    link; the original file's permission bits are kept.
+    """
+    target = path.resolve()
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, target.stat().st_mode & 0o7777)
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
 def mark_main(argv: list[str]) -> int:
     """Record one task transition in a plan and print its progress bar."""
     parser = argparse.ArgumentParser(prog="codeops_plan.py mark", description=mark_task.__doc__.split("\n")[0])
@@ -383,8 +405,7 @@ def mark_main(argv: list[str]) -> int:
         print(f"codeops_plan.py mark: {error}", file=sys.stderr)
         return 2
     if updated != original:
-        with path.open("w", encoding="utf-8", newline="") as handle:
-            handle.write(updated)
+        _write_atomically(path, updated)
     tasks = parse_tasks(updated)
     print(render_progress(sum(task.marker == "x" for task in tasks), len(tasks)))
     return 0

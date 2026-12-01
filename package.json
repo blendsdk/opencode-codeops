@@ -40,6 +40,8 @@
     "!scripts/*.test.mjs",
     "!scripts/*.spec.test.mjs",
     "!scripts/bench/",
+    "!scripts/__pycache__/",
+    "!scripts/fixtures/",
     "bin/",
     "!bin/fixtures/",
     "!bin/*.test.mjs",

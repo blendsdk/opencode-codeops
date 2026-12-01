@@ -402,8 +402,9 @@ agent crashes during verify or commit, the plan already reflects exactly how far
 
 ### Update procedure
 
-Record every transition with one call — the `codeops_progress` report for that moment (§Progress
-Reporting) goes in the same step, as a parallel tool call:
+Record every transition with one call. The `codeops_progress` report for an implemented or
+blocked transition (§Progress Reporting) goes in the same step, as a parallel tool call; the
+task-verified report follows `mark --state done`, because it carries the counts `mark` prints:
 
 ```bash
 python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <plan-dir> --task <id> \
@@ -417,7 +418,10 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <plan-dir> 
    the header Progress counter (only `[x]` counts) and the Last Updated stamp, and prints the
    progress bar. It touches only the counted task line — never fenced or quoted examples — and
    repeating a transition changes nothing. No separate `date`, hand edit, or progress-bar step.
-3. The same call serves a legacy (≤3.2.0) plan: its **Master Progress Checklist** lines are the
+3. A blocked task leaves `[!]` once its blocker is resolved: `--state implemented` when it is
+   implemented (then `--state done` on verify pass). To resume it before implementing, restore
+   `[ ]` and drop its blocked suffix by hand — the one sanctioned hand edit.
+4. The same call serves a legacy (≤3.2.0) plan: its **Master Progress Checklist** lines are the
    plan's counted task lines (its phase sections carry task tables), so `mark` edits exactly them.
 
 Task mark formats (what `mark` writes):

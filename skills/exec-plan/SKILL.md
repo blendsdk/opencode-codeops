@@ -176,9 +176,10 @@ For each task, in order:
    Progress Checklist lines are its counted task lines.
 
    - **Report progress** — when the `codeops_progress` tool is available — at the transition
-     points in [execution-protocol.md](execution-protocol.md) §Progress Reporting, issued in the
-     same step as the `mark` call (parallel tool calls); a failed or missing report never blocks
-     any step.
+     points in [execution-protocol.md](execution-protocol.md) §Progress Reporting — the
+     implemented and blocked reports in the same step as their `mark` call (parallel tool calls),
+     the verified report after `mark --state done` prints its counts; a failed or missing report
+     never blocks any step.
 
 3. **Verify** — run the task command: the plan's `**Task verify**` line, or the map's `task`
    gate with `--baseline <phase-tree>` and `--include <spec-file>` for the plan's declared spec

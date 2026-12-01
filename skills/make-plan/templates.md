@@ -466,11 +466,13 @@ task-size criteria in [quality-checklist.md](quality-checklist.md))
 > The task checkboxes in the phase sections below are the **single source of truth** for
 > progress. Every task line appears exactly once in this document. The executing agent MUST:
 >
-> 1. **Record every transition with one call** — `codeops_plan.py mark --plan <this plan's
->    folder> --task <id> --state implemented` on implementation (`[~]`), `--state done` on verify
->    pass (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes
->    the timestamped status suffix, refreshes the Progress header and Last Updated stamp (only
->    `[x]` counts as complete), and prints the progress bar — never batch or hand-edit updates.
+> 1. **Record every transition with one call** —
+>    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <this plan's folder>
+>    --task <id> --state implemented` on implementation (`[~]`), `--state done` on verify pass
+>    (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes the
+>    timestamped status suffix, refreshes the Progress header and Last Updated stamp (only `[x]`
+>    counts as complete), and prints the progress bar — never batch or hand-edit updates (the one
+>    exception: restoring a resolved `[!]` task to `[ ]` before it is implemented).
 > 2. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
 >    first, else the first `[ ]` task. The plan lifecycle is `Ready`, `Executing`, `Done`, or
 >    `Blocked`, derived from these markers.

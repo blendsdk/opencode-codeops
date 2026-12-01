@@ -75,7 +75,7 @@ export function buildEnhancePrompt({ prompt, ask }) {
     "   - **A good answer** — a recommendation or a survey, how deep, and whether it needs sources.",
     "   - **Assumptions** — what you took for granted.",
     "   Keep the user's goal and limits exactly. Add angles freely, but never change the goal or add work the user did not ask for.",
-    "   When a CodeOps skill fits the improved prompt better — deep-research for broad multi-source research, grill-me to stress-test a design, make-plan to plan a feature, make-requirements to capture requirements — say so in one line. Do not switch to it.",
+    "   When another skill fits the improved prompt better — deep-research for broad multi-source research, grill-me to stress-test a design, make-plan to plan a feature, make-requirements to capture requirements — say so in one line. Do not switch to it.",
     finish,
   ].join("\n")
 }
