@@ -17,6 +17,43 @@
         "root": {"type": "string", "minLength": 1}
       }
     },
+    "repo": {
+      "type": "object",
+      "required": ["enabled", "provider", "labels"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "provider": {"enum": ["github", "azure"]},
+        "host": {
+          "type": "string",
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\Z"
+        },
+        "remote": {"type": "string", "pattern": "^[^:/@\\s]+\\Z"},
+        "labels": {
+          "type": "object",
+          "required": ["bug", "gap", "tech-debt", "task", "provenance"],
+          "additionalProperties": false,
+          "properties": {
+            "bug": {"type": "string", "minLength": 1, "maxLength": 50},
+            "gap": {"type": "string", "minLength": 1, "maxLength": 50},
+            "tech-debt": {"type": "string", "minLength": 1, "maxLength": 50},
+            "task": {"type": "string", "minLength": 1, "maxLength": 50},
+            "provenance": {"type": "string", "minLength": 1, "maxLength": 50}
+          }
+        },
+        "priorityLabels": {
+          "type": "object",
+          "required": ["critical", "major", "minor"],
+          "additionalProperties": false,
+          "properties": {
+            "critical": {"type": "string", "minLength": 1, "maxLength": 50},
+            "major": {"type": "string", "minLength": 1, "maxLength": 50},
+            "minor": {"type": "string", "minLength": 1, "maxLength": 50}
+          }
+        },
+        "pinDashboard": {"type": "boolean"}
+      }
+    },
     "quality": {
       "type": "object",
       "additionalProperties": false,

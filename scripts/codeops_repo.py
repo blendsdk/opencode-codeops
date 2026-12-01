@@ -51,6 +51,28 @@ MAX_BODY = 60000
 MAX_DESCRIPTION = 200
 MAX_SCRUB_CHARS = 60000
 MAX_SCRUB_DEPTH = 8
+
+#: JSON Schema keywords the bundled validator understands. The set is closed:
+#: any other keyword in the committed schema is reported as a validation error.
+SCHEMA_KEYWORDS = frozenset(
+    {
+        "type",
+        "const",
+        "enum",
+        "minimum",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "required",
+        "properties",
+        "additionalProperties",
+    }
+)
+
+#: Schema-description keywords that carry no validation rule and are ignored.
+SCHEMA_METADATA_KEYWORDS = frozenset(
+    {"$schema", "$id", "title", "description", "default", "$comment"}
+)
 DEFAULT_LIST_CAP = 200
 FULL_LIST_CAP = 1000
 DEFAULT_BODY_SLICE = 500
@@ -750,18 +772,39 @@ def _schema_path() -> Path:
 
 
 def validate_config(config: Dict[str, Any]) -> List[str]:
-    """Validate the closed configuration subset against the committed schema."""
+    """Validate the closed configuration subset against the committed schema.
+
+    Besides the schema keywords, the label mapping is checked semantically:
+    the five kind and provenance labels must be pairwise distinct, otherwise a
+    later label lookup would be ambiguous. The rule lives here so the config
+    helper, the provider adapter, and the Discovery toggle agree.
+    """
     try:
         schema = json.loads(_schema_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ["schema: the committed configuration schema could not be read"]
-    return _validate_schema(config, schema, "")
+    errors = _validate_schema(config, schema, "")
+    repo = config.get("repo") if isinstance(config, dict) else None
+    labels = repo.get("labels") if isinstance(repo, dict) else None
+    if isinstance(labels, dict):
+        values = [value for value in labels.values() if isinstance(value, str)]
+        if len(values) != len(set(values)):
+            errors.append("/repo/labels: label values must be distinct")
+    return errors
 
 
 def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]:
-    """Validate one value against the supported JSON Schema keywords."""
+    """Validate one value against the supported JSON Schema keywords.
+
+    The keyword set is closed: an unknown keyword is an error, so a schema edit
+    cannot silently outrun this validator. Metadata keywords are ignored at any
+    depth because they describe the document rather than the value.
+    """
     errors: List[str] = []
     label = path or "(root)"
+    for keyword in schema:
+        if keyword not in SCHEMA_KEYWORDS and keyword not in SCHEMA_METADATA_KEYWORDS:
+            errors.append(f"{label}: schema: unsupported keyword {keyword}")
     expected = schema.get("type")
     if expected and not _matches_type(value, expected):
         return [f"{label}: expected {expected}"]
@@ -775,6 +818,16 @@ def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]
             errors.append(f"{label}: must be at least {minimum}")
     if isinstance(value, str) and "minLength" in schema and len(value) < schema["minLength"]:
         errors.append(f"{label}: must be at least {schema['minLength']} characters")
+    if isinstance(value, str) and "maxLength" in schema and len(value) > schema["maxLength"]:
+        errors.append(f"{label}: must be at most {schema['maxLength']} characters")
+    if isinstance(value, str) and "pattern" in schema:
+        try:
+            matched = re.search(schema["pattern"], value) is not None
+        except re.error:
+            errors.append(f"{label}: schema: invalid pattern")
+        else:
+            if not matched:
+                errors.append(f"{label}: must match {schema['pattern']}")
     if isinstance(value, dict):
         properties = schema.get("properties", {})
         required = schema.get("required", [])

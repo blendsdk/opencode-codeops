@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 22:10
-> **Progress**: 0/44 tasks (0%)
+> **Last Updated**: 2026-12-01 22:16
+> **Progress**: 12/44 tasks (27%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -48,7 +48,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 1: Config helper and schema
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: 743b5b7c62ed1b8ae36b12e91cf36d6142cb4c6d
 > **Reasoning**: high — a span-preserving writer and a consent store are correctness- and security-sensitive
 
 ### Step 1.1: Specification tests
@@ -56,30 +56,30 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-1 … ST-16 · 03-01
 **Objective**: Pin the helper, schema, and consent contract before the code exists.
 
-- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-16 — `scripts/codeops_config.spec.test.mjs`
-- [ ] 1.1.2 Red phase: run only that file; confirm every behavioral case fails because the helper and schema section are absent
+- [x] 1.1.1 [spec-author] Write specification tests ST-1 … ST-16 — `scripts/codeops_config.spec.test.mjs` ✅ (completed: 2026-12-01 22:07; 27 spec cases written)
+- [x] 1.1.2 Red phase: run only that file; confirm every behavioral case fails because the helper and schema section are absent ✅ (completed: 2026-12-01 22:07; red: 27/27 fail, helper absent)
 
 ### Step 1.2: Implementation
 
 **Reference**: 03-01 · AR #2, #4, #13, #24, #25, #30, #31, #33, #37, #38, #40, #48, #49, #52, #54, #56
 **Objective**: The schema section, the shared validator, the config helper, and the consent store.
 
-- [ ] 1.2.1 Add the `repo` object and the host/remote/label patterns — `schemas/codeops-config.schema.json` (03-01 §Schema)
-- [ ] 1.2.2 Add the keyword allowlist, `pattern`, `maxLength`, the metadata exemptions, and the distinctness check — `scripts/codeops_repo.py` (03-01 §Validator; ST-4)
-- [ ] 1.2.3 Add `validate` and `read` with the sibling import — `scripts/codeops_config.py` (03-01 §Helper surface; ST-1 … ST-3)
-- [ ] 1.2.4 Add the JSON tokenizer and top-level `repo` span replacement, including escaped keys — `scripts/codeops_config.py` (03-01 §Write contract; ST-12, ST-17)
-- [ ] 1.2.5 Add `write-repo`: merge, validation, type-strict unchanged, dry-run, create, byte-preserving write — `scripts/codeops_config.py` (03-01 §Write contract; ST-5 … ST-11, ST-13, ST-14)
-- [ ] 1.2.6 Add `write-config`: complete-config validation, atomic write — `scripts/codeops_config.py` (03-01 §Helper surface; ST-15)
-- [ ] 1.2.7 Add the consent store: base resolver, type-strict get/set, 0600, fail-closed — `scripts/codeops_config.py` (03-01 §Consent; ST-16)
-- [ ] 1.2.8 Green phase: ST-1 … ST-16 pass
+- [x] 1.2.1 Add the `repo` object and the host/remote/label patterns — `schemas/codeops-config.schema.json` (03-01 §Schema) ✅ (completed: 2026-12-01 22:08; schema repo contract)
+- [x] 1.2.2 Add the keyword allowlist, `pattern`, `maxLength`, the metadata exemptions, and the distinctness check — `scripts/codeops_repo.py` (03-01 §Validator; ST-4) ✅ (completed: 2026-12-01 22:08; allowlist/pattern/maxLength/distinctness)
+- [x] 1.2.3 Add `validate` and `read` with the sibling import — `scripts/codeops_config.py` (03-01 §Helper surface; ST-1 … ST-3) ✅ (completed: 2026-12-01 22:08; ST-1..3 pass)
+- [x] 1.2.4 Add the JSON tokenizer and top-level `repo` span replacement, including escaped keys — `scripts/codeops_config.py` (03-01 §Write contract; ST-12, ST-17) ✅ (completed: 2026-12-01 22:09; tokenizer/escaped keys/duplicate)
+- [x] 1.2.5 Add `write-repo`: merge, validation, type-strict unchanged, dry-run, create, byte-preserving write — `scripts/codeops_config.py` (03-01 §Write contract; ST-5 … ST-11, ST-13, ST-14) ✅ (completed: 2026-12-01 22:10; ST-5..14 pass)
+- [x] 1.2.6 Add `write-config`: complete-config validation, atomic write — `scripts/codeops_config.py` (03-01 §Helper surface; ST-15) ✅ (completed: 2026-12-01 22:10; ST-15 pass)
+- [x] 1.2.7 Add the consent store: base resolver, type-strict get/set, 0600, fail-closed — `scripts/codeops_config.py` (03-01 §Consent; ST-16) ✅ (completed: 2026-12-01 22:10; ST-16 pass)
+- [x] 1.2.8 Green phase: ST-1 … ST-16 pass ✅ (completed: 2026-12-01 22:13; 27/27 green; task gate PASS)
 
 ### Step 1.3: Implementation tests and hardening
 
 **Reference**: 07 §Implementation · 03-01 §Compatibility
 **Objective**: Tokenizer edges, formatting preservation, and the Python 3.8 guard.
 
-- [ ] 1.3.1 Write implementation tests ST-17 — `scripts/codeops_config.impl.test.mjs`
-- [ ] 1.3.2 Phase gate verification
+- [x] 1.3.1 Write implementation tests ST-17 — `scripts/codeops_config.impl.test.mjs` ✅ (completed: 2026-12-01 22:13; 7 impl tests pass)
+- [x] 1.3.2 Phase gate verification ✅ (completed: 2026-12-01 22:16; npm run verify PASS)
 
 **Deliverables**:
 - `scripts/codeops_config.py` with validate/read/write-repo/write-config/consent
