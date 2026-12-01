@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 17:15
-> **Progress**: 0/37 tasks (0%)
+> **Last Updated**: 2026-12-01 17:46
+> **Progress**: 9/37 tasks (24%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -49,6 +49,9 @@ updates this table and the total.
 >    missing). Before each task/phase gate, record the exact RD-06 failing-test set and require every
 >    gate failure to be in that set. The plan's own spec/impl tests must be green; a new failure is
 >    this plan's failure. The exclusion expires when RD-06 lands and the suite is green.
+>    **Recorded baseline (2026-12-01 17:50)**: all 37 cases in
+>    `scripts/codeops_file_size.spec.test.mjs`; `npm run verify` = 1180 tests, 1143 pass, 37 fail,
+>    every failure inside that file. Re-record at each gate.
 
 Failure to keep the marks current means progress is invisible after crashes or handoffs.
 
@@ -56,7 +59,8 @@ Failure to keep the marks current means progress is invisible after crashes or h
 
 ## Phase 1: CLI, provider, and safety foundation
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: `6f0143ec7912c5cf4ff90f0d02622a2fe973cfb3`
+> **Scope mode**: strict
 > **Reasoning**: high — the envelope, exit codes, provider/GHE detection, schema validator, the
 > `gh` runner, the scrub detector, and the closed allowlist are foundational and security-sensitive
 
@@ -66,27 +70,27 @@ Failure to keep the marks current means progress is invisible after crashes or h
 **Objective**: Pin the CLI, envelope, exit codes, detect/doctor, repo/GHE, payload, rate limits,
 scrubbing, and credential stripping.
 
-- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-10 and ST-31 … ST-34 — `scripts/codeops_repo.spec.test.mjs`
-- [ ] 1.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm every case fails because the script is absent
+- [x] 1.1.1 [spec-author] Write specification tests ST-1 … ST-10 and ST-31 … ST-34 — `scripts/codeops_repo.spec.test.mjs` ✅ (completed: 2026-12-01 17:37)
+- [x] 1.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm every case fails because the script is absent ✅ (completed: 2026-12-01 17:37)
 
 ### Step 1.2: Implementation
 
 **Reference**: 03-01, 03-03 · AR #1–#12, #15, #28, #30
 **Objective**: The command skeleton, the envelope, the provider config, and the safety foundation.
 
-- [ ] 1.2.1 Invocation/root, envelope, exit codes, payload file, the `gh` runner (60 s timeout, 10/30 s backoff, rate-limit 403 classification, exit-4 framework, clock seam), and the `gh` error mapping — `scripts/codeops_repo.py`
-- [ ] 1.2.2 Provider/repository detection, `repo` config, GHE host pinning, `--capture`/`enabled`, `detect` — `scripts/codeops_repo.py`
-- [ ] 1.2.3 `doctor`, the ordered `result.checks`, `result.table`, the small stdlib schema validator (strip `repo` before validation), and the missing-config warning — `scripts/codeops_repo.py`
-- [ ] 1.2.4 Per-command result shapes, the closed allowlist, numeric ids, argv-only/no-shell safety, the scrub detector, the redaction vocabulary, credential stripping, and the fingerprint transform — `scripts/codeops_repo.py`
-- [ ] 1.2.5 Green phase: ST-1 … ST-10 and ST-31 … ST-34 pass
+- [x] 1.2.1 Invocation/root, envelope, exit codes, payload file, the `gh` runner (60 s timeout, 10/30 s backoff, rate-limit 403 classification, exit-4 framework, clock seam), and the `gh` error mapping — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:42)
+- [x] 1.2.2 Provider/repository detection, `repo` config, GHE host pinning, `--capture`/`enabled`, `detect` — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:42)
+- [x] 1.2.3 `doctor`, the ordered `result.checks`, `result.table`, the small stdlib schema validator (strip `repo` before validation), and the missing-config warning — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:42)
+- [x] 1.2.4 Per-command result shapes, the closed allowlist, numeric ids, argv-only/no-shell safety, the scrub detector, the redaction vocabulary, credential stripping, and the fingerprint transform — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 17:42)
+- [x] 1.2.5 Green phase: ST-1 … ST-10 and ST-31 … ST-34 pass ✅ (completed: 2026-12-01 17:42)
 
 ### Step 1.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-01, 03-03
 **Objective**: Fake CLI argv, host pinning, schema subset, result shapes, scrub types, timeout seam.
 
-- [ ] 1.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
-- [ ] 1.3.2 Phase gate verification
+- [x] 1.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-01 17:46)
+- [x] 1.3.2 Phase gate verification ✅ (completed: 2026-12-01 17:46)
 
 **Deliverables**:
 - [ ] `scripts/codeops_repo.py` with the 03-01 commands and the safety foundation

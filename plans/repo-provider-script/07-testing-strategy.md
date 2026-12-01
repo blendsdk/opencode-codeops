@@ -21,6 +21,8 @@
   spec file. The RD-06 file-size spec is red in this worktree (`scripts/codeops_file_size.py` is
   absent); before each gate record its exact failing-test set and require every gate failure to be in
   that set. The plan's own tests must be green; the exclusion expires when RD-06 lands.
+  **Recorded 2026-12-01 17:50**: all 37 cases in `scripts/codeops_file_size.spec.test.mjs`;
+  `npm run verify` = 1180 tests, 1143 pass, 37 fail, every failure inside that file.
 
 ## Test Slices & Groups
 

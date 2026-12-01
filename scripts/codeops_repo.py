@@ -1,0 +1,1654 @@
+#!/usr/bin/env python3
+"""Provider-neutral adapter for the repository issue tracker and CI.
+
+The adapter detects the hosting provider from the Git remotes, delegates every
+operation to the provider's command-line tool, and prints one neutral JSON
+envelope. It is the single content-safety choke point: text leaving the process
+is scrubbed, credentials embedded in URLs are removed, provider API paths are
+restricted to an internal allowlist, and every subprocess is an argument list.
+
+Usage:
+    python3 codeops_repo.py detect [--root DIR]
+    python3 codeops_repo.py doctor [--format json|table] [--root DIR]
+    python3 codeops_repo.py issue get NUMBER [--root DIR]
+    python3 codeops_repo.py issue list [--label NAME] [--state open|closed|all] [--page N] [--full]
+    python3 codeops_repo.py issue search --title TEXT [--root DIR]
+    python3 codeops_repo.py issue find --payload FILE [--root DIR]
+    python3 codeops_repo.py issue create --payload FILE [--capture] [--root DIR]
+    python3 codeops_repo.py issue ref NUMBER [--root DIR]
+    python3 codeops_repo.py scrub --payload FILE [--root DIR]
+
+The script targets Python 3.8 and the standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+MINIMUM_GH_VERSION = "2.103.0"
+DEFAULT_CALL_TIMEOUT = 60.0
+RATE_LIMIT_BACKOFFS = (10.0, 30.0)
+MAX_TITLE = 256
+MAX_BODY = 60000
+MAX_DESCRIPTION = 200
+MAX_SCRUB_CHARS = 60000
+MAX_SCRUB_DEPTH = 8
+DEFAULT_LIST_CAP = 200
+FULL_LIST_CAP = 1000
+DEFAULT_BODY_SLICE = 500
+FULL_BODY_SLICE = 2000
+DEFAULT_COMMENT_CAP = 100
+FULL_COMMENT_CAP = 1000
+LOOKUP_CAP = 1000
+PER_PAGE = 100
+ENTROPY_BITS_PER_CHAR = 3.5
+ENTROPY_FLOOR = 32
+
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_USAGE = 2
+EXIT_SKIPPED = 3
+EXIT_UNKNOWN = 4
+
+AUTHOR_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
+KINDS = ("bug", "gap", "tech-debt", "task")
+CLOSE_REASONS = {"completed": "completed", "not-planned": "not planned", "duplicate": "duplicate"}
+AZURE_WARNING = "Azure DevOps support arrives in CodeOps 4.1.0"
+SETUP_REPO_WARNING = "repository integration is disabled; run setup-repo to enable it"
+
+API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues$")),
+    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+$")),
+    ("PATCH", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/comments$")),
+    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/comments$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/labels$")),
+    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/pin$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/sub_issues$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
+    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/rules/branches/[^/]+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/branches/[^/]+/protection$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/actions/runs$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/actions/runs/\d+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/actions/runs/\d+/jobs$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/actions/jobs/\d+/logs$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/actions/workflows$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/check-runs$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/status$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/pulls$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/branches-where-head$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/security-advisories$")),
+    ("POST", re.compile(r"^/repos/[^/]+/[^/]+/security-advisories$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/contents/(?:\.github\/)?SECURITY\.md$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/contents/docs/SECURITY\.md$")),
+)
+
+TOKEN_RULES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
+    (
+        "github-token",
+        re.compile(r"\b(?:ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{20,}"),
+    ),
+    ("aws-key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
+    ("slack-token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("openai-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+    (
+        "jwt",
+        re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
+    ),
+    (
+        "private-key",
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+            re.DOTALL,
+        ),
+    ),
+)
+CREDENTIAL_RE = re.compile(
+    r"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|pass|secret|token|apikey|api_key"
+    r"|access_key|private_key)[A-Za-z0-9_.-]*)(\s*[:=]\s*)([^\s,;\"']+)"
+)
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
+PATH_RE = re.compile(r"(?<![\w:/])/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*")
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+FINGERPRINT_RE = re.compile(r"<!--\s*codeops:fp=v1:[0-9a-f]{16}\s*-->")
+DUPLICATE_RE = re.compile(r"Duplicate of #(\d+)", re.IGNORECASE)
+REMOTE_CREDENTIAL_RE = re.compile(r"(?P<scheme>https?://)(?P<user>[^/@\s]+)@")
+GH_ERROR_STATUS_RE = re.compile(r"HTTP\s+(\d{3})")
+VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+class RepoError(Exception):
+    """A command failure carrying the closed error code and the process exit code."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        exit_code: int = EXIT_ERROR,
+        warnings: Optional[Iterable[str]] = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.exit_code = exit_code
+        self.warnings = list(warnings or ())
+
+
+@dataclass
+class Settings:
+    """Resolved process settings shared by every command."""
+
+    root: Path
+    test_clock: bool = False
+    call_timeout: float = DEFAULT_CALL_TIMEOUT
+    backoffs: Tuple[float, ...] = RATE_LIMIT_BACKOFFS
+
+    @classmethod
+    def build(cls, root: Path, test_clock: bool) -> "Settings":
+        """Build settings for one run, honoring the hidden test clock when enabled."""
+        if not test_clock:
+            return cls(root=root)
+        raw = os.environ.get("CODEOPS_REPO_TEST_TIMEOUT", "0.5")
+        try:
+            timeout = float(raw)
+        except ValueError:
+            timeout = 0.5
+        timeout = max(0.1, min(5.0, timeout))
+        return cls(root=root, test_clock=True, call_timeout=timeout, backoffs=(0.02, 0.05))
+
+    def sleep(self, seconds: float) -> None:
+        """Sleep for a backoff interval, without a visible delay under the test clock."""
+        if seconds > 0:
+            time.sleep(seconds)
+
+
+@dataclass
+class Context:
+    """Detected provider, repositories, configuration, and diagnostics."""
+
+    settings: Settings
+    provider: Optional[str] = None
+    host: Optional[str] = None
+    issue_repository: Optional[str] = None
+    push_repository: Optional[str] = None
+    issue_remote: Optional[str] = None
+    push_remote: Optional[str] = None
+    branch: Optional[str] = None
+    visibility: Optional[str] = None
+    cli_path: Optional[str] = None
+    cli_version: Optional[str] = None
+    signed_in: bool = False
+    config: Optional[Dict[str, Any]] = None
+    config_error: Optional[str] = None
+    config_present: bool = False
+    warnings: List[str] = field(default_factory=list)
+
+    @property
+    def repo_config(self) -> Dict[str, Any]:
+        """Return the `repo` configuration section, or an empty mapping."""
+        if isinstance(self.config, dict):
+            section = self.config.get("repo")
+            if isinstance(section, dict):
+                return section
+        return {}
+
+    @property
+    def labels_config(self) -> Dict[str, Any]:
+        """Return the configured label mapping, or an empty mapping."""
+        labels = self.repo_config.get("labels")
+        return labels if isinstance(labels, dict) else {}
+
+    @property
+    def pin(self) -> Optional[str]:
+        """Return the `host/owner/repo` target used by provider subcommands."""
+        if self.host and self.issue_repository:
+            return f"{self.host}/{self.issue_repository}"
+        return None
+
+
+def strip_credentials(text: str) -> str:
+    """Remove user information from HTTP URLs so a token never reaches output."""
+    return REMOTE_CREDENTIAL_RE.sub(lambda match: match.group("scheme") + "***@", text)
+
+
+def _pointer_escape(key: str) -> str:
+    """Escape one JSON Pointer reference token."""
+    return key.replace("~", "~0").replace("/", "~1")
+
+
+def _entropy(text: str) -> float:
+    """Return the Shannon entropy of a string in bits per character."""
+    if not text:
+        return 0.0
+    counts = {}
+    for character in text:
+        counts[character] = counts.get(character, 0) + 1
+    total = float(len(text))
+    return -sum((count / total) * math.log2(count / total) for count in counts.values())
+
+
+def _is_entropy_exempt(candidate: str) -> bool:
+    """Tell whether a high-length string is a digest, identifier, URL, or fixture."""
+    if UUID_RE.match(candidate):
+        return True
+    if FINGERPRINT_RE.search(candidate):
+        return True
+    if candidate.endswith("=") and len(candidate) % 4 == 0:
+        return True
+    if all(character in "0123456789abcdefABCDEF" for character in candidate):
+        return len(candidate) in (32, 40, 64)
+    return False
+
+
+def _rewrite_path(path: str, root: Path) -> str:
+    """Rewrite an absolute path to a repository-relative or home-relative form."""
+    segments = [segment for segment in path.split("/") if segment]
+    for index in range(1, len(segments)):
+        candidate = "/".join(segments[index:])
+        if candidate and (root / candidate).exists():
+            return candidate
+    parts = path.split("/")
+    if len(parts) > 2 and parts[1] in ("home", "Users"):
+        return "~/" + "/".join(parts[3:])
+    return "~/" + (segments[-1] if segments else "")
+
+
+def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict[str, str]]]:
+    """Redact credentials and rewrite paths in one string.
+
+    Args:
+        text: The text to inspect.
+        root: Repository root used to rewrite absolute paths.
+        pointer: JSON Pointer of the string inside its payload.
+
+    Returns:
+        The scrubbed text and the ordered match descriptions (type, action, location).
+    """
+    matches: List[Dict[str, str]] = []
+
+    def record(kind: str, action: str, start: int, end: int) -> None:
+        matches.append(
+            {
+                "type": kind,
+                "action": action,
+                "location": f"{pointer}:{start}-{end}",
+            }
+        )
+
+    def redact_rule(kind: str, pattern: "re.Pattern[str]", replacement: str) -> None:
+        nonlocal text
+        spans = [(match.start(), match.end()) for match in pattern.finditer(text)]
+        for start, end in reversed(spans):
+            record(kind, "redacted", start, end)
+            text = text[:start] + replacement + text[end:]
+
+    text = strip_credentials(text)
+    for kind, pattern in TOKEN_RULES:
+        redact_rule(kind, pattern, f"[REDACTED:{kind}]")
+
+    def replace_credential(match: "re.Match[str]") -> str:
+        record("credential", "redacted", match.start(3), match.end(3))
+        return match.group(1) + match.group(2) + "[REDACTED:credential]"
+
+    text = CREDENTIAL_RE.sub(replace_credential, text)
+
+    def replace_entropy(match: "re.Match[str]") -> str:
+        candidate = match.group(0)
+        if _is_entropy_exempt(candidate) or _entropy(candidate) < ENTROPY_BITS_PER_CHAR:
+            return candidate
+        record("high-entropy", "redacted", match.start(), match.end())
+        return "[REDACTED:high-entropy]"
+
+    text = HIGH_ENTROPY_RE.sub(replace_entropy, text)
+
+    def replace_email(match: "re.Match[str]") -> str:
+        record("email", "redacted", match.start(), match.end())
+        return "[REDACTED:email]"
+
+    text = EMAIL_RE.sub(replace_email, text)
+
+    def replace_path(match: "re.Match[str]") -> str:
+        rewritten = _rewrite_path(match.group(0), root)
+        record("path", "rewritten", match.start(), match.end())
+        return rewritten
+
+    text = PATH_RE.sub(replace_path, text)
+    return text, matches
+
+
+def scrub_value(
+    value: Any, root: Path, pointer: str = "", depth: int = 0
+) -> Tuple[Any, List[Dict[str, str]]]:
+    """Scrub every string in a JSON value, returning the new value and its matches."""
+    if depth > MAX_SCRUB_DEPTH:
+        raise RepoError("invalid-input", f"payload nesting exceeds {MAX_SCRUB_DEPTH} levels")
+    if isinstance(value, str):
+        return scrub_text(value, root, pointer)
+    if isinstance(value, dict):
+        result: Dict[str, Any] = {}
+        matches: List[Dict[str, str]] = []
+        for key, item in value.items():
+            child, found = scrub_value(item, root, f"{pointer}/{_pointer_escape(str(key))}", depth + 1)
+            result[key] = child
+            matches.extend(found)
+        return result, matches
+    if isinstance(value, list):
+        items: List[Any] = []
+        matches = []
+        for index, item in enumerate(value):
+            child, found = scrub_value(item, root, f"{pointer}/{index}", depth + 1)
+            items.append(child)
+            matches.extend(found)
+        return items, matches
+    return value, []
+
+
+def normalize_title(title: str) -> str:
+    """Normalize a title for the fingerprint and for local search matching."""
+    return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
+
+
+def fingerprint(kind: str, title: str, path: str) -> str:
+    """Return the stable `v1` fingerprint for an issue identity."""
+    identity = kind + "\n" + normalize_title(title) + "\n" + (path or "-")
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+    return "v1:" + digest
+
+
+def fingerprint_line(value: str) -> str:
+    """Render the hidden last body line that carries a fingerprint."""
+    return f"<!-- codeops:fp={value} -->"
+
+
+def body_with_fingerprint(body: str, value: str) -> str:
+    """Strip any existing fingerprint line and append exactly one."""
+    kept = [line for line in body.splitlines() if not FINGERPRINT_RE.fullmatch(line.strip())]
+    cleaned = "\n".join(kept).rstrip()
+    marker = fingerprint_line(value)
+    return f"{cleaned}\n\n{marker}" if cleaned else marker
+
+
+class Runner:
+    """Run `gh` and `git` with argument lists, timeouts, retries, and error mapping."""
+
+    def __init__(self, settings: Settings, context: Optional[Context] = None) -> None:
+        self.settings = settings
+        self.context = context
+
+    def git(self, args: List[str]) -> str:
+        """Run one read-only Git command and return its standard output."""
+        completed = self._run(["git", *args], mutation=False)
+        return completed.stdout or ""
+
+    def gh(
+        self,
+        args: List[str],
+        *,
+        mutation: bool = False,
+        input_text: Optional[str] = None,
+    ) -> str:
+        """Run one provider CLI command and return its standard output."""
+        return self._run(self._gh_command(args), mutation=mutation, input_text=input_text).stdout or ""
+
+    def api(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Optional[Dict[str, Any]] = None,
+        body: Optional[Any] = None,
+        mutation: bool = False,
+    ) -> Any:
+        """Call one allowlisted provider API path and decode its JSON response."""
+        self._check_allowlist(method, path)
+        query = ""
+        if params:
+            pairs = [(key, str(value)) for key, value in sorted(params.items()) if value is not None]
+            if pairs:
+                query = "?" + urllib.parse.urlencode(pairs)
+        args = ["api", path + query, "--method", method]
+        if self.context and self.context.host:
+            args.extend(["--hostname", self.context.host])
+        input_text = None
+        if body is not None:
+            args.extend(["--input", "-"])
+            input_text = json.dumps(body)
+        output = self.gh(args, mutation=mutation, input_text=input_text)
+        if not output.strip():
+            return None
+        try:
+            return json.loads(output)
+        except ValueError as error:
+            raise RepoError("cli-error", f"malformed provider response: {error}")
+
+    def _gh_command(self, args: List[str]) -> List[str]:
+        """Prefix a provider subcommand with the pinned repository target."""
+        command = ["gh", *args]
+        if self.context and self.context.pin and args and args[0] not in ("api", "auth"):
+            command = ["gh", args[0], *args[1:], "-R", self.context.pin]
+        return command
+
+    def _run(self, command: List[str], *, mutation: bool, input_text: Optional[str] = None) -> "subprocess.CompletedProcess[str]":
+        """Execute one argument list with the timeout, retry, and error policy."""
+        attempt = 0
+        while True:
+            try:
+                completed = subprocess.run(
+                    command,
+                    cwd=str(self.settings.root),
+                    input=input_text,
+                    stdin=subprocess.DEVNULL if input_text is None else None,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                    timeout=self.settings.call_timeout,
+                    check=False,
+                    shell=False,
+                )
+            except subprocess.TimeoutExpired:
+                if mutation:
+                    raise RepoError(
+                        "timeout-unknown",
+                        "the mutation timed out with an unknown outcome; re-read before retrying",
+                        EXIT_UNKNOWN,
+                    )
+                raise RepoError("cli-error", "the provider command timed out")
+            if completed.returncode == 0:
+                return completed
+            stderr = completed.stderr or ""
+            if _is_rate_limit(stderr, completed.returncode) and attempt < len(self.settings.backoffs):
+                self.settings.sleep(self.settings.backoffs[attempt])
+                attempt += 1
+                continue
+            raise _map_failure(stderr, completed.returncode, mutation)
+
+    def _check_allowlist(self, method: str, path: str) -> None:
+        """Reject any API method or path outside the internal allowlist."""
+        for allowed_method, pattern in API_TEMPLATES:
+            if allowed_method == method and pattern.match(path):
+                return
+        raise RepoError("invalid-input", f"API path is not allowlisted: {method} {path}")
+
+
+def _is_rate_limit(stderr: str, returncode: int) -> bool:
+    """Tell whether a failed provider call is a rate limit rather than a denial."""
+    text = stderr.lower()
+    if returncode == 0:
+        return False
+    status = GH_ERROR_STATUS_RE.search(stderr)
+    code = int(status.group(1)) if status else None
+    if code == 429:
+        return True
+    if code == 403:
+        return "rate limit" in text or "abuse" in text
+    return "rate limit" in text and "saml" not in text
+
+
+def _map_failure(stderr: str, returncode: int, mutation: bool) -> RepoError:
+    """Map a failed provider call to one closed error code."""
+    message = strip_credentials(stderr.strip().splitlines()[0] if stderr.strip() else "provider command failed")
+    status = GH_ERROR_STATUS_RE.search(stderr)
+    code = int(status.group(1)) if status else None
+    lowered = stderr.lower()
+    if code == 401 or "not logged" in lowered or "authentication" in lowered:
+        return RepoError("not-authenticated", message, EXIT_SKIPPED)
+    if code == 403 or "forbidden" in lowered or "saml" in lowered:
+        return RepoError("permission-denied", message)
+    if code == 404 or "not found" in lowered:
+        return RepoError("not-found", message)
+    if code == 429 or "rate limit" in lowered:
+        return RepoError("rate-limited", message)
+    return RepoError("cli-error", message)
+
+
+def load_config(root: Path) -> Tuple[Optional[Dict[str, Any]], Optional[str], bool]:
+    """Read the project configuration, returning `(config, error, present)`."""
+    path = root / "codeops" / "codeops.json"
+    if not path.is_file():
+        return None, "config-missing: codeops/codeops.json not found", False
+    try:
+        raw = path.read_text(encoding="utf-8")
+        config = json.loads(raw)
+    except (OSError, ValueError) as error:
+        return None, f"invalid config: {error}", True
+    if not isinstance(config, dict):
+        return None, "invalid config: the top-level value must be an object", True
+    return config, None, True
+
+
+def _schema_path() -> Path:
+    """Return the committed configuration schema next to the scripts directory."""
+    return Path(__file__).resolve().parent.parent / "schemas" / "codeops-config.schema.json"
+
+
+def validate_config(config: Dict[str, Any]) -> List[str]:
+    """Validate the closed configuration subset against the committed schema."""
+    try:
+        schema = json.loads(_schema_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ["schema: the committed configuration schema could not be read"]
+    return _validate_schema(config, schema, "")
+
+
+def _validate_schema(value: Any, schema: Dict[str, Any], path: str) -> List[str]:
+    """Validate one value against the supported JSON Schema keywords."""
+    errors: List[str] = []
+    label = path or "(root)"
+    expected = schema.get("type")
+    if expected and not _matches_type(value, expected):
+        return [f"{label}: expected {expected}"]
+    if "const" in schema and value != schema["const"]:
+        errors.append(f"{label}: expected {schema['const']!r}")
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{label}: invalid value {value!r}")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        minimum = schema.get("minimum")
+        if minimum is not None and value < minimum:
+            errors.append(f"{label}: must be at least {minimum}")
+    if isinstance(value, str) and "minLength" in schema and len(value) < schema["minLength"]:
+        errors.append(f"{label}: must be at least {schema['minLength']} characters")
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        for key in required:
+            if key not in value:
+                errors.append(f"{path}/{key}: is required")
+        additional = schema.get("additionalProperties", True)
+        for key, item in value.items():
+            child_path = f"{path}/{_pointer_escape(str(key))}"
+            if key in properties:
+                errors.extend(_validate_schema(item, properties[key], child_path))
+            elif additional is False:
+                errors.append(f"{child_path}: unknown property")
+            elif isinstance(additional, dict):
+                errors.extend(_validate_schema(item, additional, child_path))
+    return errors
+
+
+def _matches_type(value: Any, expected: str) -> bool:
+    """Return whether a JSON value matches one schema type name."""
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "null":
+        return value is None
+    return True
+
+
+def parse_remote(url: str) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str]]:
+    """Parse a remote URL into `(provider, host, owner, name)`.
+
+    Unknown hosts return no provider but still expose the host and repository
+    path so diagnostics and reference rendering stay useful.
+    """
+    cleaned = strip_credentials(url.strip())
+    host = None
+    path = ""
+    if cleaned.startswith("git@"):
+        host, _, path = cleaned[4:].partition(":")
+    elif "://" in cleaned:
+        parsed = urllib.parse.urlparse(cleaned)
+        host = parsed.hostname
+        path = parsed.path.lstrip("/")
+    elif ":" in cleaned:
+        host, _, path = cleaned.partition(":")
+    else:
+        return None, None, None, None
+    if not host:
+        return None, None, None, None
+    if path.endswith(".git"):
+        path = path[:-4]
+    segments = [segment for segment in path.split("/") if segment]
+    provider = None
+    owner = None
+    name = None
+    if host in ("github.com", "www.github.com"):
+        provider = "github"
+    elif host == "dev.azure.com" and "_git" in segments:
+        provider = "azure"
+        index = segments.index("_git")
+        owner = "/".join(segments[:index])
+        name = segments[index + 1] if len(segments) > index + 1 else None
+    elif host.endswith(".visualstudio.com"):
+        provider = "azure"
+        owner = host.split(".")[0]
+        name = segments[0] if segments else None
+    elif host == "ssh.dev.azure.com" and segments[:1] == ["v3"]:
+        provider = "azure"
+        owner = segments[1] if len(segments) > 1 else None
+        name = segments[-1] if len(segments) > 2 else None
+    if owner is None and name is None and len(segments) >= 2:
+        owner, name = segments[0], segments[1]
+    return provider, host, owner, name
+
+
+def resolve_toplevel(root: Path) -> Path:
+    """Resolve and validate the repository top level for one run."""
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=str(root),
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=DEFAULT_CALL_TIMEOUT,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise RepoError("invalid-input", "the Git repository could not be resolved")
+    if completed.returncode != 0 or not completed.stdout.strip():
+        raise RepoError("invalid-input", "the command must run inside a Git repository")
+    return Path(completed.stdout.strip()).resolve()
+
+
+def _git_remotes(runner: Runner) -> Dict[str, str]:
+    """Return remote name to URL for the current repository."""
+    try:
+        output = runner.git(["remote", "-v"])
+    except RepoError as error:
+        raise RepoError("invalid-input", error.message)
+    remotes: Dict[str, str] = {}
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and (len(parts) == 2 or parts[2] == "(fetch)"):
+            remotes.setdefault(parts[0], parts[1])
+    return remotes
+
+
+def _git_config(runner: Runner, key: str) -> Optional[str]:
+    """Return one Git configuration value, or None when it is unset."""
+    try:
+        value = runner.git(["config", "--get", key]).strip()
+    except RepoError:
+        return None
+    return value or None
+
+
+def _git_branch(runner: Runner) -> Optional[str]:
+    """Return the current branch name, or None when detached."""
+    try:
+        branch = runner.git(["rev-parse", "--abbrev-ref", "HEAD"]).strip()
+    except RepoError:
+        return None
+    return None if branch in ("", "HEAD") else branch
+
+
+def resolve_context(settings: Settings, strict_config: bool) -> Context:
+    """Detect the provider, repositories, configuration, and CLI state."""
+    context = Context(settings=settings)
+    runner = Runner(settings)
+    context.config, context.config_error, context.config_present = load_config(settings.root)
+    if context.config_error and strict_config and context.config_present:
+        raise RepoError("invalid-input", context.config_error)
+    if context.config_error:
+        context.warnings.append(context.config_error)
+    if strict_config and isinstance(context.config, dict):
+        errors = validate_config({key: value for key, value in context.config.items() if key != "repo"})
+        if errors:
+            raise RepoError("invalid-input", "invalid configuration: " + "; ".join(errors))
+
+    remotes = _git_remotes(runner)
+    context.branch = _git_branch(runner)
+    repo_config = context.repo_config
+
+    configured_remote = repo_config.get("remote")
+    if configured_remote is not None:
+        if not isinstance(configured_remote, str) or configured_remote not in remotes:
+            message = f"invalid-input: repository remote {configured_remote!r} does not exist"
+            if strict_config:
+                raise RepoError("invalid-input", message)
+            context.warnings.append(message)
+            configured_remote = None
+    issue_remote = configured_remote or ("upstream" if "upstream" in remotes else "origin")
+    if issue_remote not in remotes:
+        message = "invalid-input: no issue repository remote was found"
+        if strict_config:
+            raise RepoError("invalid-input", message)
+        context.warnings.append(message)
+        return context
+    context.issue_remote = issue_remote
+
+    push_remote = None
+    if context.branch:
+        push_remote = _git_config(runner, f"branch.{context.branch}.pushRemote")
+        push_remote = push_remote or _git_config(runner, "remote.pushDefault")
+        push_remote = push_remote or _git_config(runner, f"branch.{context.branch}.remote")
+    push_remote = push_remote or ("origin" if "origin" in remotes else issue_remote)
+    if push_remote not in remotes:
+        push_remote = issue_remote
+    context.push_remote = push_remote
+
+    provider, host, owner, name = parse_remote(remotes[issue_remote])
+    _, _, push_owner, push_name = parse_remote(remotes[push_remote])
+    context.host = host
+    context.provider = provider
+    if owner and name:
+        context.issue_repository = f"{owner}/{name}"
+    if push_owner and push_name:
+        context.push_repository = f"{push_owner}/{push_name}"
+
+    configured_provider = repo_config.get("provider")
+    configured_host = repo_config.get("host")
+    if configured_provider is not None and configured_provider not in ("github", "azure"):
+        message = "invalid-input: repo.provider must be github or azure"
+        if strict_config:
+            raise RepoError("invalid-input", message)
+        context.warnings.append(message)
+        configured_provider = None
+    if configured_host is not None and not isinstance(configured_host, str):
+        message = "invalid-input: repo.host must be a host name"
+        if strict_config:
+            raise RepoError("invalid-input", message)
+        context.warnings.append(message)
+        configured_host = None
+    if configured_provider and provider and configured_provider != provider:
+        message = f"invalid-input: repo.provider {configured_provider!r} contradicts the remote"
+        if strict_config:
+            raise RepoError("invalid-input", message)
+        context.warnings.append(message)
+        configured_provider = None
+    if configured_provider:
+        context.provider = configured_provider
+    if configured_host:
+        if host in ("github.com", "dev.azure.com", "ssh.dev.azure.com") and host != configured_host:
+            message = f"invalid-input: repo.host {configured_host!r} contradicts the remote"
+            if strict_config:
+                raise RepoError("invalid-input", message)
+            context.warnings.append(message)
+        else:
+            context.host = configured_host
+
+    context.cli_path = shutil.which("gh")
+    if context.cli_path:
+        context.cli_version = _cli_version(settings)
+        context.signed_in = _signed_in(settings, context.host)
+    else:
+        context.warnings.append("cli-missing: gh is not on PATH")
+    return context
+
+
+def _cli_version(settings: Settings) -> Optional[str]:
+    """Return the installed provider CLI version, or None when unreadable."""
+    try:
+        completed = subprocess.run(
+            ["gh", "--version"],
+            cwd=str(settings.root),
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=settings.call_timeout,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    match = VERSION_RE.search(completed.stdout or "")
+    return match.group(0) if match else None
+
+
+def _signed_in(settings: Settings, host: Optional[str]) -> bool:
+    """Return whether the provider CLI reports an authenticated session."""
+    command = ["gh", "auth", "status"]
+    if host:
+        command.extend(["--hostname", host])
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(settings.root),
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=settings.call_timeout,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0
+
+
+def require_provider(context: Context) -> None:
+    """Raise the skip error when a command cannot reach a usable provider."""
+    if context.provider is None:
+        raise RepoError("no-provider", "no supported hosting provider was detected", EXIT_SKIPPED)
+    if context.provider == "azure":
+        raise RepoError("unsupported-host", AZURE_WARNING, EXIT_SKIPPED, [AZURE_WARNING])
+    if not context.cli_path:
+        raise RepoError("cli-missing", "gh is not installed", EXIT_SKIPPED)
+    if not context.signed_in:
+        raise RepoError("not-authenticated", "the GitHub CLI is not signed in", EXIT_SKIPPED)
+
+
+def require_capture(context: Context) -> None:
+    """Raise the skip error when automatic capture is disabled for this repository."""
+    repo = context.repo_config
+    if not repo or repo.get("enabled") is not True:
+        raise RepoError(
+            "no-provider",
+            SETUP_REPO_WARNING,
+            EXIT_SKIPPED,
+            [SETUP_REPO_WARNING],
+        )
+
+
+def map_issue(raw: Dict[str, Any], body_limit: Optional[int] = None) -> Dict[str, Any]:
+    """Map a provider issue object to the neutral issue shape."""
+    body = raw.get("body") or ""
+    if body_limit is not None and len(body) > body_limit:
+        body = body[:body_limit]
+    association = raw.get("author_association") or "NONE"
+    labels = []
+    for label in raw.get("labels") or []:
+        if isinstance(label, dict):
+            labels.append(label.get("name", ""))
+        elif isinstance(label, str):
+            labels.append(label)
+    return {
+        "number": raw.get("number"),
+        "state": raw.get("state"),
+        "stateReason": raw.get("state_reason"),
+        "title": raw.get("title") or "",
+        "body": body,
+        "author": (raw.get("user") or {}).get("login", ""),
+        "authorAssociation": association,
+        "external": association not in AUTHOR_ASSOCIATIONS,
+        "labels": labels,
+        "url": raw.get("html_url") or "",
+        "createdAt": raw.get("created_at") or "",
+        "updatedAt": raw.get("updated_at") or "",
+    }
+
+
+def map_comment(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Map a provider comment object to the neutral comment shape."""
+    return {
+        "id": raw.get("id"),
+        "author": (raw.get("user") or {}).get("login", ""),
+        "authorAssociation": raw.get("author_association") or "NONE",
+        "body": raw.get("body") or "",
+        "external": True,
+        "createdAt": raw.get("created_at") or "",
+        "url": raw.get("html_url") or "",
+    }
+
+
+def _load_payload(path_text: str, *, allow_any: bool = False) -> Any:
+    """Load a JSON payload file and enforce the raw size bound."""
+    path = Path(path_text)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise RepoError("invalid-input", f"payload file cannot be read: {error}")
+    if len(raw) > MAX_SCRUB_CHARS:
+        raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
+    try:
+        payload = json.loads(raw)
+    except ValueError as error:
+        raise RepoError("invalid-input", f"payload is not valid JSON: {error}")
+    if not allow_any and not isinstance(payload, dict):
+        raise RepoError("invalid-input", "payload must be a JSON object")
+    return payload
+
+
+def _require_fields(payload: Dict[str, Any], required: Iterable[str], allowed: Iterable[str]) -> None:
+    """Enforce required fields and reject unknown top-level fields."""
+    allowed_set = set(allowed)
+    for key in payload:
+        if key not in allowed_set:
+            raise RepoError("invalid-input", f"unknown payload field: {key}")
+    for key in required:
+        if key not in payload:
+            raise RepoError("invalid-input", f"missing payload field: {key}")
+
+
+def _bounded_string(payload: Dict[str, Any], key: str, limit: int, *, required: bool = True) -> str:
+    """Return one bounded string field from a payload."""
+    value = payload.get(key)
+    if value is None:
+        if required:
+            raise RepoError("invalid-input", f"missing payload field: {key}")
+        return ""
+    if not isinstance(value, str):
+        raise RepoError("invalid-input", f"payload field {key} must be a string")
+    if len(value) > limit:
+        raise RepoError("invalid-input", f"payload field {key} exceeds {limit} characters")
+    return value
+
+
+def _positive_int(value: str, label: str) -> int:
+    """Parse and validate a positive numeric identifier."""
+    try:
+        number = int(value, 10)
+    except (TypeError, ValueError):
+        raise RepoError("invalid-input", f"{label} must be a positive integer")
+    if number <= 0:
+        raise RepoError("invalid-input", f"{label} must be a positive integer")
+    return number
+
+
+def list_issues(
+    context: Context,
+    *,
+    labels: Optional[List[str]] = None,
+    state: str = "all",
+    page: Optional[int] = None,
+    cap: int = DEFAULT_LIST_CAP,
+    scan_all: bool = False,
+) -> Tuple[List[Dict[str, Any]], bool]:
+    """Read issues through the REST listing, filtering pull requests.
+
+    Returns the neutral issue objects and whether the result was clipped.
+    """
+    runner = Runner(context.settings, context)
+    collected: List[Dict[str, Any]] = []
+    truncated = False
+    current = page or 1
+    pages = 1 if page else 0
+    while True:
+        params: Dict[str, Any] = {
+            "state": state,
+            "per_page": PER_PAGE,
+            "page": current,
+            "sort": "created",
+            "direction": "desc",
+        }
+        if labels:
+            params["labels"] = ",".join(labels)
+        raw = runner.api("GET", f"/repos/{context.issue_repository}/issues", params=params)
+        if not isinstance(raw, list):
+            raise RepoError("cli-error", "malformed issue listing")
+        for item in raw:
+            if not isinstance(item, dict) or "pull_request" in item:
+                continue
+            collected.append(item if scan_all else map_issue(item))
+            if not scan_all and len(collected) > cap:
+                truncated = True
+                break
+        if truncated:
+            break
+        pages += 1
+        if page or len(raw) < PER_PAGE or pages * PER_PAGE >= cap:
+            if len(raw) == PER_PAGE and pages * PER_PAGE >= cap:
+                truncated = True
+            break
+        current += 1
+    if len(collected) > cap:
+        collected = collected[:cap]
+        truncated = True
+    return collected, truncated
+
+
+def _lookup_by_fingerprint(context: Context, value: str) -> Optional[Dict[str, Any]]:
+    """Find an issue whose body carries a fingerprint, following one duplicate hop."""
+    runner = Runner(context.settings, context)
+    provenance = context.labels_config.get("provenance")
+    recent, _ = list_issues(context, state="all", cap=LOOKUP_CAP, scan_all=True)
+    if isinstance(provenance, str) and provenance:
+        try:
+            labeled, _ = list_issues(
+                context, labels=[provenance], state="all", cap=LOOKUP_CAP, scan_all=True
+            )
+        except RepoError:
+            labeled = []
+        seen = {item.get("number") for item in recent}
+        recent.extend(item for item in labeled if item.get("number") not in seen)
+    marker = fingerprint_line(value)
+    for item in recent:
+        body = item.get("body") or ""
+        if marker in body:
+            number = item.get("number")
+            match = {
+                "number": number,
+                "state": item.get("state"),
+                "stateReason": item.get("state_reason"),
+            }
+            duplicate = DUPLICATE_RE.search(body)
+            if duplicate and int(duplicate.group(1)) != number:
+                try:
+                    target = runner.api(
+                        "GET", f"/repos/{context.issue_repository}/issues/{int(duplicate.group(1))}"
+                    )
+                except RepoError:
+                    return match
+                if isinstance(target, dict):
+                    return {
+                        "number": target.get("number"),
+                        "state": target.get("state"),
+                        "stateReason": target.get("state_reason"),
+                    }
+            return match
+    return None
+
+
+def _issue_by_number(context: Context, number: int) -> Dict[str, Any]:
+    """Read one issue or raise the mapped not-found error."""
+    runner = Runner(context.settings, context)
+    raw = runner.api("GET", f"/repos/{context.issue_repository}/issues/{number}")
+    if not isinstance(raw, dict):
+        raise RepoError("cli-error", "malformed issue response")
+    return raw
+
+
+def command_detect(context: Context) -> Dict[str, Any]:
+    """Return the provider, repositories, visibility, CLI, and sign-in report."""
+    runner = Runner(context.settings, context)
+    if context.provider == "azure":
+        context.warnings.append(AZURE_WARNING)
+    elif context.provider is None:
+        context.warnings.append("no-provider: no supported hosting provider was detected")
+    if context.provider == "github" and context.issue_repository and context.signed_in:
+        try:
+            metadata = runner.api("GET", f"/repos/{context.issue_repository}")
+        except RepoError as error:
+            context.warnings.append(f"{error.code}: {error.message}")
+        else:
+            if isinstance(metadata, dict):
+                context.visibility = metadata.get("visibility")
+    cli = None
+    if context.cli_path:
+        cli = {"path": context.cli_path, "version": context.cli_version}
+    return {
+        "provider": context.provider,
+        "host": context.host,
+        "issueRepository": context.issue_repository,
+        "pushRepository": context.push_repository,
+        "visibility": context.visibility,
+        "cli": cli,
+        "signedIn": context.signed_in,
+    }
+
+
+def _doctor_check(name: str, status: str, detail: str) -> Dict[str, str]:
+    """Build one doctor check row."""
+    return {"name": name, "status": status, "detail": detail}
+
+
+def command_doctor(context: Context) -> Dict[str, Any]:
+    """Return the ordered health report for the repository integration."""
+    checks: List[Dict[str, str]] = []
+    runner = Runner(context.settings, context)
+    checks.append(
+        _doctor_check(
+            "cli-present",
+            "pass" if context.cli_path else "fail",
+            context.cli_path or "gh is not on PATH",
+        )
+    )
+    if not context.cli_path:
+        checks.append(_doctor_check("cli-version", "fail", "gh is not installed"))
+    elif context.cli_version and _version_tuple(context.cli_version) < _version_tuple(MINIMUM_GH_VERSION):
+        checks.append(
+            _doctor_check(
+                "cli-version",
+                "warn",
+                f"{context.cli_version} is older than {MINIMUM_GH_VERSION}",
+            )
+        )
+    else:
+        checks.append(_doctor_check("cli-version", "pass", context.cli_version or "unknown"))
+    checks.append(
+        _doctor_check(
+            "signed-in",
+            "pass" if context.signed_in else "warn",
+            "authenticated" if context.signed_in else "not authenticated",
+        )
+    )
+    if context.provider == "github":
+        checks.append(_doctor_check("provider-supported", "pass", "github"))
+    elif context.provider == "azure":
+        checks.append(_doctor_check("provider-supported", "warn", AZURE_WARNING))
+    else:
+        checks.append(_doctor_check("provider-supported", "warn", "no supported provider"))
+    checks.append(
+        _doctor_check(
+            "issue-repository",
+            "pass" if context.issue_repository else "fail",
+            context.issue_repository or "unresolved",
+        )
+    )
+    checks.append(
+        _doctor_check(
+            "push-repository",
+            "pass" if context.push_repository else "fail",
+            context.push_repository or "unresolved",
+        )
+    )
+
+    metadata: Optional[Dict[str, Any]] = None
+    metadata_error: Optional[RepoError] = None
+    if context.provider == "github" and context.issue_repository and context.signed_in:
+        try:
+            raw = runner.api("GET", f"/repos/{context.issue_repository}")
+            metadata = raw if isinstance(raw, dict) else None
+        except RepoError as error:
+            metadata_error = error
+    if metadata is not None:
+        checks.append(
+            _doctor_check("visibility", "pass", str(metadata.get("visibility") or "unknown"))
+        )
+    else:
+        checks.append(
+            _doctor_check(
+                "visibility",
+                "warn",
+                metadata_error.message if metadata_error else "not readable",
+            )
+        )
+    permissions = (metadata or {}).get("permissions") or {}
+    if metadata is not None:
+        readable = bool(permissions.get("pull"))
+        checks.append(
+            _doctor_check(
+                "issue-permission",
+                "pass" if readable else "fail",
+                "read" if readable else "no read permission",
+            )
+        )
+    else:
+        checks.append(_doctor_check("issue-permission", "warn", "not readable"))
+
+    labels = context.labels_config
+    if labels and context.provider == "github" and context.signed_in:
+        try:
+            available = _list_labels(context)
+        except RepoError as error:
+            available = None
+            label_error = error
+        else:
+            label_error = None
+        for key, value in labels.items():
+            if not isinstance(value, str) or not value:
+                continue
+            if available is None:
+                checks.append(_doctor_check(f"label:{value}", "warn", str(label_error)))
+            elif value in available:
+                checks.append(_doctor_check(f"label:{value}", "pass", "present"))
+            else:
+                checks.append(_doctor_check(f"label:{value}", "warn", "missing"))
+
+    probe = None
+    if context.provider == "github" and context.issue_repository and context.signed_in:
+        try:
+            issues = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/issues",
+                params={"per_page": 1, "state": "all"},
+            )
+            if isinstance(issues, list) and issues:
+                probe = runner.api(
+                    "GET",
+                    f"/repos/{context.issue_repository}/issues/{issues[0].get('number')}",
+                )
+        except RepoError:
+            probe = None
+    if isinstance(probe, dict) and "sub_issues_summary" in probe:
+        checks.append(_doctor_check("sub-issues", "pass", "supported"))
+    else:
+        checks.append(_doctor_check("sub-issues", "warn", "not probeable"))
+    if isinstance(probe, dict) and ("pinned_comment" in probe or "isPinned" in probe):
+        checks.append(_doctor_check("pin", "pass", "supported"))
+    else:
+        checks.append(_doctor_check("pin", "warn", "not probeable"))
+
+    branch = context.branch or "main"
+    if context.provider == "github" and context.issue_repository and context.signed_in:
+        try:
+            rules = runner.api(
+                "GET", f"/repos/{context.issue_repository}/rules/branches/{branch}"
+            )
+            checks.append(_doctor_check("branch-rules", "pass", f"{len(rules or [])} rule(s)"))
+        except RepoError as error:
+            checks.append(_doctor_check("branch-rules", "warn", f"{error.code}: {error.message}"))
+    else:
+        checks.append(_doctor_check("branch-rules", "warn", "not readable"))
+
+    if not context.config_present:
+        checks.append(
+            _doctor_check(
+                "repo-config",
+                "warn",
+                context.config_error or "config-missing: codeops/codeops.json not found",
+            )
+        )
+    elif context.config_error:
+        checks.append(_doctor_check("repo-config", "fail", context.config_error))
+    else:
+        config = dict(context.config or {})
+        has_repo = "repo" in config
+        config.pop("repo", None)
+        errors = validate_config(config)
+        if errors:
+            checks.append(_doctor_check("repo-config", "fail", "; ".join(errors)))
+        elif has_repo:
+            checks.append(
+                _doctor_check(
+                    "repo-config",
+                    "warn",
+                    "the repo section is a setup-repo extension and is not schema-checked",
+                )
+            )
+        else:
+            checks.append(_doctor_check("repo-config", "pass", "valid"))
+    return {"checks": checks}
+
+
+def _list_labels(context: Context) -> List[str]:
+    """Return every label name in the issue repository, paginating fully."""
+    runner = Runner(context.settings, context)
+    names: List[str] = []
+    page = 1
+    while True:
+        raw = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/labels",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        if not isinstance(raw, list):
+            raise RepoError("cli-error", "malformed label listing")
+        for item in raw:
+            if isinstance(item, dict) and item.get("name"):
+                names.append(item["name"])
+        if len(raw) < PER_PAGE:
+            break
+        page += 1
+    return names
+
+
+def _version_tuple(value: str) -> Tuple[int, int, int]:
+    """Parse a dotted version into a comparable tuple."""
+    match = VERSION_RE.search(value)
+    if not match:
+        return (0, 0, 0)
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+
+
+def command_scrub(context: Context, payload_path: str) -> Dict[str, Any]:
+    """Scrub a draft payload without sending it anywhere."""
+    payload = _load_payload(payload_path, allow_any=True)
+    if isinstance(payload, str) and len(payload) > MAX_SCRUB_CHARS:
+        raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
+    redacted, matches = scrub_value(payload, context.settings.root)
+    return {"payload": redacted, "matches": matches, "scrubbed": bool(matches)}
+
+
+def command_issue_ref(context: Context, number: int) -> Dict[str, Any]:
+    """Return the commit reference for an issue number.
+
+    A fork's commit message references the issue where it lives, so a
+    cross-repository reference names the issue repository, not the push fork.
+    """
+    if (
+        context.issue_repository
+        and context.push_repository
+        and context.issue_repository != context.push_repository
+    ):
+        return {"ref": f"{context.issue_repository}#{number}"}
+    return {"ref": f"#{number}"}
+
+
+def command_issue_get(context: Context, number: int, full: bool) -> Dict[str, Any]:
+    """Read one issue and its comments."""
+    runner = Runner(context.settings, context)
+    raw = _issue_by_number(context, number)
+    issue = map_issue(raw)
+    comment_cap = FULL_COMMENT_CAP if full else DEFAULT_COMMENT_CAP
+    comments: List[Dict[str, Any]] = []
+    truncated = False
+    page = 1
+    while True:
+        batch = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/issues/{number}/comments",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed comment listing")
+        comments.extend(map_comment(item) for item in batch if isinstance(item, dict))
+        if len(comments) > comment_cap:
+            comments = comments[:comment_cap]
+            truncated = True
+            break
+        if len(batch) < PER_PAGE:
+            break
+        if page * PER_PAGE >= comment_cap:
+            truncated = True
+            break
+        page += 1
+    return {"issue": issue, "comments": comments, "truncated": truncated}
+
+
+def command_issue_list(
+    context: Context,
+    *,
+    labels: Optional[List[str]],
+    state: str,
+    page: Optional[int],
+    full: bool,
+) -> Dict[str, Any]:
+    """List issues with the published display caps."""
+    cap = FULL_LIST_CAP if full else DEFAULT_LIST_CAP
+    body_limit = FULL_BODY_SLICE if full else DEFAULT_BODY_SLICE
+    items, truncated = list_issues(
+        context, labels=labels, state=state, page=page, cap=cap, scan_all=False
+    )
+    for item in items:
+        if len(item.get("body") or "") > body_limit:
+            item["body"] = item["body"][:body_limit]
+            truncated = True
+    return {"items": items, "truncated": truncated}
+
+
+def command_issue_search(context: Context, title: str) -> Dict[str, Any]:
+    """Search open and closed issues by normalized local title matching."""
+    scrubbed, _ = scrub_text(title, context.settings.root)
+    needle = normalize_title(scrubbed)
+    items, truncated = list_issues(context, state="all", cap=DEFAULT_LIST_CAP)
+    matched = [item for item in items if needle in normalize_title(item.get("title") or "")]
+    return {"items": matched, "truncated": truncated}
+
+
+def command_issue_find(context: Context, payload_path: str) -> Dict[str, Any]:
+    """Look up an issue by the fingerprint of a payload identity."""
+    payload = _load_payload(payload_path)
+    _require_fields(payload, ("kind", "title"), ("kind", "title", "path"))
+    kind = _bounded_string(payload, "kind", 32)
+    if kind not in KINDS:
+        raise RepoError("invalid-input", f"kind must be one of {', '.join(KINDS)}")
+    title = _bounded_string(payload, "title", MAX_TITLE)
+    path = _bounded_string(payload, "path", 512, required=False) or "-"
+    scrubbed_title, _ = scrub_text(title, context.settings.root)
+    scrubbed_path, _ = scrub_text(path, context.settings.root)
+    value = fingerprint(kind, scrubbed_title, scrubbed_path)
+    match = _lookup_by_fingerprint(context, value)
+    return {"match": match}
+
+
+def _resolve_create_labels(
+    context: Context, kind: str, requested: List[str]
+) -> List[str]:
+    """Resolve the kind, provenance, and explicit labels for a create request."""
+    labels = context.labels_config
+    resolved: List[str] = []
+    for candidate in (labels.get(kind), labels.get("provenance"), *requested):
+        if isinstance(candidate, str) and candidate and candidate not in resolved:
+            resolved.append(candidate)
+    return resolved
+
+
+def command_issue_create(context: Context, payload_path: str, capture: bool) -> Dict[str, Any]:
+    """Create an issue idempotently from a payload."""
+    if capture:
+        require_capture(context)
+    payload = _load_payload(payload_path)
+    _require_fields(
+        payload, ("title", "body", "kind"), ("title", "body", "kind", "path", "labels")
+    )
+    kind = _bounded_string(payload, "kind", 32)
+    if kind not in KINDS:
+        raise RepoError("invalid-input", f"kind must be one of {', '.join(KINDS)}")
+    title = _bounded_string(payload, "title", MAX_TITLE)
+    body = _bounded_string(payload, "body", MAX_BODY)
+    path = _bounded_string(payload, "path", 512, required=False) or "-"
+    requested = payload.get("labels", [])
+    if not isinstance(requested, list) or any(not isinstance(item, str) for item in requested):
+        raise RepoError("invalid-input", "payload field labels must be a list of strings")
+    if len(requested) > 50 or any(len(item) > 50 for item in requested):
+        raise RepoError("invalid-input", "payload labels exceed the 50-item or 50-character bound")
+    scrubbed_title, _ = scrub_text(title, context.settings.root)
+    scrubbed_body, _ = scrub_text(body, context.settings.root)
+    scrubbed_path, _ = scrub_text(path, context.settings.root)
+    value = fingerprint(kind, scrubbed_title, scrubbed_path)
+    existing = _lookup_by_fingerprint(context, value)
+    if existing is not None:
+        return {"created": False, "match": existing}
+
+    runner = Runner(context.settings, context)
+    resolved_labels = _resolve_create_labels(context, kind, requested)
+    final_body = body_with_fingerprint(scrubbed_body, value)
+    descriptor, body_path = tempfile.mkstemp(prefix="codeops-repo-body-", suffix=".md")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(final_body)
+        args = ["issue", "create", "--title", scrubbed_title, "--body-file", body_path]
+        for label in resolved_labels:
+            args.extend(["--label", label])
+        output = runner.gh(args, mutation=True)
+    finally:
+        try:
+            os.unlink(body_path)
+        except OSError:
+            pass
+    line = ""
+    match = None
+    for line in reversed(output.splitlines()):
+        match = re.search(r"/issues/(\d+)\s*$", line.strip())
+        if match:
+            break
+    if not match:
+        raise RepoError("cli-error", "the create response did not contain an issue URL")
+    number = int(match.group(1))
+    result: Dict[str, Any] = {
+        "created": True,
+        "number": number,
+        "url": line.strip(),
+    }
+    if resolved_labels:
+        raw = _issue_by_number(context, number)
+        actual = set(map_issue(raw).get("labels") or [])
+        dropped = [label for label in resolved_labels if label not in actual]
+        result["labelsDropped"] = dropped
+        result["labelsApplied"] = not dropped
+        if dropped:
+            context.warnings.append(
+                "the issue was created without these labels: " + ", ".join(dropped)
+            )
+        elif not actual.issuperset(resolved_labels):
+            raise RepoError(
+                "cli-error", f"label read-back mismatch on issue #{number}"
+            )
+    return result
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for every supported command."""
+    parser = argparse.ArgumentParser(
+        prog="codeops_repo.py",
+        description="Provider-neutral repository adapter.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("detect", help="report provider, repositories, and CLI state")
+
+    doctor = commands.add_parser("doctor", help="report integration health")
+    doctor.add_argument("--format", choices=("json", "table"), default="json")
+
+    issue = commands.add_parser("issue", help="issue operations")
+    issue_commands = issue.add_subparsers(dest="issue_command", required=True)
+
+    get = issue_commands.add_parser("get", help="read one issue and its comments")
+    get.add_argument("number")
+    get.add_argument("--full", action="store_true")
+
+    listing = issue_commands.add_parser("list", help="list issues")
+    listing.add_argument("--label", action="append", default=[])
+    listing.add_argument("--state", choices=("open", "closed", "all"), default="all")
+    listing.add_argument("--page", type=int)
+    listing.add_argument("--full", action="store_true")
+
+    search = issue_commands.add_parser("search", help="search issue titles")
+    search.add_argument("--title", required=True)
+
+    find = issue_commands.add_parser("find", help="find an issue by fingerprint")
+    find.add_argument("--payload", required=True)
+
+    create = issue_commands.add_parser("create", help="create an issue idempotently")
+    create.add_argument("--payload", required=True)
+    create.add_argument("--capture", action="store_true")
+
+    ref = issue_commands.add_parser("ref", help="render a commit reference")
+    ref.add_argument("number")
+
+    scrub = commands.add_parser("scrub", help="scrub a draft payload")
+    scrub.add_argument("--payload", required=True)
+
+    return parser
+
+
+def run_command(context: Context, args: argparse.Namespace) -> Any:
+    """Dispatch one parsed command to its handler."""
+    if args.command == "detect":
+        return command_detect(context)
+    if args.command == "doctor":
+        result = command_doctor(context)
+        if args.format == "table":
+            rows = ["Check | Status | Detail"]
+            rows.append("--- | --- | ---")
+            rows.extend(
+                f"{check['name']} | {check['status']} | {check['detail']}"
+                for check in result["checks"]
+            )
+            result["table"] = "\n".join(rows)
+        return result
+    if args.command == "scrub":
+        return command_scrub(context, args.payload)
+    if args.command == "issue":
+        if args.issue_command == "get":
+            require_provider(context)
+            return command_issue_get(context, _positive_int(args.number, "issue number"), args.full)
+        if args.issue_command == "list":
+            require_provider(context)
+            page = args.page
+            if page is not None and page <= 0:
+                raise RepoError("invalid-input", "--page must be a positive integer")
+            return command_issue_list(
+                context, labels=args.label, state=args.state, page=page, full=args.full
+            )
+        if args.issue_command == "search":
+            require_provider(context)
+            return command_issue_search(context, args.title)
+        if args.issue_command == "find":
+            require_provider(context)
+            return command_issue_find(context, args.payload)
+        if args.issue_command == "create":
+            require_provider(context)
+            return command_issue_create(context, args.payload, args.capture)
+        if args.issue_command == "ref":
+            require_provider(context)
+            return command_issue_ref(context, _positive_int(args.number, "issue number"))
+    raise RepoError("invalid-input", "unknown command")
+
+
+def _extract_globals(argv: List[str]) -> Tuple[Optional[str], bool, List[str], Optional[str]]:
+    """Remove the global options from anywhere in the argument list.
+
+    Returns the root value, the test-clock flag, the remaining arguments, and an
+    optional usage error.
+    """
+    root = None
+    test_clock = False
+    remaining: List[str] = []
+    index = 0
+    while index < len(argv):
+        item = argv[index]
+        if item == "--root":
+            if index + 1 >= len(argv):
+                return None, False, [], "--root requires a value"
+            root = argv[index + 1]
+            index += 2
+            continue
+        if item.startswith("--root="):
+            root = item.split("=", 1)[1]
+            index += 1
+            continue
+        if item == "--test-clock":
+            test_clock = True
+            index += 1
+            continue
+        remaining.append(item)
+        index += 1
+    return root, test_clock, remaining, None
+
+
+def _emit(
+    provider: Optional[str],
+    result: Any,
+    error: Optional[RepoError],
+    warnings: Iterable[str],
+) -> None:
+    """Print the one neutral envelope object."""
+    payload = {
+        "ok": error is None,
+        "provider": provider,
+        "result": result,
+        "error": None
+        if error is None
+        else {"code": error.code, "message": strip_credentials(error.message)},
+        "warnings": [strip_credentials(item) for item in warnings],
+    }
+    print(json.dumps(payload, ensure_ascii=False))
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """Parse and execute one command, printing the neutral envelope."""
+    argv = sys.argv[1:] if argv is None else argv
+    root_text, test_clock, remaining, usage_error = _extract_globals(argv)
+    if usage_error:
+        print(f"codeops_repo.py: error: {usage_error}", file=sys.stderr)
+        return EXIT_USAGE
+    parser = build_parser()
+    args = parser.parse_args(remaining)
+    try:
+        provided = Path(root_text).expanduser() if root_text else Path.cwd()
+        settings = Settings.build(resolve_toplevel(provided), test_clock)
+    except RepoError as error:
+        _emit(None, None, error, error.warnings)
+        return error.exit_code
+
+    context: Optional[Context] = None
+    try:
+        strict = args.command not in ("detect", "doctor", "scrub")
+        context = resolve_context(settings, strict)
+        result = run_command(context, args)
+        _emit(context.provider, result, None, context.warnings)
+        return EXIT_OK
+    except RepoError as error:
+        warnings = list(context.warnings) if context else []
+        warnings.extend(error.warnings)
+        _emit(context.provider if context else None, None, error, warnings)
+        return error.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

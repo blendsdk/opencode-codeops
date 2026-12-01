@@ -1,0 +1,430 @@
+/**
+ * Implementation tests for `scripts/codeops_repo.py`.
+ *
+ * These cases cover internals and edge conditions that the specification suite
+ * intentionally leaves open: the timeout seam, the argument-list contract, host
+ * pinning on provider subcommands, the closed schema subset, result shapes, the
+ * entropy boundary, and temporary-file cleanup. They still drive the real
+ * command line against fake `gh` and `git` executables.
+ *
+ * @module codeops_repo.impl.test
+ */
+
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
+import { after, describe, it } from "node:test"
+import { fileURLToPath } from "node:url"
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const SCRIPT = join(ROOT, "scripts", "codeops_repo.py")
+const TMP_BASE = process.env.CODEOPS_TMPDIR || tmpdir()
+const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim()
+
+const fixtures = []
+
+after(() => {
+  while (fixtures.length > 0) rmSync(fixtures.pop(), { recursive: true, force: true })
+})
+
+/** Create a tracked temporary directory. */
+function tempDir(prefix) {
+  const dir = mkdtempSync(join(TMP_BASE, prefix))
+  fixtures.push(dir)
+  return dir
+}
+
+/** Create a fixture repository directory. */
+function makeRepo({ remotes = {}, config = null, branch = "main", files = {} } = {}) {
+  const repo = tempDir("codeops-repo-impl-")
+  if (config !== null) {
+    mkdirSync(join(repo, "codeops"), { recursive: true })
+    writeFileSync(join(repo, "codeops", "codeops.json"), JSON.stringify(config), "utf8")
+  }
+  for (const [path, content] of Object.entries(files)) {
+    const full = join(repo, path)
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, content, "utf8")
+  }
+  return { repo, gitState: { toplevel: repo, branch, remotes, config: {} } }
+}
+
+/** Install the fake executables and return their environment. */
+function makeBin({ gitState, ghState }) {
+  const bin = tempDir("codeops-repo-impl-bin-")
+  const env = {
+    FAKE_GIT_STATE: join(bin, "git-state.json"),
+    FAKE_GIT_LOG: join(bin, "git.log"),
+    FAKE_GH_STATE: join(bin, "gh-state.json"),
+    FAKE_GH_LOG: join(bin, "gh.log"),
+    FAKE_GH_COUNTER: join(bin, "gh.counter"),
+    GH_HOST: "",
+    GH_REPO: "",
+  }
+  writeFileSync(env.FAKE_GIT_STATE, JSON.stringify(gitState), "utf8")
+  writeFileSync(env.FAKE_GH_STATE, JSON.stringify({ version: "2.103.0", signedIn: true, ...ghState }), "utf8")
+  writeFileSync(join(bin, "git"), fakeGit(), "utf8")
+  writeFileSync(join(bin, "gh"), fakeGh(), "utf8")
+  chmodSync(join(bin, "git"), 0o755)
+  chmodSync(join(bin, "gh"), 0o755)
+  return { bin, env }
+}
+
+/** Read a JSON-lines log. */
+function readLog(path) {
+  try {
+    return readFileSync(path, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+  } catch {
+    return []
+  }
+}
+
+/** Run the adapter once. */
+function run(fixture, bin, args, extraEnv = {}) {
+  const result = spawnSync(PYTHON, [SCRIPT, ...args], {
+    cwd: fixture.repo,
+    encoding: "utf8",
+    input: "",
+    timeout: 30000,
+    env: { ...process.env, ...bin.env, ...extraEnv, PATH: `${bin.bin}:${process.env.PATH}` },
+  })
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    json: () => JSON.parse(result.stdout),
+  }
+}
+
+/** Minimal valid configuration. */
+function validConfig(extra = {}) {
+  return { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." }, ...extra }
+}
+
+/** Standard repository metadata. */
+function metadata(visibility = "private") {
+  return { visibility, permissions: { pull: true, push: true, triage: true } }
+}
+
+/** Standard fake state. */
+function githubGh(responses = {}) {
+  return {
+    responses: {
+      "api:GET /repos/org/proj": { json: metadata() },
+      "api:GET /repos/org/proj/issues": { json: [] },
+      ...responses,
+    },
+  }
+}
+
+/** The standard fork fixture. */
+function forkFixture(options = {}) {
+  return makeRepo({
+    remotes: {
+      origin: "git@github.com:me/fork.git",
+      upstream: "https://github.com/org/proj.git",
+    },
+    config: validConfig(),
+    ...options,
+  })
+}
+
+/** Source of the fake git executable. */
+function fakeGit() {
+  return `#!${PYTHON}
+import json, os, sys
+state = json.load(open(os.environ["FAKE_GIT_STATE"]))
+argv = sys.argv[1:]
+def out(text):
+    sys.stdout.write(text); sys.exit(0)
+if argv[:2] == ["rev-parse", "--show-toplevel"]:
+    out(state["toplevel"] + "\\n")
+if argv[:2] == ["rev-parse", "--abbrev-ref"]:
+    out(state.get("branch", "main") + "\\n")
+if argv[:1] == ["remote"] and argv[1:2] == ["-v"]:
+    out("".join(name + "\\t" + url + " (fetch)\\n" for name, url in state.get("remotes", {}).items()))
+if argv[:2] == ["config", "--get"]:
+    value = state.get("config", {}).get(argv[2])
+    if value is None:
+        sys.exit(1)
+    out(value + "\\n")
+sys.exit(1)
+`
+}
+
+/** Source of the fake gh executable. */
+function fakeGh() {
+  return `#!${PYTHON}
+import json, os, sys, time
+state = json.load(open(os.environ["FAKE_GH_STATE"]))
+log = os.environ.get("FAKE_GH_LOG")
+counter_path = os.environ.get("FAKE_GH_COUNTER")
+try:
+    stdin_text = sys.stdin.read()
+except Exception:
+    stdin_text = ""
+argv = sys.argv[1:]
+def record(key):
+    if log:
+        with open(log, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"argv": argv, "stdin": stdin_text, "key": key}) + "\\n")
+def api_key(argv):
+    method = "GET"; path = None; index = 0
+    while index < len(argv):
+        item = argv[index]
+        if item in ("--method", "-X"):
+            method = argv[index + 1]; index += 2; continue
+        if item.startswith("-"):
+            index += 2 if item in ("--hostname", "--input", "-f", "-F", "--jq") else 1; continue
+        if path is None:
+            path = item
+        index += 1
+    return method.upper(), path or ""
+if argv[:1] == ["--version"]:
+    record("--version"); sys.stdout.write("gh version " + state.get("version", "2.103.0") + " (2026-01-01)\\n"); sys.exit(0)
+if argv[:2] == ["auth", "status"]:
+    record("auth status")
+    sys.exit(0 if state.get("signedIn", True) else 1)
+if argv[:1] == ["api"]:
+    method, path = api_key(argv[1:])
+    key = "api:" + method + " " + path
+    base = key.split("?", 1)[0]
+    responses = state.get("responses", {})
+    chosen = base if base in responses else key
+    value = responses.get(chosen)
+    if value is None:
+        record(chosen); sys.stderr.write("gh: Not Found (HTTP 404)\\n"); sys.exit(1)
+    counter = {}
+    if counter_path and os.path.exists(counter_path):
+        try:
+            counter = json.load(open(counter_path))
+        except Exception:
+            counter = {}
+    index = counter.get(chosen, 0)
+    counter[chosen] = index + 1
+    if counter_path:
+        json.dump(counter, open(counter_path, "w", encoding="utf-8"))
+    if isinstance(value, list):
+        value = value[min(index, len(value) - 1)]
+    record(chosen)
+    if value.get("delay"):
+        time.sleep(value["delay"])
+    if value.get("json") is not None:
+        sys.stdout.write(json.dumps(value["json"]))
+    else:
+        sys.stdout.write(value.get("stdout", ""))
+    if value.get("stderr"):
+        sys.stderr.write(value["stderr"])
+    sys.exit(int(value.get("exit", 0)))
+if argv[:1] in (["issue"], ["label"]):
+    key = argv[0] + " " + (argv[1] if len(argv) > 1 else "")
+    value = state.get("responses", {}).get(key, {})
+    record(key)
+    if value.get("delay"):
+        time.sleep(value["delay"])
+    if argv[:2] == ["issue", "create"] and not value.get("stdout"):
+        sys.stdout.write("https://github.com/org/proj/issues/101\\n")
+    elif argv[:2] == ["issue", "comment"] and not value.get("stdout"):
+        sys.stdout.write("https://github.com/org/proj/issues/7#issuecomment-1\\n")
+    else:
+        sys.stdout.write(value.get("stdout", ""))
+    if value.get("stderr"):
+        sys.stderr.write(value["stderr"])
+    sys.exit(int(value.get("exit", 0)))
+record(" ".join(argv))
+sys.stderr.write("gh: Not Found (HTTP 404)\\n")
+sys.exit(1)
+`
+}
+
+describe("timeout seam", () => {
+  it("should map a timed-out read to cli-error without waiting the production timeout", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": { json: [], delay: 1 },
+      }),
+    })
+    const started = Date.now()
+    const result = run(fixture, bin, ["--test-clock", "issue", "list"], {
+      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+    })
+    const elapsed = Date.now() - started
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "cli-error")
+    assert.ok(elapsed < 5000, `read timeout took ${elapsed} ms`)
+  })
+
+  it("should map a timed-out mutation to exit 4 and timeout-unknown", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "issue create": { stdout: "https://github.com/org/proj/issues/101\n", delay: 1 },
+      }),
+    })
+    const payload = join(fixture.repo, "issue.json")
+    writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
+    const started = Date.now()
+    const result = run(fixture, bin, ["--test-clock", "issue", "create", "--payload", payload], {
+      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+    })
+    const elapsed = Date.now() - started
+    assert.equal(result.status, 4)
+    assert.equal(result.json().error.code, "timeout-unknown")
+    assert.ok(elapsed < 5000, `mutation timeout took ${elapsed} ms`)
+  })
+})
+
+describe("argument lists and host pinning", () => {
+  it("should pass a shell-metacharacter title as one literal argument", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const payload = join(fixture.repo, "issue.json")
+    writeFileSync(
+      payload,
+      JSON.stringify({ title: "$(rm -rf ~)", body: "B", kind: "bug" }),
+      "utf8",
+    )
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload])
+    assert.equal(result.status, 0)
+    const create = readLog(bin.env.FAKE_GH_LOG).find((entry) => entry.key === "issue create")
+    assert.ok(create)
+    const index = create.argv.indexOf("--title")
+    assert.ok(index >= 0)
+    assert.equal(create.argv[index + 1], "$(rm -rf ~)")
+    assert.equal(create.argv.includes("$(rm -rf ~)"), true)
+  })
+
+  it("should pin an enterprise host on the provider subcommand target", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@ghe.acme.test:org/proj.git" },
+      config: validConfig({ repo: { provider: "github", host: "ghe.acme.test", enabled: true } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const payload = join(fixture.repo, "issue.json")
+    writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload])
+    assert.equal(result.status, 0)
+    const create = readLog(bin.env.FAKE_GH_LOG).find((entry) => entry.key === "issue create")
+    const index = create.argv.indexOf("-R")
+    assert.ok(index >= 0)
+    assert.equal(create.argv[index + 1], "ghe.acme.test/org/proj")
+  })
+
+  it("should leave no body file behind after a create", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const scratch = tempDir("codeops-repo-tmp-")
+    const payload = join(fixture.repo, "issue.json")
+    writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
+    const result = run(fixture, bin, ["issue", "create", "--payload", payload], { TMPDIR: scratch })
+    assert.equal(result.status, 0)
+    assert.deepEqual(readdirSync(scratch), [])
+  })
+})
+
+describe("schema subset and result shapes", () => {
+  it("should fail a config that misses a nested required key", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: { schema: 1, mode: "strict", artifacts: { layout: "flat" } },
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const body = run(fixture, bin, ["doctor"]).json()
+    const row = body.result.checks.find((check) => check.name === "repo-config")
+    assert.equal(row.status, "fail")
+    assert.match(row.detail, /root/)
+  })
+
+  it("should fail a config with a wrong nested type", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: validConfig({ quality: { independentReview: "yes" } }),
+    })
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const body = run(fixture, bin, ["doctor"]).json()
+    const row = body.result.checks.find((check) => check.name === "repo-config")
+    assert.equal(row.status, "fail")
+    assert.match(row.detail, /independentReview/)
+  })
+
+  it("should publish exactly the documented issue item fields", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [
+            {
+              number: 7,
+              state: "open",
+              state_reason: null,
+              title: "T",
+              body: "B",
+              user: { login: "alice" },
+              author_association: "CONTRIBUTOR",
+              labels: [{ name: "bug" }],
+              html_url: "https://github.com/org/proj/issues/7",
+              created_at: "2026-01-01T00:00:00Z",
+              updated_at: "2026-01-02T00:00:00Z",
+            },
+          ],
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["issue", "list"])
+    assert.equal(result.status, 0)
+    const item = result.json().result.items[0]
+    assert.deepEqual(Object.keys(item).sort(), [
+      "author",
+      "authorAssociation",
+      "body",
+      "createdAt",
+      "external",
+      "labels",
+      "number",
+      "state",
+      "stateReason",
+      "title",
+      "updatedAt",
+      "url",
+    ])
+    assert.equal(item.external, true)
+  })
+})
+
+describe("scrub boundary", () => {
+  /** Scrub one payload. */
+  function scrub(fixture, bin, payload) {
+    const file = join(fixture.repo, "scrub.json")
+    writeFileSync(file, JSON.stringify(payload), "utf8")
+    return run(fixture, bin, ["scrub", "--payload", file]).json()
+  }
+
+  it("should keep a 31-character token and redact a 32-character token", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const short = "Zx9Q2wEr7Ty1Up3As5Df7Gh9Jk2Lm4N"
+    const long = "Zx9Q2wEr7Ty1Up3As5Df7Gh9Jk2Lm4Np"
+    assert.equal(scrub(fixture, bin, short).result.scrubbed, false)
+    const redacted = scrub(fixture, bin, long)
+    assert.equal(redacted.result.scrubbed, true)
+    assert.match(redacted.result.payload, /\[REDACTED:high-entropy\]/)
+  })
+
+  it("should not redact a low-entropy long word", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const word = "zz".repeat(32)
+    assert.equal(scrub(fixture, bin, word).result.scrubbed, false)
+  })
+})
