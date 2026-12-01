@@ -11,6 +11,8 @@
 | SA-007 | 1 | MINOR | payload-bound | fixed |
 | SA-008 | 1 | MINOR | scrub/location | fixed |
 | SA-009 | 1 | MINOR | fingerprint/unicode | fixed |
+| SA-010 | 1 | MINOR | scrub/offsets | fixed |
+| SA-011 | 1 | MINOR | scrub/quoted-value | fixed |
 | RV-001 | 1 | MAJOR | error-mapping | fixed |
 | RV-002 | 1 | MAJOR | error-mapping | fixed |
 | RV-003 | 1 | MAJOR | scrub/vocabulary | fixed |

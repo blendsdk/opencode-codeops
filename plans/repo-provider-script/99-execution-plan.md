@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 17:54
-> **Progress**: 18/37 tasks (49%)
+> **Last Updated**: 2026-12-01 18:17
+> **Progress**: 26/37 tasks (70%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -158,26 +158,26 @@ reconciliation, create-lookup union, link/reopen.
 **Reference**: 07 ST-23 … ST-30 · 03-03
 **Objective**: Pin the pipeline commands, required checks, caps, and watch timeout.
 
-- [ ] 3.1.1 [spec-author] Write specification tests ST-23 … ST-30 — `scripts/codeops_repo.spec.test.mjs`
-- [ ] 3.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail
+- [x] 3.1.1 [spec-author] Write specification tests ST-23 … ST-30 — `scripts/codeops_repo.spec.test.mjs` ✅ (completed: 2026-12-01 18:08)
+- [x] 3.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail ✅ (completed: 2026-12-01 18:08)
 
 ### Step 3.2: Implementation
 
 **Reference**: 03-03 · AR #18–#20, #31
 **Objective**: Pipelines and required-check evaluation.
 
-- [ ] 3.2.1 `pipeline list/status/watch/logs`, the run-status mapping, the watch clock/timeout, the caps — `scripts/codeops_repo.py`
-- [ ] 3.2.2 Required checks: branch resolution (PR base/head/push default), `base.repo` pinning to the issue repository, rules/protection contexts, check-runs/statuses/jobs, `required` tri-state, absent-required pending — `scripts/codeops_repo.py`
-- [ ] 3.2.3 Caps and truncation; the allowlist additions (`check-runs`, `status`, `pulls`, `branches-where-head`, `workflows`) — `scripts/codeops_repo.py`
-- [ ] 3.2.4 Green phase: ST-23 … ST-30 pass
+- [x] 3.2.1 `pipeline list/status/watch/logs`, the run-status mapping, the watch clock/timeout, the caps — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:14)
+- [x] 3.2.2 Required checks: branch resolution (PR base/head/push default), `base.repo` pinning to the issue repository, rules/protection contexts, check-runs/statuses/jobs, `required` tri-state, absent-required pending — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:14)
+- [x] 3.2.3 Caps and truncation; the allowlist additions (`check-runs`, `status`, `pulls`, `branches-where-head`, `workflows`) — `scripts/codeops_repo.py` ✅ (completed: 2026-12-01 18:14)
+- [x] 3.2.4 Green phase: ST-23 … ST-30 pass ✅ (completed: 2026-12-01 18:14)
 
 ### Step 3.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-03
 **Objective**: Required-set shapes, PR/head branch endpoints, base branch rules, caps, watch clock.
 
-- [ ] 3.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
-- [ ] 3.3.2 Phase gate verification
+- [x] 3.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-01 18:14)
+- [x] 3.3.2 Phase gate verification ✅ (completed: 2026-12-01 18:17)
 
 **Deliverables**:
 - [ ] Pipelines and required checks in `scripts/codeops_repo.py`

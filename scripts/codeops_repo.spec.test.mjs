@@ -16,7 +16,16 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { after, describe, it } from "node:test"
@@ -159,9 +168,15 @@ function run(fixture, bin, args, { cwd, noGh = false } = {}) {
   }
 }
 
-/** Minimal configuration that satisfies the committed schema. */
+/** Minimal configuration that satisfies the committed schema and enables integration. */
 function validConfig(extra = {}) {
-  return { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." }, ...extra }
+  return {
+    schema: 1,
+    mode: "strict",
+    artifacts: { layout: "flat", root: "." },
+    repo: { enabled: true },
+    ...extra,
+  }
 }
 
 /** Repository metadata used by the visibility and permission checks. */
@@ -937,7 +952,10 @@ describe("doctor", () => {
   })
 
   it("should warn when a valid configuration has no repo section", () => {
-    const fixture = makeRepo({ remotes: { origin: "git@github.com:org/proj.git" }, config: validConfig() })
+    const fixture = makeRepo({
+      remotes: { origin: "git@github.com:org/proj.git" },
+      config: { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." } },
+    })
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const body = run(fixture, bin, ["doctor"]).json()
     const row = body.result.checks.find((check) => check.name === "repo-config")
@@ -1175,6 +1193,24 @@ describe("scrubbing", () => {
     const second = body.result.matches.find((match) => match.type === "high-entropy")
     const [, start, end] = second.location.match(/:(\d+)-(\d+)$/).map(Number)
     assert.equal(text.slice(start, end), token)
+  })
+
+  it("should map offsets correctly when an earlier rule edits later text", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const text = "log: /home/alice/project/log.txt token=abcd1234"
+    const body = scrub(fixture, bin, text)
+    const credential = body.result.matches.find((match) => match.type === "credential")
+    const [, start, end] = credential.location.match(/:(\d+)-(\d+)$/).map(Number)
+    assert.equal(text.slice(start, end), "abcd1234")
+  })
+
+  it("should redact a quoted value that contains escaped quotes", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const body = scrub(fixture, bin, '{"password":"my\\"secret\\"value"}')
+    assert.equal(body.result.payload.includes("secret"), false)
+    assert.match(body.result.payload, /\[REDACTED:credential\]/)
   })
 
   it("should mark a payload scrubbed when only URL credentials were removed", () => {
@@ -1898,5 +1934,284 @@ describe("labels, advisories, and identifiers", () => {
     assert.equal(/shell\s*=\s*True/.test(source), false)
     assert.equal(/\bos\.system\s*\(/.test(source), false)
     assert.equal(/\bos\.popen\s*\(/.test(source), false)
+  })
+})
+
+describe("pipelines, required checks, caps, and logs", () => {
+  it("should map the six run states and warn on skipped, neutral, and stale", () => {
+    const fixture = forkFixture()
+    const runs = [
+      runFixture({ id: 1, name: "timed", conclusion: "timed_out" }),
+      runFixture({ id: 2, name: "action", conclusion: "action_required" }),
+      runFixture({ id: 3, name: "skipped", conclusion: "skipped" }),
+      runFixture({ id: 4, name: "neutral", conclusion: "neutral" }),
+      runFixture({ id: 5, name: "stale", conclusion: "stale" }),
+      runFixture({ id: 6, name: "queued", status: "queued", conclusion: null }),
+    ]
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": { json: { total_count: 6, workflow_runs: runs } },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "list", "--commit", "abc1234"]).json()
+    assert.deepEqual(
+      result.result.runs.map((item) => item.status),
+      ["failure", "failure", "success", "success", "none", "queued"],
+    )
+    assert.match(result.warnings.join("\n"), /skipped/)
+    assert.match(result.warnings.join("\n"), /stale/)
+  })
+
+  it("should distinguish unknown, all, and an absent required context", () => {
+    const fixture = forkFixture()
+    const runs = { json: { total_count: 1, workflow_runs: [runFixture({ id: 1, name: "ci/other" })] } }
+    const unknownBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": runs,
+        "api:GET /repos/org/proj/rules/branches/main": fail("gh: HTTP 403: Resource not accessible"),
+        "api:GET /repos/org/proj/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+      }),
+    })
+    const unknown = run(fixture, unknownBin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(unknown.result.required, "unknown")
+    assert.equal(unknown.result.state, "success")
+
+    const allBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": runs,
+        "api:GET /repos/org/proj/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+      }),
+    })
+    const all = run(fixture, allBin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(all.result.required, "all")
+
+    const rule = {
+      json: [
+        {
+          type: "required_status_checks",
+          parameters: { required_status_checks: [{ context: "ci/test" }] },
+        },
+      ],
+    }
+    const missingBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": runs,
+        "api:GET /repos/org/proj/rules/branches/main": rule,
+        "api:GET /repos/org/proj/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+      }),
+    })
+    const missing = run(fixture, missingBin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(missing.result.required, "rules")
+    assert.equal(missing.result.state, "none")
+    const synthetic = missing.result.runs.find((item) => item.name === "ci/test")
+    assert.equal(synthetic.status, "none")
+    assert.equal(synthetic.required, true)
+    assert.match(missing.warnings.join("\n"), /ci\/test/)
+
+    const bothRule = {
+      json: [
+        {
+          type: "required_status_checks",
+          parameters: {
+            required_status_checks: [{ context: "ci/test" }, { context: "ci/ok" }],
+          },
+        },
+      ],
+    }
+    const bothRuns = {
+      json: { total_count: 1, workflow_runs: [runFixture({ id: 2, name: "ci/ok" })] },
+    }
+    const bothBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": bothRuns,
+        "api:GET /repos/org/proj/rules/branches/main": bothRule,
+        "api:GET /repos/org/proj/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+      }),
+    })
+    const both = run(fixture, bothBin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(both.result.state, "none")
+  })
+
+  it("should use the pull-request base branch and reject a third repository", () => {
+    const fixture = forkFixture()
+    const rule = (context) => ({
+      json: [
+        { type: "required_status_checks", parameters: { required_status_checks: [{ context }] } },
+      ],
+    })
+    const responses = {
+      "api:GET /repos/org/proj/commits/abc1234/pulls": {
+        json: [
+          { base: { ref: "develop", repo: { full_name: "org/proj" } } },
+          { base: { ref: "main", repo: { full_name: "evil/fork" } } },
+        ],
+      },
+      "api:GET /repos/org/proj/rules/branches/develop": rule("ci/base"),
+      "api:GET /repos/org/proj/rules/branches/main": rule("ci/head"),
+      "api:GET /repos/org/proj/branches/develop/protection": fail("gh: HTTP 404: Not Found"),
+      "api:GET /repos/org/proj/actions/runs": {
+        json: {
+          total_count: 2,
+          workflow_runs: [
+            runFixture({ id: 1, name: "ci/base" }),
+            runFixture({ id: 2, name: "ci/head" }),
+          ],
+        },
+      },
+    }
+    const bin = makeBin({ gitState: fixture.gitState, ghState: pipelineGh(responses) })
+    const result = run(fixture, bin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(result.result.required, "rules")
+    assert.equal(result.result.runs.find((item) => item.name === "ci/base").required, true)
+    assert.equal(result.result.runs.find((item) => item.name === "ci/head").required, false)
+    assert.equal(
+      bin.ghLog().some((entry) => entry.request.includes("/rules/branches/develop")),
+      true,
+    )
+
+    const thirdBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/commits/abc1234/pulls": {
+          json: [{ base: { ref: "main", repo: { full_name: "evil/fork" } } }],
+        },
+        "api:GET /repos/org/proj/commits/abc1234/branches-where-head": {
+          json: [{ name: "feature/x" }],
+        },
+        "api:GET /repos/org/proj/rules/branches/feature%2Fx": rule("ci/feature"),
+        "api:GET /repos/org/proj/branches/feature%2Fx/protection": fail("gh: HTTP 404: Not Found"),
+        "api:GET /repos/org/proj/actions/runs": {
+          json: { total_count: 1, workflow_runs: [runFixture({ id: 3, name: "ci/feature" })] },
+        },
+      }),
+    })
+    const third = run(fixture, thirdBin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(third.result.required, "rules")
+    assert.equal(third.result.runs.find((item) => item.name === "ci/feature").required, true)
+  })
+
+  it("should time out a watch with partial statuses", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": {
+          json: {
+            total_count: 1,
+            workflow_runs: [runFixture({ id: 9, name: "ci/long", status: "in_progress", conclusion: null })],
+          },
+        },
+      }),
+    })
+    const started = Date.now()
+    const result = run(
+      fixture,
+      bin,
+      ["--test-clock", "pipeline", "watch", "--commit", "abc1234", "--timeout", "1"],
+      { CODEOPS_REPO_TEST_TIMEOUT: "0.1" },
+    )
+    const elapsed = Date.now() - started
+    assert.equal(result.status, 0)
+    assert.equal(result.json().ok, true)
+    assert.equal(result.json().result.state, "timed-out")
+    assert.ok(elapsed < 5000, `watch took ${elapsed} ms`)
+    assert.match(result.json().warnings.join("\n"), /timed out|timeout/i)
+  })
+
+  it("should cap the run listing at 200", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": {
+          json: {
+            total_count: 300,
+            workflow_runs: Array.from({ length: 300 }, (_, index) =>
+              runFixture({ id: index + 1, name: `run-${index}` }),
+            ),
+          },
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "list", "--commit", "abc1234"]).json().result
+    assert.equal(result.runs.length, 200)
+    assert.equal(result.truncated, true)
+  })
+
+  it("should sanitize and cap failed job logs", () => {
+    const fixture = forkFixture()
+    const scratch = tempDir("codeops-repo-logs-")
+    const token = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    const responses = {
+      "api:GET /repos/org/proj/actions/runs/55/jobs": {
+        json: {
+          total_count: 25,
+          jobs: Array.from({ length: 25 }, (_, index) =>
+            jobFixture({ id: index + 1, name: `job-${index}` }),
+          ),
+        },
+      },
+    }
+    for (let index = 1; index <= 25; index += 1) {
+      const lines = Array.from({ length: 5000 }, (_, n) => `line ${n}`)
+      if (index === 1) lines.push(`token ${token}`)
+      responses[`api:GET /repos/org/proj/actions/jobs/${index}/logs`] = {
+        stdout: lines.join("\n") + "\n",
+      }
+    }
+    const bin = makeBin({ gitState: fixture.gitState, ghState: pipelineGh(responses) })
+    const result = run(fixture, bin, ["pipeline", "logs", "55", "--failed"], {
+      CODEOPS_TMPDIR: scratch,
+    }).json()
+    assert.equal(result.result.jobs.length, 20)
+    assert.equal(result.result.truncated, true)
+    const total = result.result.jobs.reduce((sum, job) => sum + job.lines.length, 0)
+    assert.equal(total, 2000)
+    assert.ok(result.result.secretTypes.includes("github-token"))
+    const full = readFileSync(result.result.fullLogPath, "utf8")
+    assert.equal(full.includes(token), false)
+    assert.equal(statSync(result.result.fullLogPath).mode & 0o777, 0o600)
+    assert.ok(statSync(result.result.fullLogPath).size <= 5 * 1024 * 1024)
+  })
+
+  it("should concatenate zip entries in lexical order", () => {
+    const fixture = forkFixture()
+    const scratch = tempDir("codeops-repo-zip-")
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs/56/jobs": {
+          json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job-zip" })] },
+        },
+        "api:GET /repos/org/proj/actions/jobs/1/logs": { base64: SAMPLE_ZIP },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "logs", "56", "--failed"], {
+      CODEOPS_TMPDIR: scratch,
+    }).json()
+    const full = readFileSync(result.result.fullLogPath, "utf8")
+    assert.match(full, /=== a\.txt ===/)
+    assert.match(full, /=== b\.txt ===/)
+    assert.ok(full.indexOf("=== a.txt ===") < full.indexOf("=== b.txt ==="))
+  })
+
+  it("should map a pipeline read timeout to cli-error", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/org/proj/actions/runs": { json: { workflow_runs: [] }, delay: 1 },
+      }),
+    })
+    const result = run(fixture, bin, ["--test-clock", "pipeline", "list", "--commit", "abc1234"], {
+      CODEOPS_REPO_TEST_TIMEOUT: "0.1",
+    })
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "cli-error")
   })
 })

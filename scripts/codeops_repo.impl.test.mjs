@@ -13,7 +13,16 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { after, describe, it } from "node:test"
@@ -104,14 +113,25 @@ function run(fixture, bin, args, extraEnv = {}) {
   }
 }
 
-/** Minimal valid configuration. */
+/** Minimal valid configuration with integration enabled. */
 function validConfig(extra = {}) {
-  return { schema: 1, mode: "strict", artifacts: { layout: "flat", root: "." }, ...extra }
+  return {
+    schema: 1,
+    mode: "strict",
+    artifacts: { layout: "flat", root: "." },
+    repo: { enabled: true },
+    ...extra,
+  }
 }
 
 /** Standard repository metadata. */
 function metadata(visibility = "private") {
   return { visibility, permissions: { pull: true, push: true, triage: true } }
+}
+
+/** Build one workflow-job object. */
+function jobFixture({ id, name, conclusion = "failure" }) {
+  return { id, name, status: "completed", conclusion }
 }
 
 /** Standard fake state. */
@@ -507,6 +527,50 @@ except module.RepoError as error:
     const result = spawnSync(PYTHON, ["-c", script], { encoding: "utf8", timeout: 30000 })
     assert.equal(result.status, 0, result.stderr)
     assert.equal(result.stdout.trim(), "invalid-input")
+  })
+})
+
+describe("log safety bounds", () => {
+  it("should refuse an unterminated private key and write no file", () => {
+    const fixture = forkFixture()
+    const scratch = tempDir("codeops-repo-unsafe-")
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/actions/runs/60/jobs": {
+          json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job" })] },
+        },
+        "api:GET /repos/org/proj/actions/jobs/1/logs": {
+          stdout: "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n",
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "logs", "60", "--failed"], {
+      CODEOPS_TMPDIR: scratch,
+    })
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "cli-error")
+    assert.deepEqual(readdirSync(scratch), [])
+  })
+
+  it("should cap the full-log file at five megabytes", () => {
+    const fixture = forkFixture()
+    const scratch = tempDir("codeops-repo-biglog-")
+    const log = Array.from({ length: 200000 }, (_, index) => `line ${index} padding padding`).join("\n")
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/actions/runs/61/jobs": {
+          json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job" })] },
+        },
+        "api:GET /repos/org/proj/actions/jobs/1/logs": { stdout: log },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "logs", "61", "--failed"], {
+      CODEOPS_TMPDIR: scratch,
+    }).json()
+    assert.equal(result.result.truncated, true)
+    assert.ok(statSync(result.result.fullLogPath).size <= 5 * 1024 * 1024)
   })
 })
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import os
@@ -35,6 +36,7 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
@@ -55,6 +57,14 @@ DEFAULT_COMMENT_CAP = 100
 FULL_COMMENT_CAP = 1000
 LOOKUP_CAP = 1000
 MAX_LABEL_PAGES = 100
+WATCH_POLL_SECONDS = 10.0
+TEST_WATCH_SCALE = 0.1
+TEST_POLL_SECONDS = 0.02
+LOG_JOB_CAP = 20
+LOG_LINES_PER_JOB = 200
+LOG_TOTAL_LINES = 2000
+LOG_FILE_BYTES = 5 * 1024 * 1024
+FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
 PER_PAGE = 100
 ENTROPY_BITS_PER_CHAR = 3.5
 
@@ -123,7 +133,7 @@ TOKEN_RULES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
 CREDENTIAL_RE = re.compile(
     r"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|pass|secret|token|api[-_]?key"
     r"|access[-_]?key|private[-_]?key)[A-Za-z0-9_.-]*)(\s*[\"']?\s*[:=]\s*)"
-    r"(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;\"']+)"
+    r"(\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|[^\s,;\"']+)"
 )
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HIGH_ENTROPY_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
@@ -298,16 +308,41 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         The scrubbed text and the ordered match descriptions (type, action, location).
     """
     matches: List[Dict[str, str]] = []
-    state = {"delta": 0}
+    edits: List[Tuple[int, int, int]] = []
+
+    def to_original(position: int, snapshot: List[Tuple[int, int, int]]) -> int:
+        """Map a position in the current text back to the original string."""
+        shift = 0
+        for original_start, original_end, new_length in snapshot:
+            current_start = original_start + shift
+            if current_start + new_length <= position:
+                shift += new_length - (original_end - original_start)
+            else:
+                break
+        return position - shift
 
     def apply_rule(
         pattern: "re.Pattern[str]",
-        callback: Callable[["re.Match[str]", int], str],
+        callback: Callable[["re.Match[str]", List[Tuple[int, int, int]]], str],
     ) -> None:
         nonlocal text
-        base = state["delta"]
-        updated = pattern.sub(lambda match: callback(match, base), text)
-        state["delta"] = base + len(updated) - len(text)
+        snapshot = list(edits)
+        new_edits: List[Tuple[int, int, int]] = []
+
+        def wrapped(match: "re.Match[str]") -> str:
+            replacement = callback(match, snapshot)
+            if replacement != match.group(0):
+                new_edits.append(
+                    (
+                        to_original(match.start(), snapshot),
+                        to_original(match.end(), snapshot),
+                        len(replacement),
+                    )
+                )
+            return replacement
+
+        updated = pattern.sub(wrapped, text)
+        edits.extend(new_edits)
         text = updated
 
     def record(kind: str, action: str, start: int, end: int) -> None:
@@ -319,16 +354,25 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
             }
         )
 
-    def redact(match: "re.Match[str]", base: int, kind: str) -> str:
-        record(kind, "redacted", match.start() - base, match.end() - base)
+    def redact(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]], kind: str
+    ) -> str:
+        record(
+            kind,
+            "redacted",
+            to_original(match.start(), snapshot),
+            to_original(match.end(), snapshot),
+        )
         return f"[REDACTED:{kind}]"
 
-    def strip_url_userinfo(match: "re.Match[str]", base: int) -> str:
+    def strip_url_userinfo(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
         record(
             "credential",
             "redacted",
-            match.start("user") - base,
-            match.end("user") - base,
+            to_original(match.start("user"), snapshot),
+            to_original(match.end("user"), snapshot),
         )
         return match.group("scheme") + "***@"
 
@@ -336,10 +380,12 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
     for kind, pattern in TOKEN_RULES:
         apply_rule(
             pattern,
-            lambda match, base, kind=kind: redact(match, base, kind),
+            lambda match, snapshot, kind=kind: redact(match, snapshot, kind),
         )
 
-    def replace_credential(match: "re.Match[str]", base: int) -> str:
+    def replace_credential(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
         value = match.group(3)
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             replacement = value[0] + "[REDACTED:credential]" + value[-1]
@@ -348,8 +394,8 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
         record(
             "credential",
             "redacted",
-            match.start(3) - base,
-            match.end(3) - base,
+            to_original(match.start(3), snapshot),
+            to_original(match.end(3), snapshot),
         )
         return match.group(1) + match.group(2) + replacement
 
@@ -357,7 +403,9 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
 
     url_spans = [match.span() for match in URL_RE.finditer(text)]
 
-    def replace_entropy(match: "re.Match[str]", base: int) -> str:
+    def replace_entropy(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
         candidate = match.group(0)
         inside_url = any(
             start <= match.start() and match.end() <= end for start, end in url_spans
@@ -368,27 +416,53 @@ def scrub_text(text: str, root: Path, pointer: str = "") -> Tuple[str, List[Dict
             or _entropy(candidate) < ENTROPY_BITS_PER_CHAR
         ):
             return candidate
-        record("high-entropy", "redacted", match.start() - base, match.end() - base)
+        record(
+            "high-entropy",
+            "redacted",
+            to_original(match.start(), snapshot),
+            to_original(match.end(), snapshot),
+        )
         return "[REDACTED:high-entropy]"
 
     apply_rule(HIGH_ENTROPY_RE, replace_entropy)
 
-    def replace_email(match: "re.Match[str]", base: int) -> str:
-        record("email", "redacted", match.start() - base, match.end() - base)
+    def replace_email(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
+        record(
+            "email",
+            "redacted",
+            to_original(match.start(), snapshot),
+            to_original(match.end(), snapshot),
+        )
         return "[REDACTED:email]"
 
     apply_rule(EMAIL_RE, replace_email)
 
-    def replace_path(match: "re.Match[str]", base: int) -> str:
+    def replace_path(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
         rewritten = _rewrite_path(match.group(0), root)
-        record("path", "rewritten", match.start() - base, match.end() - base)
+        record(
+            "path",
+            "rewritten",
+            to_original(match.start(), snapshot),
+            to_original(match.end(), snapshot),
+        )
         return rewritten
 
     apply_rule(PATH_RE, replace_path)
 
-    def replace_file_url(match: "re.Match[str]", base: int) -> str:
+    def replace_file_url(
+        match: "re.Match[str]", snapshot: List[Tuple[int, int, int]]
+    ) -> str:
         rewritten = _rewrite_path(match.group(1), root)
-        record("path", "rewritten", match.start() - base, match.end() - base)
+        record(
+            "path",
+            "rewritten",
+            to_original(match.start(), snapshot),
+            to_original(match.end(), snapshot),
+        )
         return "file://" + rewritten
 
     apply_rule(FILE_URL_RE, replace_file_url)
@@ -503,6 +577,29 @@ class Runner:
             return json.loads(output)
         except ValueError as error:
             raise RepoError("cli-error", f"malformed provider response: {error}")
+
+    def api_raw(self, path: str) -> bytes:
+        """Fetch one allowlisted GET path as raw bytes, for log downloads."""
+        self._check_allowlist("GET", path)
+        command = ["gh", "api", path, "--method", "GET"]
+        if self.context and self.context.host:
+            command.extend(["--hostname", self.context.host])
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=str(self.settings.root),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=self.settings.call_timeout,
+                check=False,
+                shell=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            raise RepoError("cli-error", "the provider command timed out")
+        if completed.returncode != 0:
+            stderr = (completed.stderr or b"").decode("utf-8", "replace")
+            raise _map_failure(stderr, completed.returncode)
+        return completed.stdout or b""
 
     def _gh_command(self, args: List[str]) -> List[str]:
         """Prefix a provider subcommand with the pinned repository target."""
@@ -1976,6 +2073,386 @@ def command_advisory_draft(context: Context, payload_path: str) -> Dict[str, Any
     }
 
 
+def _map_run_status(
+    raw: Dict[str, Any], warnings: List[str]
+) -> Dict[str, Any]:
+    """Map one provider workflow run to the six-value neutral run shape."""
+    status = raw.get("status") or ""
+    conclusion = raw.get("conclusion")
+    if status == "queued":
+        mapped = "queued"
+    elif status == "in_progress":
+        mapped = "running"
+    elif conclusion == "cancelled":
+        mapped = "cancelled"
+    elif conclusion == "success":
+        mapped = "success"
+    elif conclusion in ("skipped", "neutral"):
+        mapped = "success"
+        warnings.append(f"run {raw.get('name')} concluded {conclusion}; treated as success")
+    elif conclusion == "stale":
+        mapped = "none"
+        warnings.append(f"run {raw.get('name')} is stale; treated as none")
+    elif conclusion in FAILED_CONCLUSIONS:
+        mapped = "failure"
+    else:
+        mapped = "none"
+    return {
+        "id": raw.get("id") or 0,
+        "name": raw.get("name") or "",
+        "status": mapped,
+        "conclusion": conclusion,
+        "url": raw.get("html_url") or "",
+        "headSha": raw.get("head_sha") or "",
+        "createdAt": raw.get("created_at") or "",
+        "required": True,
+    }
+
+
+def _validate_ref(value: str, label: str) -> str:
+    """Validate a branch or commit reference before it reaches an API path."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", value or ""):
+        raise RepoError("invalid-input", f"{label} is not a valid reference")
+    return value
+
+
+def _fetch_runs(
+    context: Context, commit: Optional[str], branch: Optional[str]
+) -> List[Dict[str, Any]]:
+    """Read the workflow runs for one commit or branch."""
+    runner = Runner(context.settings, context)
+    params: Dict[str, Any] = {"per_page": PER_PAGE}
+    if commit:
+        params["head_sha"] = commit
+    else:
+        params["branch"] = branch
+    raw = runner.api("GET", f"/repos/{context.issue_repository}/actions/runs", params=params)
+    runs = raw.get("workflow_runs") if isinstance(raw, dict) else raw
+    return [item for item in runs or [] if isinstance(item, dict)]
+
+
+def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
+    """Resolve the branch whose required checks govern a commit."""
+    runner = Runner(context.settings, context)
+    try:
+        pulls = runner.api("GET", f"/repos/{context.issue_repository}/commits/{commit}/pulls")
+    except RepoError:
+        pulls = []
+    valid: List[str] = []
+    for pull in pulls or []:
+        if not isinstance(pull, dict):
+            continue
+        base = pull.get("base") or {}
+        repository = base.get("repo") or {}
+        full_name = repository.get("full_name")
+        ref = base.get("ref")
+        if full_name == context.issue_repository and ref:
+            valid.append(ref)
+        elif full_name and full_name != context.issue_repository:
+            warnings.append(
+                f"ignored a pull request from the third repository {full_name}"
+            )
+    if valid:
+        return valid[0]
+    try:
+        heads = runner.api(
+            "GET", f"/repos/{context.issue_repository}/commits/{commit}/branches-where-head"
+        )
+    except RepoError:
+        heads = []
+    names = [
+        item.get("name") for item in heads or [] if isinstance(item, dict) and item.get("name")
+    ]
+    if names:
+        if len(names) > 1:
+            warnings.append("several branches point at the commit; using " + names[0])
+        return names[0]
+    return _push_default_branch(runner, context.push_remote, context.branch)
+
+
+def _required_set(
+    context: Context, branch: str, warnings: List[str]
+) -> Tuple[str, List[str]]:
+    """Resolve the required-check mode and contexts for one branch."""
+    runner = Runner(context.settings, context)
+    encoded = urllib.parse.quote(branch, safe="")
+    rules: Optional[Any] = None
+    protection: Optional[Any] = None
+    failures: List[RepoError] = []
+    try:
+        rules = runner.api("GET", f"/repos/{context.issue_repository}/rules/branches/{encoded}")
+    except RepoError as error:
+        failures.append(error)
+    try:
+        protection = runner.api(
+            "GET", f"/repos/{context.issue_repository}/branches/{encoded}/protection"
+        )
+    except RepoError as error:
+        failures.append(error)
+    if rules is None and protection is None:
+        warnings.append(
+            "branch rules are not readable; every triggered run is treated as required"
+        )
+        return "unknown", []
+    contexts: List[str] = []
+    if isinstance(rules, list):
+        for rule in rules:
+            if not isinstance(rule, dict):
+                continue
+            parameters = rule.get("parameters") or {}
+            for check in parameters.get("required_status_checks") or []:
+                if isinstance(check, dict) and check.get("context"):
+                    contexts.append(check["context"])
+    if isinstance(protection, dict):
+        required = protection.get("required_status_checks") or {}
+        for context_name in required.get("contexts") or []:
+            if isinstance(context_name, str):
+                contexts.append(context_name)
+        for check in required.get("checks") or []:
+            if isinstance(check, dict) and check.get("context"):
+                contexts.append(check["context"])
+    unique = list(dict.fromkeys(contexts))
+    if not unique:
+        return "all", []
+    return "rules", unique
+
+
+def _aggregate_state(runs: List[Dict[str, Any]]) -> str:
+    """Aggregate the required runs into the highest-precedence state."""
+    required = [run for run in runs if run.get("required")]
+    statuses = [run.get("status") for run in required]
+    if not statuses:
+        return "none"
+    if "failure" in statuses:
+        return "failure"
+    if "cancelled" in statuses:
+        return "cancelled"
+    if "running" in statuses:
+        return "running"
+    if "queued" in statuses:
+        return "queued"
+    if "none" in statuses:
+        return "none"
+    if all(status == "success" for status in statuses):
+        return "success"
+    return "none"
+
+
+def _pipeline_status(
+    context: Context, commit: str, warnings: List[str]
+) -> Dict[str, Any]:
+    """Build the required-check status for one commit."""
+    branch = _resolve_branch(context, commit, warnings)
+    required, contexts = _required_set(context, branch, warnings)
+    runs = [_map_run_status(item, warnings) for item in _fetch_runs(context, commit, None)]
+    if required == "rules":
+        matched: set = set()
+        final: List[Dict[str, Any]] = []
+        for name in contexts:
+            found = [run for run in runs if run["name"] == name]
+            if found:
+                for run in found:
+                    run["required"] = True
+                    matched.add(id(run))
+                    final.append(run)
+            else:
+                final.append(
+                    {
+                        "id": 0,
+                        "name": name,
+                        "status": "none",
+                        "conclusion": None,
+                        "url": "",
+                        "headSha": commit,
+                        "createdAt": "",
+                        "required": True,
+                    }
+                )
+                warnings.append(
+                    f"required context {name} did not trigger for commit {commit}"
+                )
+        for run in runs:
+            if id(run) not in matched:
+                run["required"] = False
+                final.append(run)
+        runs = final
+    truncated = False
+    if len(runs) > DEFAULT_LIST_CAP:
+        runs = runs[:DEFAULT_LIST_CAP]
+        truncated = True
+    return {
+        "runs": runs,
+        "required": required,
+        "state": _aggregate_state(runs),
+        "truncated": truncated,
+    }
+
+
+def command_pipeline_list(
+    context: Context, commit: Optional[str], branch: Optional[str]
+) -> Dict[str, Any]:
+    """List the workflow runs triggered by a commit or branch."""
+    if bool(commit) == bool(branch):
+        raise RepoError("invalid-input", "exactly one of --commit or --branch is required")
+    if commit:
+        commit = _validate_ref(commit, "commit")
+    if branch:
+        branch = _validate_ref(branch, "branch")
+    warnings: List[str] = []
+    runs = [
+        _map_run_status(item, warnings)
+        for item in _fetch_runs(context, commit, branch)
+    ]
+    context.warnings.extend(warnings)
+    truncated = False
+    if len(runs) > DEFAULT_LIST_CAP:
+        runs = runs[:DEFAULT_LIST_CAP]
+        truncated = True
+    return {"runs": runs, "truncated": truncated}
+
+
+def command_pipeline_status(context: Context, commit: str) -> Dict[str, Any]:
+    """Return the required-check aggregate for one commit."""
+    return _pipeline_status(context, _validate_ref(commit, "commit"), context.warnings)
+
+
+def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) -> Dict[str, Any]:
+    """Poll until every required run is terminal or the deadline passes."""
+    if timeout_minutes <= 0:
+        raise RepoError("invalid-input", "timeout must be a positive number of minutes")
+    commit = _validate_ref(commit, "commit")
+    scale = TEST_WATCH_SCALE if context.settings.test_clock else 60.0
+    deadline = time.monotonic() + timeout_minutes * scale
+    while True:
+        result = _pipeline_status(context, commit, context.warnings)
+        if result["state"] not in ("queued", "running"):
+            return result
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            result["state"] = "timed-out"
+            context.warnings.append(
+                "the CI watch timed out with runs still pending; re-run watch to continue"
+            )
+            return result
+        interval = (
+            TEST_POLL_SECONDS if context.settings.test_clock else WATCH_POLL_SECONDS
+        )
+        time.sleep(min(interval, remaining))
+
+
+def _decode_log(data: bytes) -> str:
+    """Decode a plain or zip-compressed job log into deterministic text."""
+    if data[:2] == b"PK":
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile:
+            raise RepoError("cli-error", "the job log archive is not readable")
+        parts: List[str] = []
+        for name in sorted(archive.namelist()):
+            normalized = name.replace("\\", "/")
+            if normalized.startswith("/") or ".." in normalized.split("/"):
+                raise RepoError("cli-error", f"unsafe log archive entry: {name}")
+            content = archive.read(name).decode("utf-8", "replace")
+            parts.append(f"=== {name} ===\n{content}")
+        return "\n".join(parts)
+    return data.decode("utf-8", "replace")
+
+
+def _write_private_file(text: str) -> str:
+    """Write a scrubbed log file with mode 0600 under the session temp root."""
+    descriptor, path = tempfile.mkstemp(
+        prefix="codeops-repo-log-", suffix=".log", dir=_session_temp_root()
+    )
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text[:LOG_FILE_BYTES])
+    except OSError:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def command_pipeline_logs(
+    context: Context, run_id: int, failed_only: bool, full: bool
+) -> Dict[str, Any]:
+    """Return the failed job excerpts and one scrubbed full-log file."""
+    runner = Runner(context.settings, context)
+    raw = runner.api(
+        "GET",
+        f"/repos/{context.issue_repository}/actions/runs/{run_id}/jobs",
+        params={"per_page": PER_PAGE},
+    )
+    jobs = raw.get("jobs") if isinstance(raw, dict) else raw
+    selected = [
+        job
+        for job in jobs or []
+        if isinstance(job, dict)
+        and (not failed_only or job.get("conclusion") in FAILED_CONCLUSIONS)
+    ]
+    truncated = len(selected) > LOG_JOB_CAP
+    selected = selected[:LOG_JOB_CAP]
+    secret_types: List[str] = []
+    result_jobs: List[Dict[str, Any]] = []
+    sections: List[str] = []
+    total_lines = 0
+    for job in selected:
+        data = runner.api_raw(
+            f"/repos/{context.issue_repository}/actions/jobs/{int(job.get('id'))}/logs"
+        )
+        text = _decode_log(data)
+        if re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", text) and not re.search(
+            r"-----END [A-Z ]*PRIVATE KEY-----", text
+        ):
+            raise RepoError(
+                "cli-error",
+                "the job log contains an unterminated private key and cannot be made safe",
+            )
+        scrubbed, matches = scrub_text(text, context.settings.root)
+        for match in matches:
+            if match["action"] == "redacted" and match["type"] not in secret_types:
+                secret_types.append(match["type"])
+        lines = scrubbed.splitlines()
+        excerpt = lines[-LOG_LINES_PER_JOB:]
+        allowed = max(0, min(len(excerpt), LOG_TOTAL_LINES - total_lines))
+        if allowed < len(excerpt):
+            truncated = True
+        excerpt = excerpt[:allowed]
+        total_lines += len(excerpt)
+        result_jobs.append(
+            {
+                "id": job.get("id"),
+                "name": job.get("name") or "",
+                "status": job.get("status") or "",
+                "conclusion": job.get("conclusion"),
+                "lines": excerpt,
+            }
+        )
+        sections.append(f"=== {job.get('name') or job.get('id')} ===\n{scrubbed}")
+        if full and len("\n".join(sections)) >= LOG_FILE_BYTES:
+            truncated = True
+            break
+    content = "\n".join(sections)
+    if len(content.encode("utf-8")) > LOG_FILE_BYTES:
+        content = content.encode("utf-8")[:LOG_FILE_BYTES].decode("utf-8", "ignore")
+        truncated = True
+    full_log_path = _write_private_file(content)
+    result: Dict[str, Any] = {
+        "jobs": result_jobs,
+        "fullLogPath": full_log_path,
+        "truncated": truncated,
+    }
+    if secret_types:
+        result["secretTypes"] = sorted(secret_types)
+        context.warnings.append(
+            "the CI log contained credentials; rotate them and review the redacted file"
+        )
+    return result
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser for every supported command."""
     parser = argparse.ArgumentParser(
@@ -2052,6 +2529,21 @@ def build_parser() -> argparse.ArgumentParser:
     advisory_commands = advisory.add_subparsers(dest="advisory_command", required=True)
     advisory_draft = advisory_commands.add_parser("draft", help="create a private draft advisory")
     advisory_draft.add_argument("--payload", required=True)
+
+    pipeline = commands.add_parser("pipeline", help="CI pipeline operations")
+    pipeline_commands = pipeline.add_subparsers(dest="pipeline_command", required=True)
+    pipeline_list = pipeline_commands.add_parser("list", help="list runs for a commit or branch")
+    pipeline_list.add_argument("--commit")
+    pipeline_list.add_argument("--branch")
+    pipeline_status = pipeline_commands.add_parser("status", help="required-check status")
+    pipeline_status.add_argument("--commit", required=True)
+    pipeline_watch = pipeline_commands.add_parser("watch", help="poll until the required checks settle")
+    pipeline_watch.add_argument("--commit", required=True)
+    pipeline_watch.add_argument("--timeout", type=int, default=30)
+    pipeline_logs = pipeline_commands.add_parser("logs", help="failed job logs")
+    pipeline_logs.add_argument("run")
+    pipeline_logs.add_argument("--failed", action="store_true")
+    pipeline_logs.add_argument("--full", action="store_true")
 
     scrub = commands.add_parser("scrub", help="scrub a draft payload")
     scrub.add_argument("--payload", required=True)
@@ -2152,6 +2644,19 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         require_provider(context)
         if args.advisory_command == "draft":
             return command_advisory_draft(context, args.payload)
+    if args.command == "pipeline":
+        require_provider(context)
+        require_capture(context)
+        if args.pipeline_command == "list":
+            return command_pipeline_list(context, args.commit, args.branch)
+        if args.pipeline_command == "status":
+            return command_pipeline_status(context, args.commit)
+        if args.pipeline_command == "watch":
+            return command_pipeline_watch(context, args.commit, args.timeout)
+        if args.pipeline_command == "logs":
+            return command_pipeline_logs(
+                context, _positive_int(args.run, "run id"), args.failed, args.full
+            )
     raise RepoError("invalid-input", "unknown command")
 
 
