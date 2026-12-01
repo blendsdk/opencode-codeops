@@ -40,9 +40,9 @@ creation and says why.
 | `--remote <name>` | Use this remote as the issue remote; must exist; no write |
 | `--ignore-repo-config` | `label list` only: ignore the `repo` section for context resolution; a non-`repo` config error still stops |
 
-`detect` returns `remotes` as `[{name, host, owner, name}]` (no URLs), the chosen `issueRemote`, and
+`detect` returns `remotes` as `[{name, host, owner, repository}]` (no URLs; `name` is the git remote, `repository` the `owner/name`), the chosen `issueRemote`, and
 the issue/push repositories, so the skill can compare remotes and key consent without seeing a
-credential URL. `www.github.com` normalizes to `github.com`; host comparison is case-insensitive.
+credential URL. `www.github.com` normalizes to `github.com` in `detect`/`--host` output (the single normalization owner); host comparison is case-insensitive.
 
 ### Fixtures and tests
 
@@ -53,9 +53,11 @@ default section (`enabled`, `provider`, `labels`, `pinDashboard`). Migrate the s
 `scripts/codeops_repo.spec.test.mjs:719,739,780,789,872,930,1604` and
 `scripts/codeops_repo.impl.test.mjs:346,485,591`.
 
-Re-express the five behaviour cases that intentionally use `repo:{enabled:false}`, a missing
-provider, or a custom label set through `repoSection()`; keep the three negative cases negative by
-breaking the specific field under test (not by an incomplete section). Add cases for: doctor
+Re-express the behaviour cases that intentionally use `repo:{enabled:false}`, a missing provider, or
+a custom label set through `repoSection()`. The missing configured remote at spec `:789` changes
+from a negative (`exit 1`) to a warning/fallback behaviour case; the provider-mismatch and
+host-contradiction assertions stay negative by breaking the specific field under test. The ten
+inline call sites are therefore reclassified individually, not as a 5+3 split. Add cases for: doctor
 pass/warn/fail, disabled, the permission rows, each flag, GHE detection with `--host` (provider
 github, visibility, consent question), GitLab unchanged, a credential remote URL absent from
 `detect`, the missing-remote fallback, `--ignore-repo-config` with a malformed `repo`, and a
@@ -74,11 +76,11 @@ After the layout branch and the discovery toggle, on **any successful interactiv
 
 ### Scaffold preservation (data loss)
 
-`skills/setup-codeops/scaffold.md` currently writes `codeops/codeops.json` verbatim. New rule: if
-the file exists, validate it and **leave it unchanged**; valid → continue the scaffold and report
-that the config was preserved; invalid → stop with its errors and change nothing. No merge is
-attempted (the file is owned by its author or by `setup-repo`). When the file is absent, the
-scaffold writes the strict defaults as today.
+`skills/setup-codeops/scaffold.md` currently writes `codeops/codeops.json` verbatim. New rule:
+validate the existing config **before any scaffold write**. If it exists and is valid, leave it
+unchanged and report it; if it is invalid, stop with its errors and change nothing. When it is
+absent, build the strict-default payload and write it through `write-config --create` (validated,
+contained, atomic; symlinked or non-regular targets refused). No merge is attempted.
 
 ### Migration layout
 
@@ -104,10 +106,12 @@ test asserts the three strings stay distinct, and an acceptance run opens `exec-
 `scripts/discovery-toggle.mjs` builds the merged object, writes it to a temp file under
 `$CODEOPS_TMPDIR`, calls
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" write-config --root <project> --payload
-<temp>`, and maps a failure to its existing error path. `write-config` owns validation, containment,
+<temp>`, and maps a failure to its existing error path. Its `--dry-run` passes `--dry-run` and
+writes nothing (the existing guard stays). `write-config` owns validation, containment,
 mode preservation, and the atomic replace, so the toggle no longer parses-and-writes JSON itself.
-`skills/analyze-project/SKILL.md` cites that validated write instead of claiming a validation it
-did not have.
+`skills/analyze-project/SKILL.md` calls `write-config` for `--with-discovery`/`--without-discovery`:
+build the complete config, preview with `--dry-run`, then write (with `--create` when the file is
+missing). It no longer writes the JSON itself.
 
 ## Layout mapping owner (AR #43)
 
@@ -136,12 +140,13 @@ cite it; `scripts/codeops_config.py` reads the marker and applies the same mappi
 |------------|----------|
 | Doctor cannot read the config | `fail` with the read error; setup-repo stops |
 | A non-`repo` config error | Stop; byte-identical file |
+| Azure reached `label list` | Stop; write nothing (exclude `unsupported-host` from the fallback) |
 | Scaffold finds an invalid config | Stop; byte-identical file |
 | Scaffold finds a valid config | Leave it unchanged; report it |
 | Migration layout write fails | Report the config error; the marker is correct; the user can rerun |
 | `write-config` validation fails | Write nothing; print the errors |
 | Symlinked `codeops/` or config | Refuse; explain |
-| `--dry-run`/`--yes` | No offer, no write, no label creation |
+| `--dry-run`/`--yes` | No offer, no write, no label creation; the toggle's dry run uses `write-config --dry-run` |
 
 ## Testing requirements
 

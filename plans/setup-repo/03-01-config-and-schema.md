@@ -34,7 +34,7 @@ the shared validator gains `pattern`, `maxLength`, and a documented keyword allo
 |-------|------|----------|------------|
 | `enabled` | boolean | yes | — |
 | `provider` | enum | yes | `github` or `azure` |
-| `host` | string | no | one anchored hostname pattern: lowercase DNS labels (1–63, no leading/trailing `-`), optional `:port` (1–5 digits), no scheme/path/userinfo/whitespace; `www.github.com` normalizes to `github.com` |
+| `host` | string | no | one anchored hostname pattern: lowercase DNS labels (1–63, no leading/trailing `-`), at least one dot, no port, scheme, path, userinfo, or whitespace; `www.github.com` normalizes to `github.com` |
 | `remote` | string | no | `^[^:/@\s]+\Z` — a remote name, never a URL |
 | `labels` | object | yes | required `bug`, `gap`, `tech-debt`, `task`, `provenance`; each 1–50 characters; pairwise distinct (shared validator) |
 | `priorityLabels` | object | no | all three `critical`, `major`, `minor` when present; each 1–50 characters |
@@ -64,8 +64,8 @@ exit 1; usage errors exit 2; success exits 0.
 
 | Command | Output | Notes |
 |---------|--------|-------|
-| `validate (--root <dir> \| --config <file>)` | `{"ok", "present", "errors"}` | The two sources are mutually exclusive; `--config` validates any file (the toggle bridge); `--root` validates `codeops/codeops.json` |
-| `read --root <dir>` | `{"ok", "present", "config"}` | Missing: `present: false`; invalid: `ok: false` + errors |
+| `validate --root <dir>` | `{"ok", "present", "errors"}` | Validates `codeops/codeops.json`; the toggle and the scaffold use `write-config`, which validates its payload |
+| `read --root <dir>` | `{"ok", "present", "config"}` | Missing: `present: false`; invalid: `ok: false` + errors; used by the re-run/preview to show current settings |
 | `write-repo --root <dir> --payload <file> [--dry-run] [--create]` | `{"ok", "action": "created\|updated\|unchanged", "config", "errors"}` | Payload is exactly the complete `repo` object; a top-level key is rejected; span-preserving (AC-7) |
 | `write-config --root <dir> --payload <file> [--dry-run] [--create]` | `{"ok", "action": "created\|updated\|unchanged", "config", "errors"}` | Payload is a **complete** config object; validates, reserializes (2-space + newline), writes atomically. Used by the scaffold, the migration layout correction, and the Discovery toggle |
 | `consent get --root <dir> --host <h> --owner <o> --name <n>` | `{"ok", "value", "key"}` | Missing file/key → `false`; malformed → `ok: false` and never consent |
@@ -85,7 +85,7 @@ rerun with --create after the user agrees`.
    non-`repo` error stops (AR #31, #52).
 3. Merge the payload as the top-level `repo` value and validate the merged object, including the
    distinctness check.
-4. `--dry-run` returns the merged config and action.
+4. Run the read-only containment/symlink/non-regular checks before any preview: `--dry-run` returns the merged config and action only when the real write would be allowed.
 5. Compare the merged `repo` with the existing one using a **type-strict JSON comparison** (bool is
    not int); equal → `unchanged`, no write.
 6. Scan the original bytes with a JSON tokenizer: track strings, escapes, and object/array depth;
@@ -95,7 +95,7 @@ rerun with --create after the user agrees`.
 7. Parse the merged text and validate it again; any failure writes nothing.
 8. Containment: resolve `codeops/` and the file; both must be inside the root; neither may be a
    symlink; the target must be a regular file or absent; `codeops/` must be a directory. A failure
-   is `ERROR: registry path is not contained`.
+   is `ERROR: config path is not contained`.
 9. Write with a unique temp in `codeops/`, `encoding="utf-8"`, `newline=""`, fsync, the original
    mode (or `0o644`), repeat the containment check, `os.replace`; a failure unlinks the temp.
 10. Report `created`, `updated`, or `unchanged`.
@@ -127,7 +127,7 @@ reserializes; AC-7 applies to `write-repo` only.
 | Malformed `repo` | Repairable: the pre-check ignores it; the merged object must validate |
 | Duplicate top-level `repo` (plain or escaped key) | `ERROR: duplicate "repo" key`, no write |
 | Missing `codeops/` without `--create` | `ERROR`, exit 1 |
-| Symlinked or non-regular `codeops/`/config | `ERROR`, no write |
+| Symlinked or non-regular `codeops/`/config | `ERROR: config path is not contained`, no write (also for `--dry-run`) |
 | Consent base inside the root | `ERROR`, no write |
 | Consent file malformed | `get` → `ok:false`; `set` refuses |
 | Payload top-level key | `ERROR: payload must be the repo object` / `a complete config object` |

@@ -35,7 +35,8 @@ team-wide consent, a local issue store, a second schema implementation.
 **Approved complexity:** none — no Complexity Escalation Gate trigger. The helper is feature code on
 the existing `codeops_plan.py`/`codeops_file_size.py` pattern; `write-config` and the Discovery
 toggle bridge are small additions to that helper (AR #41/#49), not a support layer. The additive
-read-only provider flags are delegated scope (AR #19/#20).
+read-only provider flags (AR #19/#20), `--ignore-repo-config` (AR #52), and `write-config` (AR #49)
+are recorded delegated scope.
 
 ## Planning Coverage
 

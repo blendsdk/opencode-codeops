@@ -74,7 +74,7 @@
 - **Span write.** Python's `json` does not expose value spans; the helper needs a small tokenizer that
   tracks strings/escapes and top-level depth to replace only the `repo` member (AR #13, #48).
 - **Test harness.** `scripts/codeops_repo.spec.test.mjs` builds fake-`gh` fixtures and a shared
-  `validConfig()` (`:173-181`, `:217-226`); `scripts/codeops_repo.impl.test.mjs` has a second copy
+  `validConfig()` (`:173-181`) and `forkFixture()` (`:217-226`); `scripts/codeops_repo.impl.test.mjs` has a second copy
   (`:126-134`). Both carry `repo: {enabled: true}`, and `validConfig(extra)` is a shallow spread, so
   partial `repo` overrides replace the base. The inline overrides are at spec
   `:719,739,780,789,872,930,1604` and impl `:346,485,591`; the plan adds a deep-merge

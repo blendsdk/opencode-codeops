@@ -37,49 +37,57 @@ description: >-
 
 The description satisfies `scripts/skill-descriptions.spec.test.mjs` (trigger form, ≤500 characters).
 
-## Flow (AR #8, #19, #20, #32, #35, #44, #45, #55)
+## Flow (AR #8, #19, #20, #32, #35, #44, #45, #55, #58)
 
 1. **Detect.** Run
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" detect --root .`. It returns the
-   provider, host, issue and push repositories, the remotes as `{name, host, owner, name}`, the
-   chosen `issueRemote`, visibility, the CLI version, and sign-in state. No remote URLs are returned
-   (AR #57).
-2. **Unknown host.** When the host is neither `github.com` nor a known Azure host, ask exactly:
-   *“Is this repository on GitHub Enterprise?”* (recommended: no). No → say no supported provider
-   was found, write nothing, stop (AC-3). Yes → ask for the bare host (the helper’s host pattern),
-   normalize it, and rerun `detect --host <host>`; `--host` implies `provider: github` (AR #19).
-3. **Remote choice.** When the parsed remotes disagree on `host/owner/name`, ask which remote is the
-   issue repository (recommended: `detect`’s choice). Rerun `detect --remote <name>` so the issue
-   repository, visibility, and consent key use the chosen remote. Persist the chosen name as
-   `repo.remote`. When the remotes agree, ask nothing and persist `detect`’s remote.
+   provider, host, issue and push repositories, the remotes as
+   `[{name, host, owner, repository}]`, the chosen `issueRemote`, visibility, the CLI version, and
+   sign-in state. No remote URLs are returned (AR #57). Stop now on Azure: say Azure support arrives
+   in 4.1.0, write nothing (AC-3).
+2. **Remote choice.** Compare the remotes on `host/owner/repository`. When `origin` and `upstream`
+   disagree, ask which is the issue repository (recommended: `detect`’s choice); otherwise ask
+   nothing. The git default is `upstream` when present, else `origin` (ignoring a stored
+   `repo.remote`). Persist `repo.remote` when the chosen remote differs from the git default **or**
+   the existing config already stores it and the user keeps it; never drop a stored remote on a
+   no-op re-run (AR #59). Rerun `detect --remote <name>` (plus `--host` when one is chosen) so the
+   issue repository, visibility, and consent key use the chosen remote.
+3. **Host / GHE.** Use the chosen remote’s host. When it is neither `github.com` nor a known Azure
+   host, ask exactly *“Is this repository on GitHub Enterprise?”* (recommended: no). Skip the
+   question when the existing config already has `repo.provider: github` and `repo.host`; reuse the
+   stored host. No → say no supported provider was found, write nothing, stop (AC-3). Yes → ask for
+   the bare host (no port; the helper’s host pattern), normalize it, and rerun
+   `detect --host <host> --remote <name>`; `--host` implies `provider: github` (AR #19).
 4. **Doctor.** Run `doctor --format table` with the chosen `--host`/`--remote`; show the table. A
    failing `cli-present`/`cli-version` row is a warning that does not block; a `repo-config` failure
-   stops if it is outside `repo`; a `label-write` failure disables label creation (AR #44); a
-   `pull`-only `issue-permission` row is a warning.
-5. **Malformed repo repair.** If `codeops/codeops.json` has a malformed `repo`, run
-   `label list --ignore-repo-config` (the flag ignores the `repo` section for context resolution);
-   any non-`repo` config error stops with the schema errors and writes nothing (AR #52).
-6. **Labels.** Run `label list` with the chosen `--host`/`--remote`. On a failure (rate limit,
-   timeout, permission), warn and fall back to the defaults and the user’s answers; never block the
-   config write (AR #51). Ask for each kind (`bug`, `gap`, `tech-debt`, `task`) and the provenance
-   label: an existing label or the default (`bug`, `enhancement`, `tech-debt`, `task`, `codeops`),
-   with one recommendation each. If two of the five answers are equal, re-ask until they are
-   pairwise distinct (AR #54). Ask the priority question only when the repository has
-   priority-looking labels (case-insensitive `critical|major|minor|p0|p1|p2|high|medium|low` or a
-   name containing `priority`). Map each severity by exact match first, then a fixed precedence
-   (`critical` > `P0` > `high`; `major` > `P1` > `medium`; `minor` > `P2` > `low`); write
-   `priorityLabels` only when all three resolve (all-or-none, AR #26). Show the recommended mapping.
+   stops if it is outside `repo`; a `label-write` warning disables label creation (AR #44); the
+   `issue-permission` row reports read access.
+5. **Malformed repo repair.** If `codeops/codeops.json` has a malformed `repo`, use
+   `label list --host <h> --remote <r> --ignore-repo-config` (the flag ignores the `repo` section for
+   context resolution); any non-`repo` config error stops with the schema errors and writes nothing
+   (AR #52).
+6. **Labels.** Run `label list` with the chosen `--host`/`--remote` (and `--ignore-repo-config` in
+   the repair case). On a failure (rate limit, timeout, permission), warn and fall back to the
+   defaults and the user’s answers; never block the config write — **except** an `unsupported-host`
+   (Azure) result, which stops without writing (AR #51, AC-3). Ask for each kind (`bug`, `gap`,
+   `tech-debt`, `task`) and the provenance label: an existing label or the default (`bug`,
+   `enhancement`, `tech-debt`, `task`, `codeops`), with one recommendation each. If two of the five
+   answers are equal, re-ask until they are pairwise distinct (AR #54). Ask the priority question
+   only when the repository has priority-looking labels (case-insensitive
+   `critical|major|minor|p0|p1|p2|high|medium|low` or a name containing `priority`). Map each
+   severity by exact match first, then a fixed precedence (`critical` > `P0` > `high`; `major` >
+   `P1` > `medium`; `minor` > `P2` > `low`); write `priorityLabels` only when all three resolve
+   (all-or-none, AR #26). Show the recommended mapping.
 7. **Other questions.** Whether the dashboard issue may be pinned (default no); whether integration
    is enabled (default yes). On a private repository only, read the auto-create consent with
-   `consent get`, show the stored value, and ask whether to change it (recommended: keep the
-   current value, default no). Do **not** write consent yet (AR #45, #58). If visibility is unknown,
-   warn and skip the consent question (AR #17). When integration is disabled, skip it too.
+   `consent get`, show the stored value, and ask whether to change it, recommending **no**
+   (AR #45). Do **not** write consent yet (AR #58). If visibility is unknown, warn and skip the
+   consent question (AR #17). When integration is disabled, skip it too.
 8. **Build the payload.** Write `$CODEOPS_TMPDIR/repo.json` with exactly:
-   `enabled`, `provider`, `host` (only for a non-`github.com` host), `remote` (only when it differs
-   from `detect`’s default), `labels` (all five), `priorityLabels` (only when complete),
-   `pinDashboard`. Build one `label create` payload per approved missing label
-   (`{"description": "<fixed text>"}`). No payload contains a URL, token, visibility, or issue
-   number.
+   `enabled`, `provider`, `host` (only for a non-`github.com` host), `remote` (per step 2),
+   `labels` (all five), `priorityLabels` (only when complete), `pinDashboard`. Build one
+   `label create` payload per approved missing label (`{"description": "<fixed text>"}`). No payload
+   contains a URL, token, visibility, or issue number.
 9. **Preview.** Run `write-repo --dry-run` (with `--create` when `codeops/` is absent; dry-run
    creates nothing). Show the merged `repo` object, the action (`created`/`updated`/`unchanged`),
    the labels that will be created with their colours and descriptions, the shared-vs-per-user line
@@ -138,8 +146,8 @@ approved labels that are still missing.
 | Error case | Handling |
 |------------|----------|
 | No provider / GitLab | Say no supported provider was found; write nothing; stop (AC-3) |
-| Azure | Say Azure support arrives in 4.1.0; write nothing; stop |
-| Missing CLI / not signed in | A failing doctor row that does not block; continue with discovered settings, skip mutations |
+| Azure | Stop immediately after detect/doctor: say Azure support arrives in 4.1.0; write nothing (also when `label list` returns `unsupported-host`) |
+| Missing CLI / not signed in | A failing doctor row that does not block; continue with discovered settings and the local config write; skip label creation |
 | Label list failure | Warn; use defaults/answers; continue |
 | Label create failure | Warn; the config stands; capture skips the missing label |
 | Invalid config outside `repo` | Show the schema errors; write nothing |

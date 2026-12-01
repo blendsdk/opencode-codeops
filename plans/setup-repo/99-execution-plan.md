@@ -102,7 +102,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-18 … ST-24 · 03-03 §RD-07
 **Objective**: Pin the doctor, permission, host/remote, repair, and fallback behavior.
 
-- [ ] 2.1.1 [spec-author] Add ST-18 … ST-24 and the `repoSection(partial)` deep-merge builder; migrate the shared `validConfig()` and the ten inline overrides — `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs`
+- [ ] 2.1.1 [spec-author] Add ST-18 … ST-24 and the `repoSection(partial)` deep-merge builder; migrate the shared `validConfig()` and reclassify the ten inline overrides (the missing-remote case becomes a warning/fallback) — `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs`
 - [ ] 2.1.2 Red phase: run only the adapter spec; confirm the new cases fail
 
 ### Step 2.2: Implementation
@@ -193,9 +193,9 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 03-03 · AR #5, #22, #28, #35, #36, #41, #42, #43, #49, #53
 **Objective**: The workflow hooks and the data-preservation fixes.
 
-- [ ] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the scaffold preservation, and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27)
+- [ ] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the validate-first scaffold (leave a valid config unchanged; write a fresh one through `write-config --create`), and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27)
 - [ ] 4.2.2 Add the exact hint to both session entry points — `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` (03-03 §Hints; ST-28)
-- [ ] 4.2.3 Route the toggle through `write-config`, correct the `analyze-project` claim, and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
+- [ ] 4.2.3 Route the toggle and `analyze-project --with-discovery` through `write-config` (including the dry-run path), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
 - [ ] 4.2.4 Add the durable mixed-version note and record the release subject — `CHANGELOG.md` (03-03 §Documentation; ST-29)
 - [ ] 4.2.5 Green phase: ST-27 … ST-29, ST-32 pass
 
@@ -224,9 +224,9 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 > **Reasoning**: medium — a manual end-to-end run, a release-note check, and the plan's own-file measurement
 
 - [ ] 5.1.1 Refresh the local install (`node bin/index.mjs update --project --no-plugin`), confirm `.opencode/skills/setup-repo/SKILL.md` is visible
-- [ ] 5.1.2 Run the 07 acceptance: the adapter’s `setup-repo`-covering fake-`gh` cases plus the documented manual smoke; re-run, scaffold preservation, malformed-repo repair, GitLab/Azure no-write, the hint twice, a declined write leaving consent unchanged, and the private-only consent rule; record the outcomes and the manual smoke note
+- [ ] 5.1.2 Run the 07 acceptance: the adapter’s `setup-repo`-covering fake-`gh` cases plus the 07 six-step manual smoke; re-run, scaffold preservation, malformed-repo repair, GitLab/Azure no-write, the hint twice, a declined write leaving consent unchanged, and the private-only consent rule; record the outcomes and the smoke evidence
 - [ ] 5.1.3 Measure the plan's own new/changed files against the Phase 1 plan-start baseline tree; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling
-- [ ] 5.1.4 Confirm the durable mixed-version note and the `feat(repo)!:` release subject are recorded; name the release owner
+- [ ] 5.1.4 Confirm the durable mixed-version note is present; record the `feat(repo)!:` release-commit subject and the release owner in the plan summary (the release flow is outside this plan)
 - [ ] 5.1.5 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
 
 **Deliverables**:
