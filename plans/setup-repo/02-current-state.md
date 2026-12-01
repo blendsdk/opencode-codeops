@@ -54,7 +54,7 @@
 | `scripts/codeops_repo.py` | Provider adapter | Validate `repo`; fix the permission row; add read-only `--host`/`--remote`/`--ignore-repo-config` |
 | `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs` | Adapter tests | Full valid `repo` fixtures; new doctor/flag/host/permission cases |
 | `schemas/codeops-config.schema.json` | Config schema | Closed `repo` object; host/remote patterns; label lengths |
-| `scripts/codeops_config.py` | New config helper | Validate, read, span write, consent |
+| `scripts/codeops_config.py` | New config helper | Validate, read, `write-repo` (span), `write-config` (whole), consent |
 | `scripts/discovery-toggle.mjs` | Discovery config write | Route through `write-config`; atomic write |
 | `skills/setup-repo/SKILL.md` | New skill | The flow, questions, preview, recording |
 | `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` | Setup flow | Offer, `--yes`/`--dry-run`, preserve an existing config, migration `artifacts` |

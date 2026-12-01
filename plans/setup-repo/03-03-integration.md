@@ -40,7 +40,7 @@ creation and says why.
 | `--remote <name>` | Use this remote as the issue remote; must exist; no write |
 | `--ignore-repo-config` | `label list` only: ignore the `repo` section for context resolution; a non-`repo` config error still stops |
 
-`detect` returns `remotes` as `[{name, host, owner, repository}]` (no URLs; `name` is the git remote, `repository` the `owner/name`), the chosen `issueRemote`, and
+`detect` returns `remotes` as `[{name, host, repository}]` (no URLs; `name` is the git remote, `repository` the `owner/name`), the chosen `issueRemote`, and
 the issue/push repositories, so the skill can compare remotes and key consent without seeing a
 credential URL. `www.github.com` normalizes to `github.com` in `detect`/`--host` output (the single normalization owner); host comparison is case-insensitive.
 
@@ -77,10 +77,12 @@ After the layout branch and the discovery toggle, on **any successful interactiv
 ### Scaffold preservation (data loss)
 
 `skills/setup-codeops/scaffold.md` currently writes `codeops/codeops.json` verbatim. New rule:
-validate the existing config **before any scaffold write**. If it exists and is valid, leave it
-unchanged and report it; if it is invalid, stop with its errors and change nothing. When it is
-absent, build the strict-default payload and write it through `write-config --create` (validated,
-contained, atomic; symlinked or non-regular targets refused). No merge is attempted.
+**step 0** refuses a symlinked/non-directory `codeops/` or a symlinked config before any write.
+Validate the existing config next. If it exists and is valid, leave it unchanged and report it; if
+it is invalid, stop with its errors and change nothing. When it is absent, build the strict-default
+payload and write it through `write-config --create` (validated, contained, atomic). Order: create
+`codeops/features/` → write the config → write the marker **last** → roadmap. A failed config write
+leaves no marker, so the repo never looks half-set-up. No merge is attempted.
 
 ### Migration layout
 
@@ -109,9 +111,10 @@ test asserts the three strings stay distinct, and an acceptance run opens `exec-
 <temp>`, and maps a failure to its existing error path. Its `--dry-run` passes `--dry-run` and
 writes nothing (the existing guard stays). `write-config` owns validation, containment,
 mode preservation, and the atomic replace, so the toggle no longer parses-and-writes JSON itself.
-`skills/analyze-project/SKILL.md` calls `write-config` for `--with-discovery`/`--without-discovery`:
-build the complete config, preview with `--dry-run`, then write (with `--create` when the file is
-missing). It no longer writes the JSON itself.
+`skills/analyze-project/SKILL.md` calls `write-config` for `--with-discovery`: build the complete
+config, preview with `--dry-run`, then write (with `--create` when the file is missing).
+`--without-discovery` with no config changes no config (the existing contract). It no longer writes
+the JSON itself.
 
 ## Layout mapping owner (AR #43)
 

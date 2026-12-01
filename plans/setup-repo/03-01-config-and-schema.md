@@ -85,7 +85,7 @@ rerun with --create after the user agrees`.
    non-`repo` error stops (AR #31, #52).
 3. Merge the payload as the top-level `repo` value and validate the merged object, including the
    distinctness check.
-4. Run the read-only containment/symlink/non-regular checks before any preview: `--dry-run` returns the merged config and action only when the real write would be allowed.
+4. Run the read-only containment/symlink/non-regular checks before any preview: `--dry-run` returns the merged config and action only when the real write would be allowed. With `--create`, an absent `codeops/` is allowed; the directory is created (mode `0o755`, never a symlink) after the user agrees and before the temp, except in `--dry-run`.
 5. Compare the merged `repo` with the existing one using a **type-strict JSON comparison** (bool is
    not int); equal → `unchanged`, no write.
 6. Scan the original bytes with a JSON tokenizer: track strings, escapes, and object/array depth;
@@ -110,7 +110,7 @@ reserializes; AC-7 applies to `write-repo` only.
   `<base>/discovery`. Refuse a base inside `--root`.
 - File: `<base>/repo/auto-create.json`; shape
   `{"version": 1, "autoCreate": {"<lowercased host>/<owner>/<name>": true}}`.
-- Key: the issue repository from `detect` (host + `issueRepository`), never the push repository.
+- Key: the issue repository from `detect` (`<host>/<repository>`, where `repository` is `owner/name`), never the push repository.
 - `get`: missing file/key → `false`; malformed JSON, unreadable file, `version` not an integer equal
   to 1 (a boolean is rejected), a non-object `autoCreate`, or any value that is not a JSON boolean
   → `ok: false`, never consent.

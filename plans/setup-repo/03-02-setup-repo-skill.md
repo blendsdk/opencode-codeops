@@ -41,21 +41,23 @@ The description satisfies `scripts/skill-descriptions.spec.test.mjs` (trigger fo
 
 1. **Detect.** Run
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" detect --root .`. It returns the
-   provider, host, issue and push repositories, the remotes as
-   `[{name, host, owner, repository}]`, the chosen `issueRemote`, visibility, the CLI version, and
-   sign-in state. No remote URLs are returned (AR #57). Stop now on Azure: say Azure support arrives
-   in 4.1.0, write nothing (AC-3).
-2. **Remote choice.** Compare the remotes on `host/owner/repository`. When `origin` and `upstream`
+   provider, host, issue and push repositories, the remotes as `[{name, host, repository}]`
+   (`repository` is `owner/name`), the chosen `issueRemote`, visibility, the CLI version, and
+   sign-in state. No remote URLs are returned (AR #57). On Azure, say Azure support arrives in
+   4.1.0 and write nothing (AC-3); the early stop is a recorded RD interpretation because the
+   `doctor` table is uninformative on Azure.
+2. **Remote choice.** Compare the remotes on `host/repository`. When `origin` and `upstream`
    disagree, ask which is the issue repository (recommended: `detect`’s choice); otherwise ask
    nothing. The git default is `upstream` when present, else `origin` (ignoring a stored
-   `repo.remote`). Persist `repo.remote` when the chosen remote differs from the git default **or**
-   the existing config already stores it and the user keeps it; never drop a stored remote on a
-   no-op re-run (AR #59). Rerun `detect --remote <name>` (plus `--host` when one is chosen) so the
-   issue repository, visibility, and consent key use the chosen remote.
+   `repo.remote`). On a re-run, the stored `repo.remote` is the chosen remote and is shown to the
+   user; persist it unless the user changes it — never drop a stored remote on a no-op re-run
+   (AR #59). Rerun `detect --remote <name>` (plus `--host` when one is chosen) so the issue
+   repository, visibility, and consent key use the chosen remote.
 3. **Host / GHE.** Use the chosen remote’s host. When it is neither `github.com` nor a known Azure
    host, ask exactly *“Is this repository on GitHub Enterprise?”* (recommended: no). Skip the
-   question when the existing config already has `repo.provider: github` and `repo.host`; reuse the
-   stored host. No → say no supported provider was found, write nothing, stop (AC-3). Yes → ask for
+   question only when the existing config has `repo.provider: github` and `repo.host` **and** the
+   stored host equals the chosen remote’s host (case-insensitive); otherwise ask/confirm. No → say
+   no supported provider was found, write nothing, stop (AC-3). Yes → ask for
    the bare host (no port; the helper’s host pattern), normalize it, and rerun
    `detect --host <host> --remote <name>`; `--host` implies `provider: github` (AR #19).
 4. **Doctor.** Run `doctor --format table` with the chosen `--host`/`--remote`; show the table. A
@@ -146,7 +148,7 @@ approved labels that are still missing.
 | Error case | Handling |
 |------------|----------|
 | No provider / GitLab | Say no supported provider was found; write nothing; stop (AC-3) |
-| Azure | Stop immediately after detect/doctor: say Azure support arrives in 4.1.0; write nothing (also when `label list` returns `unsupported-host`) |
+| Azure | Stop after detect: say Azure support arrives in 4.1.0; write nothing (also when `label list` returns `unsupported-host`) |
 | Missing CLI / not signed in | A failing doctor row that does not block; continue with discovered settings and the local config write; skip label creation |
 | Label list failure | Warn; use defaults/answers; continue |
 | Label create failure | Warn; the config stands; capture skips the missing label |

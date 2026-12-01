@@ -39,7 +39,7 @@ observed in `scripts.tooling`, 2026-12-01.
 
 | # | Input / scenario | Expected output | Source |
 |---|------------------|-----------------|--------|
-| ST-1 | `validate --root` on a valid config | exit 0; `ok: true`, `present: true`, `errors: []` | FR-10 |
+| ST-1 | `validate --root` on a valid config; `--root` outside a git repository | valid: exit 0, `ok: true`, `present: true`, `errors: []`; not-git: exit 1 with `not a git repository` | FR-10 |
 | ST-2 | `validate --root` with no file; `read --root` on a valid, a missing, and an invalid file | validate: exit 0, `present: false`; read: `present`/`config` or `ok:false` + errors | FR-9 |
 | ST-3 | `validate --root` with `mode: "loose"` | exit 1; `ok: false`; an error names `/mode` | FR-10 |
 | ST-4 | `validate --root` with: an unknown `repo` field; `remote` values `https://x/y`, `a b`, `a/b`, `a:b`, `a\\nb`, `a\n`; `host` values `https://ghe`, `user@h`, `h/p`, `-h`, `H.EXAMPLE`, `h:8443`, `h.`; a missing `labels.bug`; a 51-character label; a 50-character label; `priorityLabels` with only `critical`; two equal labels | each invalid case exits 1 at the right path; the 50-character and ordinary host/remote cases pass; the committed schema validates under its own rules | FR-7, FR-8, AC-8 |
@@ -51,10 +51,10 @@ observed in `scripts.tooling`, 2026-12-01.
 | ST-10 | A second `write-repo` with the same payload; then an existing config with `enabled: 1` and a payload with `enabled: true` | the first is `unchanged`; the second is `updated` and repairs the section (type-strict comparison) | AR #56 |
 | ST-11 | A payload with `{"repo": …}` or another top-level key | exit 1; `payload must be the repo object`; no write | AR #40 |
 | ST-12 | A config with two top-level `repo` keys (plain and `"\u0072epo"`) | exit 1; `duplicate "repo" key`; no write | AR #48 |
-| ST-13 | A symlinked `codeops/`, a symlinked config, and a directory at the config path | each exit 1; no write outside the root | FR-10, AC-6 |
+| ST-13 | A symlinked `codeops/`, a symlinked config, and a directory at the config path; each with `--dry-run` as well | each exit 1; no write outside the root; the dry-run also refuses | FR-10, AC-6 |
 | ST-14 | No `codeops/` and no `--create` | exit 1; `codeops/ is missing` | AR #33 |
 | ST-15 | `write-config` with a complete valid config; then an invalid one | valid → `created/updated`, atomic, mode preserved; invalid → exit 1, nothing written | AR #49 |
-| ST-16 | `consent get` missing → `set true` → `set false`; a file with `"true"`, `1`, `null`, or `version: true`; a malformed file; `$CODEOPS_DATA_DIR=.`; a subdirectory run | `false`; file `<base>/repo/auto-create.json` with key `<lowercased host>/<owner>/<repository>` mode 0600; `false` removes the key; every malformed form → `ok:false`; `set` refuses; a base inside the root → error | FR-11, AC-9 |
+| ST-16 | `consent get` missing → `set true` → `set false`; a file with `"true"`, `1`, `null`, or `version: true`; a malformed file; `$CODEOPS_DATA_DIR=.`; a subdirectory run | `false`; file `<base>/repo/auto-create.json` with key `<lowercased host>/<repository>` (repository = owner/name) mode 0600; `false` removes the key; every malformed form → `ok:false`; `set` refuses; a base inside the root → error | FR-11, AC-9 |
 
 ### Config helper — implementation (`scripts/codeops_config.impl.test.mjs`)
 
@@ -68,7 +68,7 @@ observed in `scripts.tooling`, 2026-12-01.
 |---|------|----------|
 | ST-18 | `doctor` with a valid `repo`, a disabled `repo`, an absent `repo`, an invalid `repo` | `pass`, `pass (integration disabled)`, `warn`, `fail` with the path |
 | ST-19 | `doctor` with `permissions.pull` only, then with `triage`; `label create` with `repo.enabled:false` and with no `repo` section | `issue-permission` pass/read; `label-write` warn / pass; creation succeeds in both cases (capture gate only) |
-| ST-20 | `detect --host ghe.example.com`, `detect --remote upstream`, `www.github.com` normalization, and two disagreeing remotes | provider `github` with the host; visibility and consent key from the chosen remote; `remotes` are `{name, host, owner, repository}`, never a URL; `www.github.com` becomes `github.com` |
+| ST-20 | `detect --host ghe.example.com`, `detect --remote upstream`, `www.github.com` normalization, and two disagreeing remotes | provider `github` with the host; visibility and consent key from the chosen remote; `remotes` are `{name, host, repository}`, never a URL; `www.github.com` becomes `github.com` |
 | ST-21 | GitLab and Azure | GitLab: `detect` returns `provider: null` at exit 0 with a warning; Azure: `detect` returns `provider: "azure"` at exit 0 with the 4.1.0 warning; `label list`/`issue get` exits 3 with the respective message |
 | ST-22 | `label list --ignore-repo-config` with a malformed `repo`; then an invalid `mode` | labels returned; the invalid `mode` still stops |
 | ST-23 | A config `remote` that is missing in this clone | a warning and the default detection, not a hard error |
@@ -79,7 +79,7 @@ observed in `scripts.tooling`, 2026-12-01.
 | # | Case | Expected |
 |---|------|----------|
 | ST-25 | `skills/setup-repo/SKILL.md` | name `setup-repo`; description starts “Use when”; ≤500 chars; hygiene link; no dangling “issues skill” |
-| ST-26 | The skill flow | names `detect`, `doctor`, `label list`, `label create`, `write-repo`, `consent get/set`; the Azure stop; the remote-first order; `--host`/`--remote` composed on every rerun; the GHE question (skipped when configured); the distinct-label rule; the priority rule; the payload fields incl. `host`/`remote`; the preview; write-before-create; consent after the write; unknown visibility; the error rows |
+| ST-26 | The skill flow | names `detect`, `doctor`, `label list`, `label create`, `read`, `write-repo`, `consent get/set`; the Azure stop; the remote-first order; `--host`/`--remote` composed on every rerun; the GHE question (skipped when configured); the distinct-label rule; the priority rule; the stored-remote re-run rule; the payload fields incl. `host`/`remote`; the preview; write-before-create; consent after the write; unknown visibility; the error rows |
 | ST-27 | `setup-codeops` and `analyze-project` | the offer text; `--yes`/`--dry-run` skip; scaffold validates first, leaves a valid existing config unchanged, writes a fresh one through `write-config --create`, and stops on an invalid one; the migration writes `artifacts` through `write-config`; `migration.md` is cited; `analyze-project` calls `write-config` (preview + write) |
 | ST-28 | `exec-plan` and `preflight` | the exact hint; no hint when `enabled: false`; the three “off” strings stay distinct |
 | ST-29 | `CHANGELOG.md`, `_shared/layout-convention.md`, `README.md` | the durable mixed-version note; the layout mapping; the `setup-repo` row (the release subject is checked at 5.1.4, not in the CHANGELOG) |

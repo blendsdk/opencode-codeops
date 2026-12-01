@@ -51,6 +51,7 @@ edited (strict scope). The Ambiguity Register owns the decision.
 | FR-10/AC-6: an invalid existing file stops the run | A malformed `repo` is repairable (pre-check excludes it; the merged object must validate); any other invalid top-level value stops byte-identical | AR #31, #52; the only writer must be able to repair its own section |
 | FR-13/AC-11: earlier versions reject the section | Earlier versions ignore it (no caller validates `repo`), so integration stays off; the CHANGELOG says so | AR #28; `scripts/codeops_repo.py:947-950`, `:1533-1546` |
 | FR-3 says Azure arrives in 4.0.0; AC-3 says 4.1.0 | 4.1.0, matching AC-3 and the adapter | AR #9; `scripts/codeops_repo.py` Azure warning |
+| FR-3 puts `doctor` before the Azure/no-provider stop | The skill stops after `detect` on Azure: the doctor table is uninformative on Azure, and AC-3 only requires the message and no write | AR #9; `03-02` step 1 |
 
 ## Acceptance Criteria
 
@@ -73,7 +74,7 @@ RD-08 owns AC-1 … AC-12 (see the RD). Plan-local criteria:
        run, and never offers on `--yes` or `--dry-run` (AR #22, #35, #53).
 8. [ ] `exec-plan` and `preflight` carry the exact hint, once per session, and no hint when the
        section exists with `enabled: false` (AR #5).
-9. [ ] The CHANGELOG states the true mixed-version behavior durably and names the release subject/owner (AR #28, #36).
+9. [ ] The CHANGELOG states the true mixed-version behavior durably; the release subject/owner is recorded at acceptance (5.1.4) (AR #28, #36).
 10. [ ] `codeops/test-map/content.json` runs the new content tests; `node bin/codeops-test.mjs
         check --strict` passes (AR #14).
 11. [ ] `npm run verify` passes and the plan's own new files are measured at plan exit.

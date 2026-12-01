@@ -195,8 +195,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 - [ ] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the validate-first scaffold (leave a valid config unchanged; write a fresh one through `write-config --create`), and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27)
 - [ ] 4.2.2 Add the exact hint to both session entry points — `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` (03-03 §Hints; ST-28)
-- [ ] 4.2.3 Route the toggle and `analyze-project --with-discovery` through `write-config` (including the dry-run path), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
-- [ ] 4.2.4 Add the durable mixed-version note and record the release subject — `CHANGELOG.md` (03-03 §Documentation; ST-29)
+- [ ] 4.2.3 Route the toggle and `analyze-project --with-discovery` through `write-config` (including the dry-run path; `--without-discovery` writes nothing when absent), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
+- [ ] 4.2.4 Add the durable mixed-version note — `CHANGELOG.md` (03-03 §Documentation; ST-29; the release subject is recorded at 5.1.4)
 - [ ] 4.2.5 Green phase: ST-27 … ST-29, ST-32 pass
 
 ### Step 4.3: Implementation tests and hardening

@@ -1,12 +1,12 @@
 # Preflight Report: setup-repo Plan
 
-> **Status**: 🚧 Iteration 2 complete — 9 new MAJOR and 15 MINOR findings resolved; iteration 3 re-scan pending
+> **Status**: 🚧 Iteration 3 complete — 3 new MAJOR and 6 MINOR findings plus 7 incomplete PF2 fixes resolved; iteration 4 (fresh-session) pending
 > **Artifact**: Implementation plan at `plans/setup-repo/` — 10 documents (the nine plan documents + this report)
 > **Audited revision**: commit `9aa4078` plus the revision pass (target hash recorded at iteration 2)
 > **Codebase Grounded**: 30+ source, skill, and test files examined; every cited code claim checked
 > **Independence**: uniform-effort — five blind cluster auditors, all same-model; the plan was authored in the same session (⚠️ same-session review, mitigated by independent cluster packets)
 > **Scope**: strict — audit target is the plan folder; RD-08, RD-07, and the code are context
-> **Last Updated**: 2026-12-01 22:40
+> **Last Updated**: 2026-12-01 23:00
 
 ## Codebase Context Summary
 
@@ -95,7 +95,7 @@ No finding was waived.
 
 > **Status**: ✅ All 24 findings resolved; iteration 3 (scoped to these fixes) pending
 
-**Verification of PF-001 … PF-030:** 28 fixed, 2 incomplete (PF-011, PF-020), no regressions.
+**Verification of PF-001 … PF-030:** 28 confirmed fixed at iteration 2; the iteration-3 re-scan found 7 PF2 fixes incomplete (PF2-2, PF2-5, PF2-6, PF2-10, PF2-11, PF2-12, PF2-17), all corrected in the iteration-3 pass.
 
 | PF2 | Severity | Finding | Resolution |
 |-----|----------|---------|------------|
@@ -126,4 +126,29 @@ No finding was waived.
 
 ## Iteration 3 — Scoped Re-scan
 
-> **Status**: pending — scoped to the PF2 fixes and their direct dependency surface
+> **Status**: ✅ All 16 findings resolved; iteration 4 (fresh-session, scoped) pending
+
+**Verification:** 17 of 24 PF2 fixes confirmed; 7 incomplete; 9 new findings (3 MAJOR, 6 MINOR).
+
+| PF3 | Severity | Finding | Resolution |
+|-----|----------|---------|------------|
+| PF3-1 | 🟠 | `repository` (owner/name) was expanded into `host/owner/repository`, doubling the owner; the consent key contradicted AC-9 | `<host>/<repository>` with `repository = owner/name` everywhere; AR note shape fixed |
+| PF3-2 | 🟠 | Scaffold writes before the config check; a symlinked `codeops/` could escape; a failed config write left a marker | Step 0 refuses symlinks/non-directories; order is features → config (`write-config --create`) → marker last; ST-27 |
+| PF3-9 | 🟠 | A stored third remote was dropped on a no-op re-run | On a re-run the stored `repo.remote` is the chosen remote and is persisted unless changed; AR #59 note |
+| PF3-3 | 🟡 | The Azure stop precedes `doctor`, unlike RD-08 FR-3 | Recorded as an RD interpretation (the doctor table is uninformative on Azure; AC-3 only needs the message); wording aligned |
+| PF3-4 | 🟡 | “Reuse the stored host” can contradict the chosen remote | Skip the GHE question only when the stored host equals the chosen remote’s host; otherwise ask/confirm |
+| PF3-5 | 🟡 | `analyze-project --without-discovery` was routed through `--create` | Scoped to `--with-discovery`; `--without-discovery` writes nothing when absent |
+| PF3-6 | 🟡 | `--create` could not create an absent `codeops/` before the temp write | The checks allow an absent `codeops/` with `--create`; the directory is created after agreement, never in dry-run |
+| PF3-7 | 🟡 | AR #52 still scoped `--ignore-repo-config` to `detect`/`doctor` | Row updated to `label list` only |
+| PF3-8 | 🟡 | No dry-run symlink case | ST-13 gains the `--dry-run` variants |
+| PF2-2 | 🟡 | AR #59 outside the table; header/ledger counts stale; no stored-remote case | Row moved into the table; header 59; AR-59 note; PF3-9 covers the case |
+| PF2-5 | 🟡 | AR-19/20 note still showed two `name` keys | Shape fixed to `{name, host, repository}` |
+| PF2-6 | 🟡 | AR #16 still claimed a release checklist | Replaced with the six-step smoke and its pass criteria |
+| PF2-10 | 🟡 | 02’s helper row omitted `write-config` | Added |
+| PF2-11 | 🟡 | AR-2 note/AR #49 still named `validate --config`; `read` unused in the skill/ST | Dropped `--config`; `read` is used by the re-run and ST-26 |
+| PF2-12 | 🟡 | No not-a-git ST case | Added to ST-1 |
+| PF2-17 | 🟡 | 4.2.4 / AC-9 still put the release subject in the CHANGELOG | Subject/owner moved to 5.1.4; ST-29 asserts only the CHANGELOG fact |
+
+## Iteration 4 — Fresh-Session Scoped Re-scan
+
+> **Status**: pending — fresh-session audit of the iteration-3 fixes and their direct dependency surface
