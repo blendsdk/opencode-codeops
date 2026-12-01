@@ -20,18 +20,19 @@
 - `resolve_context` validates the config **excluding** `repo` (`:947-950`). `doctor` pops `repo`
   again and warns that it is not schema-checked (`:1533-1546`); the final `else` there is
   unreachable.
-- `doctor` reports the repository permission using `permissions.pull` (`:1432-1441`), so a read-only
-  user looks writable.
+- `doctor` has one `issue-permission` row using `permissions.pull` (`:1432-1441`) and no label-write
+  row, so a read-only user is not distinguished from a label writer.
 - `parse_remote` recognizes `github.com`/`www.github.com` and the Azure forms; any other host (GHE,
   GitLab) returns no provider (`:820-866`). The config override needs `repo.provider` + `repo.host`,
   which cannot exist on a first run (`:993-1022`).
 - `detect`/`doctor`/`label list` take no `--host`, `--remote`, or `--ignore-repo-config` flags
-  (`:2766-2862`).
+  (`:2766-2862`). `detect` returns no remote list, and `_git_remotes` returns raw URLs (`:890-904`).
 - `require_capture` gates capture-like paths only (`:1089-1098`); `label create` is not behind it.
 - `label create` requires `--name`, a six-hex `--color`, and a JSON payload with `description`
   (`:2022-2038`, parser `:2832-2838`).
 - `scripts/discovery-toggle.mjs` parses JSON, spreads the object, and writes non-atomically
-  (`:120-165`). `skills/analyze-project/SKILL.md:42` claims it validates against the schema.
+  (`:120-165`). `skills/analyze-project/SKILL.md:42` claims it validates against the schema. The plan
+  routes it through `codeops_config.py write-config`.
 - The data-dir helper `bin/lib/discovery-store.mjs:104-109` returns `<base>/discovery`;
   `scripts/codeops_outcomes.py:138-147` resolves the base again. RD-08's consent file needs the base
   without the `discovery` suffix.
@@ -54,9 +55,9 @@
 | `scripts/codeops_repo.spec.test.mjs`, `.impl.test.mjs` | Adapter tests | Full valid `repo` fixtures; new doctor/flag/host/permission cases |
 | `schemas/codeops-config.schema.json` | Config schema | Closed `repo` object; host/remote patterns; label lengths |
 | `scripts/codeops_config.py` | New config helper | Validate, read, span write, consent |
-| `scripts/discovery-toggle.mjs` | Discovery config write | Validate through the helper; atomic write |
+| `scripts/discovery-toggle.mjs` | Discovery config write | Route through `write-config`; atomic write |
 | `skills/setup-repo/SKILL.md` | New skill | The flow, questions, preview, recording |
-| `skills/setup-codeops/SKILL.md`, `scaffold.md` | Setup flow | Offer, `--yes`/`--dry-run`, preserve an existing config |
+| `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` | Setup flow | Offer, `--yes`/`--dry-run`, preserve an existing config, migration `artifacts` |
 | `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` | Session entry points | The exact hint, once per session |
 | `skills/analyze-project/SKILL.md` | Config guidance | Cite the one layout mapping; correct the toggle claim |
 | `_shared/layout-convention.md` | Layout owner | Own `layout → {layout, root}` |
@@ -74,7 +75,10 @@
   tracks strings/escapes and top-level depth to replace only the `repo` member (AR #13, #48).
 - **Test harness.** `scripts/codeops_repo.spec.test.mjs` builds fake-`gh` fixtures and a shared
   `validConfig()` (`:173-181`, `:217-226`); `scripts/codeops_repo.impl.test.mjs` has a second copy
-  (`:126-134`). Both carry `repo: {enabled: true}`, which becomes invalid when `repo` is validated.
+  (`:126-134`). Both carry `repo: {enabled: true}`, and `validConfig(extra)` is a shallow spread, so
+  partial `repo` overrides replace the base. The inline overrides are at spec
+  `:719,739,780,789,872,930,1604` and impl `:346,485,591`; the plan adds a deep-merge
+  `repoSection(partial)` builder and migrates all ten.
 - **Release.** `mergeChangelog` (`scripts/release.mjs:298-306`) replaces `## Unreleased`; a durable
   `## Compatibility` section survives, and a `BREAKING CHANGE` subject feeds the generated entry.
 
@@ -134,8 +138,10 @@ mixed-version note.
 | Risk | Likelihood | Impact | Mitigation |
 | ---- | ---------- | ------ | ---------- |
 | A span writer corrupts a hand-formatted config | Low | High | Tokenizer + tests for strings/nesting/duplicates; validate the merged object before replace |
-| Removing the doctor `repo` pop breaks many fixtures | High | Medium | One shared `validConfig()` per file; migrate both and add explicit cases |
+| Removing the `repo` strip breaks partial fixtures | High | Medium | A deep-merge `repoSection(partial)` builder; migrate both `validConfig()` helpers and the ten inline overrides |
 | A relative `CODEOPS_DATA_DIR` writes consent into the repo | Low | High | Resolve the base and refuse one inside the project root; test it |
-| A GHE/GitLab prompt writes the wrong provider | Medium | High | Conditional GHE question; exact AC-3 stop for GitLab |
+| A GHE/GitLab prompt writes the wrong provider | Medium | High | Conditional GHE question; `--host` implies GitHub; exact AC-3 stop for GitLab |
+| Consent is written before the config confirmation | Medium | High | Write consent only after the config write succeeds; the preview shows the pending value |
+| A configured remote is missing in a teammate clone | Medium | Medium | Warn and fall back to default detection; never hard-fail |
 | Older CodeOps versions silently ignore `repo` | Medium | Low | Truthful `## Compatibility` note; 4.0.0 required for integration |
 | Test suites cross the size signal | Medium | Low | Phase-end re-judge; keep the existing rows |

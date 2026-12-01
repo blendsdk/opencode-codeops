@@ -33,8 +33,9 @@ visibility/tokens/issue numbers.
 **Excluded machinery:** capture, CI watching, the dashboard (RD-09/11), Azure setup (4.1.0),
 team-wide consent, a local issue store, a second schema implementation.
 **Approved complexity:** none — no Complexity Escalation Gate trigger. The helper is feature code on
-the existing `codeops_plan.py`/`codeops_file_size.py` pattern; the additive read-only provider flags
-are recorded in AR #19/#20 as delegated scope.
+the existing `codeops_plan.py`/`codeops_file_size.py` pattern; `write-config` and the Discovery
+toggle bridge are small additions to that helper (AR #41/#49), not a support layer. The additive
+read-only provider flags are delegated scope (AR #19/#20).
 
 ## Planning Coverage
 
@@ -82,7 +83,7 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" write-repo --root . \
   --payload "$CODEOPS_TMPDIR/repo.json"
 
 # The per-user consent question
-python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" consent get \
+python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" consent get --root . \
   --host github.com --owner acme --name shop
 ```
 
@@ -90,11 +91,11 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" consent get \
 
 | Decision | Outcome |
 |----------|---------|
-| Config writes | One helper; span-preserving write; bytes outside `repo` untouched (AR #13, #25, #48) |
+| Config writes | One helper; `write-repo` is span-preserving (AC-7), `write-config` is the validated whole-config writer (AR #13, #25, #48, #49) |
 | Validation | One contract; `repo` validated everywhere; `pattern`/`maxLength`/unknown-key rejection (AR #4, #30) |
 | Consent | Per-user data-dir file, base resolver, 0600, fail-closed reads (AR #7, #37, #38, #39) |
-| Provider flags | Read-only `--host`/`--remote`/`--ignore-repo-config`; GHE reachable (AR #19, #20, #52) |
-| Skill flow | Discover, ask only the gaps, preview, write, then create approved labels (AR #32) |
+| Provider flags | Read-only `--host` (implies GitHub)/`--remote`/`--ignore-repo-config`; GHE reachable; `detect` never returns URLs (AR #19, #20, #52, #57) |
+| Skill flow | Discover, ask only the gaps, preview, write, create approved labels, then write consent (AR #32, #58) |
 | Integration | Offer on any successful run; hint once; true mixed-version note (AR #35, #28, #53) |
 
 ## Specialist Agents
@@ -115,6 +116,6 @@ AGENTS.md managed blocks, so no catalog or project specialist is required._
   `scripts/setup-repo-content.spec.test.mjs`, `scripts/setup-repo-content.impl.test.mjs`
 - Changed: `schemas/codeops-config.schema.json`, `scripts/codeops_repo.py` and its two tests,
   `scripts/discovery-toggle.mjs` and its spec test, `skills/setup-codeops/SKILL.md`,
-  `skills/setup-codeops/scaffold.md`, `skills/analyze-project/SKILL.md`,
-  `_shared/layout-convention.md`, `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md`,
-  `CHANGELOG.md`, `README.md`, `codeops/test-map/content.json`
+  `skills/setup-codeops/scaffold.md`, `skills/setup-codeops/migration.md`,
+  `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md`, `skills/exec-plan/SKILL.md`,
+  `skills/preflight/SKILL.md`, `CHANGELOG.md`, `README.md`, `codeops/test-map/content.json`
