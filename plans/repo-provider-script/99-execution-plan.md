@@ -2,15 +2,18 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:30
+> **Last Updated**: 2026-12-01 17:15
 > **Progress**: 0/37 tasks (0%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
 
-Build `scripts/codeops_repo.py` in five phases: CLI/provider, issue operations, pipelines, content
-safety, and acceptance. Every feature phase is spec tests → red → implement → green → impl tests →
-gate. The manual live smoke is a release checklist item, not a plan gate.
+Build `scripts/codeops_repo.py` in five phases: CLI/provider plus the safety foundation, issue
+operations, pipelines, content safety and portability, and acceptance. Every feature phase is spec
+tests → red → implement → green → impl tests → gate. The safety foundation (scrub detector, closed
+allowlist, timeout/exit-4 runner) lands in Phase 1 because the issue and pipeline phases depend on
+it; the CI-log hard gate lands with the pipeline log path. The manual live smoke is a release
+checklist item, not a plan gate.
 
 **🚨 Update this document after EACH completed task!**
 
@@ -20,10 +23,10 @@ gate. The manual live smoke is a release checklist item, not a plan gate.
 
 | Phase | Title | Tasks |
 | ----- | ----- | ----- |
-| 1 | CLI and provider | 9 |
+| 1 | CLI, provider, and safety foundation | 9 |
 | 2 | Issue operations | 9 |
 | 3 | Pipelines | 8 |
-| 4 | Content safety | 8 |
+| 4 | Content safety and portability | 8 |
 | 5 | Acceptance | 3 |
 
 **Total: 37 tasks across 5 phases** (no fabricated hour estimates). The phase counts and total are
@@ -41,64 +44,73 @@ updates this table and the total.
 >    (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes the
 >    timestamped suffix, refreshes the Progress header and Last Updated, and prints the progress bar.
 > 2. **Resume** by scanning the phases top-to-bottom: the first `[~]` task, else the first `[ ]` task.
->
-> Failure to keep the marks current means progress is invisible after crashes or handoffs.
+> 3. **Hold the RD-06 parallel baseline** — the RD-06 file-size spec suite is red in this worktree
+>    (`scripts/codeops_file_size.spec.test.mjs` fails because `scripts/codeops_file_size.py` is
+>    missing). Before each task/phase gate, record the exact RD-06 failing-test set and require every
+>    gate failure to be in that set. The plan's own spec/impl tests must be green; a new failure is
+>    this plan's failure. The exclusion expires when RD-06 lands and the suite is green.
+
+Failure to keep the marks current means progress is invisible after crashes or handoffs.
 
 ---
 
-## Phase 1: CLI and provider
+## Phase 1: CLI, provider, and safety foundation
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: high — the envelope, exit codes, provider/GHE detection, and the schema validator are foundational and security-sensitive
+> **Reasoning**: high — the envelope, exit codes, provider/GHE detection, schema validator, the
+> `gh` runner, the scrub detector, and the closed allowlist are foundational and security-sensitive
 
 ### Step 1.1: Specification tests
 
-**Reference**: 07 ST-1 … ST-10 · 03-01
-**Objective**: Pin the CLI, envelope, exit codes, detect/doctor, repo/GHE, and payload.
+**Reference**: 07 ST-1 … ST-10, ST-31 … ST-34 · 03-01, 03-03
+**Objective**: Pin the CLI, envelope, exit codes, detect/doctor, repo/GHE, payload, rate limits,
+scrubbing, and credential stripping.
 
-- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-10 — `scripts/codeops_repo.spec.test.mjs`
+- [ ] 1.1.1 [spec-author] Write specification tests ST-1 … ST-10 and ST-31 … ST-34 — `scripts/codeops_repo.spec.test.mjs`
 - [ ] 1.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm every case fails because the script is absent
 
 ### Step 1.2: Implementation
 
-**Reference**: 03-01 · AR #1–#12
-**Objective**: The command skeleton, the envelope, and the provider config.
+**Reference**: 03-01, 03-03 · AR #1–#12, #15, #28, #30
+**Objective**: The command skeleton, the envelope, the provider config, and the safety foundation.
 
-- [ ] 1.2.1 Invocation/root, envelope, exit codes, payload file, and the `gh` error mapping — `scripts/codeops_repo.py`
+- [ ] 1.2.1 Invocation/root, envelope, exit codes, payload file, the `gh` runner (60 s timeout, 10/30 s backoff, rate-limit 403 classification, exit-4 framework, clock seam), and the `gh` error mapping — `scripts/codeops_repo.py`
 - [ ] 1.2.2 Provider/repository detection, `repo` config, GHE host pinning, `--capture`/`enabled`, `detect` — `scripts/codeops_repo.py`
-- [ ] 1.2.3 `doctor`, the ordered `result.checks`, `result.table`, and the small stdlib schema validator — `scripts/codeops_repo.py`
-- [ ] 1.2.4 Per-command result shapes, the allowlist skeleton, and argv-only safety — `scripts/codeops_repo.py`
-- [ ] 1.2.5 Green phase: ST-1 … ST-10 pass
+- [ ] 1.2.3 `doctor`, the ordered `result.checks`, `result.table`, the small stdlib schema validator (strip `repo` before validation), and the missing-config warning — `scripts/codeops_repo.py`
+- [ ] 1.2.4 Per-command result shapes, the closed allowlist, numeric ids, argv-only/no-shell safety, the scrub detector, the redaction vocabulary, credential stripping, and the fingerprint transform — `scripts/codeops_repo.py`
+- [ ] 1.2.5 Green phase: ST-1 … ST-10 and ST-31 … ST-34 pass
 
 ### Step 1.3: Implementation tests & hardening
 
-**Reference**: 07 §Implementation Tests · 03-01
-**Objective**: Fake CLI argv, host pinning, schema subset, result shapes.
+**Reference**: 07 §Implementation Tests · 03-01, 03-03
+**Objective**: Fake CLI argv, host pinning, schema subset, result shapes, scrub types, timeout seam.
 
 - [ ] 1.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
 - [ ] 1.3.2 Phase gate verification
 
 **Deliverables**:
-- [ ] `scripts/codeops_repo.py` with the 03-01 commands
+- [ ] `scripts/codeops_repo.py` with the 03-01 commands and the safety foundation
 - [ ] All verification passing
 
 **Test slices**: scripts.tooling (task); full gate at phase exit
-**Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase-baseline-tree> --include scripts/codeops_repo.spec.test.mjs` (the first run records the observed count)
-**Verify (gate)**: `npm run verify`
+**Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase-baseline-tree> --include scripts/codeops_repo.spec.test.mjs` (the first run records the observed count and the RD-06 failing set)
+**Verify (gate)**: `npm run verify` (record the RD-06 failing set; every gate failure must be in it)
 
 ---
 
 ## Phase 2: Issue operations
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: high — the fingerprint, idempotent create, label read-back, trust fields, and duplicate target are data-integrity paths
+> **Reasoning**: high — the fingerprint, idempotent create, label read-back, trust fields, duplicate
+> target, and advisory are data-integrity and security paths
 
 ### Step 2.1: Specification tests
 
-**Reference**: 07 ST-11 … ST-22 · 03-02
-**Objective**: Pin the issue read/write, fingerprint, labels, and advisory.
+**Reference**: 07 ST-11 … ST-22, ST-37, ST-38, ST-41 … ST-44 · 03-02
+**Objective**: Pin the issue read/write, fingerprint, labels, advisory, shell safety, allowlist,
+link/label/reopen commands, and close reasons.
 
-- [ ] 2.1.1 [spec-author] Write specification tests ST-11 … ST-22 — `scripts/codeops_repo.spec.test.mjs`
+- [ ] 2.1.1 [spec-author] Write specification tests ST-11 … ST-22, ST-37, ST-38, and ST-41 … ST-44 — `scripts/codeops_repo.spec.test.mjs`
 - [ ] 2.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail
 
 ### Step 2.2: Implementation
@@ -106,16 +118,17 @@ updates this table and the total.
 **Reference**: 03-02 · AR #13–#17, #21, #24–#26, #32
 **Objective**: Issue operations on the REST read path.
 
-- [ ] 2.2.1 REST issues read, `author_association`/`external`, pull-request filtering, caps, `issue get/list/search/find` — `scripts/codeops_repo.py`
-- [ ] 2.2.2 Fingerprint, idempotent create, label/provenance resolution, label read-back/body-marker fallback — `scripts/codeops_repo.py`
+- [ ] 2.2.1 REST issues read, `author_association`/`external`, pull-request filtering, caps, `issue get/list/search/find` (full body for get/find, display slice for list) — `scripts/codeops_repo.py`
+- [ ] 2.2.2 Fingerprint, idempotent create with the label-agnostic recent-listing union, label/provenance resolution, label read-back/body-marker fallback — `scripts/codeops_repo.py`
 - [ ] 2.2.3 `issue update/comment/link/close/reopen/pin/ref`, duplicate target + marker, exit-4 reconciliation — `scripts/codeops_repo.py`
-- [ ] 2.2.4 `label list` pagination, `label create`, advisory draft payload/permissions/scrubbing — `scripts/codeops_repo.py`
-- [ ] 2.2.5 Green phase: ST-11 … ST-22 pass
+- [ ] 2.2.4 `label list` pagination, `label create`, advisory draft payload/permissions/API mapping/scrubbing/reconciliation — `scripts/codeops_repo.py`
+- [ ] 2.2.5 Green phase: ST-11 … ST-22, ST-37, ST-38, ST-41 … ST-44 pass
 
 ### Step 2.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-02
-**Objective**: Label drop, duplicate chain/cycle, advisory validator, marker reconciliation.
+**Objective**: Label drop, duplicate chain/cycle, advisory validator/API mapping, marker
+reconciliation, create-lookup union, link/reopen.
 
 - [ ] 2.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
 - [ ] 2.3.2 Phase gate verification
@@ -126,14 +139,15 @@ updates this table and the total.
 
 **Test slices**: scripts.tooling (task); full gate at phase exit
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase-baseline-tree> --include scripts/codeops_repo.spec.test.mjs`
-**Verify (gate)**: `npm run verify`
+**Verify (gate)**: `npm run verify` (the recorded RD-06 failing set still applies)
 
 ---
 
 ## Phase 3: Pipelines
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: high — required-check resolution, external check contexts, and the watch timeout drive the fix loop and issue closure
+> **Reasoning**: high — required-check resolution, external check contexts, and the watch timeout
+> drive the fix loop and issue closure
 
 ### Step 3.1: Specification tests
 
@@ -148,15 +162,15 @@ updates this table and the total.
 **Reference**: 03-03 · AR #18–#20, #31
 **Objective**: Pipelines and required-check evaluation.
 
-- [ ] 3.2.1 `pipeline list/status/watch/logs`, the run-status mapping, the watch timeout, the caps — `scripts/codeops_repo.py`
-- [ ] 3.2.2 Required checks: branch resolution (PR base/head/push default), rules/protection contexts, check-runs/statuses/jobs, `required` tri-state, absent-required pending — `scripts/codeops_repo.py`
-- [ ] 3.2.3 Caps and truncation; the allowlist additions (`check-runs`, `status`, `workflows`) — `scripts/codeops_repo.py`
+- [ ] 3.2.1 `pipeline list/status/watch/logs`, the run-status mapping, the watch clock/timeout, the caps — `scripts/codeops_repo.py`
+- [ ] 3.2.2 Required checks: branch resolution (PR base/head/push default), `base.repo` pinning to the issue repository, rules/protection contexts, check-runs/statuses/jobs, `required` tri-state, absent-required pending — `scripts/codeops_repo.py`
+- [ ] 3.2.3 Caps and truncation; the allowlist additions (`check-runs`, `status`, `pulls`, `branches-where-head`, `workflows`) — `scripts/codeops_repo.py`
 - [ ] 3.2.4 Green phase: ST-23 … ST-30 pass
 
 ### Step 3.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-03
-**Objective**: Required-set shapes, base-branch rules, caps, watch timeout.
+**Objective**: Required-set shapes, PR/head branch endpoints, base branch rules, caps, watch clock.
 
 - [ ] 3.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
 - [ ] 3.3.2 Phase gate verification
@@ -167,67 +181,68 @@ updates this table and the total.
 
 **Test slices**: scripts.tooling (task); full gate at phase exit
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase-baseline-tree> --include scripts/codeops_repo.spec.test.mjs`
-**Verify (gate)**: `npm run verify`
+**Verify (gate)**: `npm run verify` (the recorded RD-06 failing set still applies)
 
 ---
 
-## Phase 4: Content safety
+## Phase 4: Content safety and portability
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: high — scrubbing, credential stripping, the log hard gate, the allowlist, and rate-limit classification are the security boundary
+> **Reasoning**: high — the CI-log hard gate, archive traversal, unsafe-content refusal, and the
+> Python 3.8 floor are the remaining security and compatibility boundary
 
 ### Step 4.1: Specification tests
 
-**Reference**: 07 ST-31 … ST-40 · 03-03
-**Objective**: Pin the scrub detector, credentials, logs, rate limits, exit 4, and portability.
+**Reference**: 07 ST-35, ST-36, ST-39 · 03-03
+**Objective**: Pin the CI-log hard gate, archive traversal, refusal, and the Python 3.8 guard.
 
-- [ ] 4.1.1 [spec-author] Write specification tests ST-31 … ST-40 — `scripts/codeops_repo.spec.test.mjs`
+- [ ] 4.1.1 [spec-author] Write specification tests ST-35, ST-36, ST-39 — `scripts/codeops_repo.spec.test.mjs`
 - [ ] 4.1.2 Red phase: run only `scripts/codeops_repo.spec.test.mjs`; confirm the cases fail
 
 ### Step 4.2: Implementation
 
-**Reference**: 03-03 · AR #15, #23, #27, #29–#32
-**Objective**: The safety choke point and the release floors.
+**Reference**: 03-03 · AR #27, #29
+**Objective**: The CI-log hard gate and the release floors.
 
-- [ ] 4.2.1 Scrub detector, redacted `scrub` output, credential stripping, fingerprint-over-scrubbed — `scripts/codeops_repo.py`
-- [ ] 4.2.2 Closed allowlist, numeric ids, argv-only/no-shell, the static guard — `scripts/codeops_repo.py`
-- [ ] 4.2.3 CI log hard gate, byte/cap ceilings, `Retry-After`/clock seam, rate-limit 403 vs permission/SAML, exit-4 reconciliation — `scripts/codeops_repo.py`
-- [ ] 4.2.4 Green phase: ST-31 … ST-40 pass
+- [ ] 4.2.1 CI-log hard gate: redact in place, record secret types, rotate warning, mode 0600, refuse unsafe content with `cli-error` and no file — `scripts/codeops_repo.py`
+- [ ] 4.2.2 Archive traversal validation, per-entry scrubbing, deterministic concatenation, byte caps, 5 MB full-log ceiling, `truncated` — `scripts/codeops_repo.py`
+- [ ] 4.2.3 Python 3.8 syntax/API guard, static re-check, and the release-smoke checklist note — `scripts/codeops_repo.py`
+- [ ] 4.2.4 Green phase: ST-35, ST-36, ST-39 pass
 
 ### Step 4.3: Implementation tests & hardening
 
 **Reference**: 07 §Implementation Tests · 03-03
-**Objective**: Entropy boundary, archive traversal, clock seam, Python 3.8 guard.
+**Objective**: Archive traversal, concatenation, byte caps, refusal, Python 3.8 guard.
 
 - [ ] 4.3.1 Write implementation tests — `scripts/codeops_repo.impl.test.mjs`
 - [ ] 4.3.2 Phase gate verification
 
 **Deliverables**:
-- [ ] The safety choke point in `scripts/codeops_repo.py`
+- [ ] The CI-log hard gate and portability checks in `scripts/codeops_repo.py`
 - [ ] All verification passing
 
 **Test slices**: scripts.tooling (task); full gate at phase exit
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase-baseline-tree> --include scripts/codeops_repo.spec.test.mjs`
-**Verify (gate)**: `npm run verify`
+**Verify (gate)**: `npm run verify` (the recorded RD-06 failing set still applies)
 
 ---
 
 ## Phase 5: Acceptance
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill)_
-> **Reasoning**: medium — the release smoke and the documentation close-out
+> **Reasoning**: medium — the release smoke, the README note, and the documentation close-out
 
 ### Step 5.1: Acceptance
 
-**Reference**: 07 §End-to-End · RD-07 AC 1–16 · 01 Acceptance Criteria
+**Reference**: 07 §End-to-End, ST-40 · RD-07 AC 1–16 · 01 Acceptance Criteria
 **Objective**: Prove the script against the fake CLI suite and the release checklist.
 
 - [ ] 5.1.1 Run the mocked full flow in a scratch git repository; record the create/idempotent/required/scrub outcomes; record the manual live smoke checklist item for the release (not a plan gate)
-- [ ] 5.1.2 Add the README provider note and the `gh` prerequisite update — `README.md` (AR #33)
-- [ ] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict` (the worktree's RD-06 red-phase spec suite is the parallel baseline, not this plan's failure)
+- [ ] 5.1.2 Add the README provider note and the `gh` prerequisite update — `README.md` (AR #33); ST-40 passes
+- [ ] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`; record the RD-06 failing set and require every failure to be in it (the exclusion expires when RD-06 lands)
 
 **Deliverables**:
-- [ ] RD-07 acceptance criteria 1–16 and the plan-local criteria met
+- [ ] RD-07 acceptance criteria 1–16 and the plan-local criteria met, with AC-2 interpreted per PF-001 (diagnostics exit 0 with a report; provider-requiring commands exit 3)
 - [ ] README provider note and the release checklist item
 - [ ] All verification passing
 
@@ -238,13 +253,13 @@ updates this table and the total.
 ## Dependencies
 
 ```
-Phase 1 (CLI/provider)
+Phase 1 (CLI/provider + safety foundation)
     ↓
-Phase 2 (issues — needs the envelope and allowlist)
+Phase 2 (issues — needs the envelope, scrub, allowlist, timeout/exit-4)
     ↓
-Phase 3 (pipelines — needs the issue trust/caps path)
+Phase 3 (pipelines — needs the issue trust/caps path and the runner)
     ↓
-Phase 4 (safety — the choke point and the release floors)
+Phase 4 (log hard gate and portability)
     ↓
 Phase 5 (acceptance)
 ```
@@ -258,12 +273,12 @@ Within each phase, Step N.1 precedes N.2 precedes N.3; tasks within a step run i
 **Feature is complete when:**
 
 1. ✅ All phases completed
-2. ✅ All verification passing (`npm run verify`; the RD-06 parallel baseline recorded separately)
+2. ✅ All verification passing (`npm run verify`; the RD-06 parallel failing set is recorded and every gate failure is in it; the exclusion expires when RD-06 lands)
 3. ✅ No warnings/errors
 4. ✅ No dead code — no unused parameters, functions, classes, or modules
 5. ✅ Security hardened — argv-only, credential stripping, scrubbed outbound text, the log hard gate, the closed allowlist, input bounds
 6. ✅ Documentation updated (README provider note and `gh` prerequisite)
 7. ✅ Code reviewed (post-phase reviews; no specialist criterion is met)
-8. ✅ The plan's `00-ambiguity-register.md` is `GATE PASSED`; the auto-design ledger and the challenger are recorded
+8. ✅ The plan's `00-ambiguity-register.md` is `GATE PASSED`; the auto-design ledger and the challenger are recorded; `00-preflight-report.md` passes
 9. ✅ The manual live smoke checklist is recorded for the release
 10. ✅ Post-completion project re-analysis (handled by the exec-plan skill)

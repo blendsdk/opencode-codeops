@@ -33,8 +33,9 @@ CI operation goes through, so the Markdown skills do not call `gh` directly and 
 without a rewrite.
 
 **Smallest viable design:** one `scripts/codeops_repo.py` in Python 3.8+ standard library, with
-`gh`/`git` invoked through argument lists, a neutral JSON envelope, payload files instead of argv
-text, and fake `gh`/`git` tests. No local issue store, no HTTP client, no JSON-Schema dependency.
+`gh`/`git` invoked through argument lists, a neutral JSON envelope, payload files for issue/comment
+content, validated control inputs for filters/search/label definitions, and fake `gh`/`git` tests.
+No local issue store, no HTTP client, no JSON-Schema dependency.
 
 **Excluded machinery:** the Azure adapter (4.1.0), Jira/GitLab/Bitbucket, a local store or offline
 queue, pipeline re-run/trigger, a generic API passthrough, live-network tests, a separate service or
@@ -63,6 +64,7 @@ stay inside the feature's existing patterns. No Complexity Escalation Gate was t
 | #     | Document                                            | Description                                              |
 | ----- | --------------------------------------------------- | -------------------------------------------------------- |
 | AR    | [Ambiguity Register](00-ambiguity-register.md)      | Zero-Ambiguity Gate decisions and auto-design ledger     |
+| PF    | [Preflight Report](00-preflight-report.md)          | 13-dimension audit, findings, and resolutions            |
 | 00    | [Index](00-index.md)                                | This document — overview and navigation                  |
 | 01    | [Requirements](01-requirements.md)                  | Delta view of RD-07 and plan-local acceptance            |
 | 02    | [Current State](02-current-state.md)                | What exists today and the gaps                           |
@@ -123,5 +125,6 @@ The plan changes `scripts/codeops_repo.py`, its tests, `README.md`, and the plan
 ## Related Files
 
 - New: `scripts/codeops_repo.py`, `scripts/codeops_repo.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs`
-- Changed: `README.md` (provider note and `gh` prerequisite); `plans/00-roadmap.md` (RD-07 row at plan creation)
+- Changed: `README.md` (provider note and `gh` prerequisite); `plans/00-roadmap.md` (RD-07 row at plan creation and plan preflight)
+- Preflight: `plans/repo-provider-script/00-preflight-report.md` (this plan's audit)
 - Read-only context: `schemas/codeops-config.schema.json` (RD-08 adds `repo`), `skills/github-issues/SKILL.md` (RD-10 adapts), `_shared/workspace-hygiene.md`, `codeops/test-map/scripts.json` (the `scripts/**` glob covers the new tests)

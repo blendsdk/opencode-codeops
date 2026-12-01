@@ -104,6 +104,6 @@ stripping, and a log hard gate.
 | GHE setup writer is RD-08; a GHE remote has no config path in 4.0.0 | Medium | High | RD-07 pins a configured host; RD-08 must ask for the host before the no-provider stop (AR #10) |
 | Fork issue repositories drop labels without push access | Medium | High | Read-back, `labelsDropped`, body-marker fallback (AR #21) |
 | `gh` error text drifts across versions | Medium | Medium | Fake `gh` message shapes; the release smoke records the verified version (AR #29) |
-| The RD-06 red-phase spec suite makes the worktree's full verify red | High (parallel execution) | Low for this plan | The plan commit is docs-only; the RD-06 implementation owns the red baseline (01 AC-8) |
+| The RD-06 red-phase spec suite makes the worktree's full verify red | High (parallel execution) | Low for this plan | Record the exact RD-06 failing-test set before each gate; every gate failure must be in it; the exclusion expires when RD-06 lands (01 AC-8, PF-009) |
 | Live GitHub behavior (advisories, sub-issues, rules) is not tested in the suite | Medium | Medium | Fake cases plus the manual live smoke checklist (AR #3, #29) |
 | The script grows past the file-size signal | Low | Low | Measured at phase end when RD-06 is active; keep-whole or a user-approved split (AR #6) |
