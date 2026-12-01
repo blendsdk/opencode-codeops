@@ -84,6 +84,8 @@ describe("make-plan wiring", () => {
     assert.match(content, /Decline → collapse the user text/)
     assert.match(content, /Defer → the split is not performed/)
     assert.match(content, /200 characters/)
+    assert.match(content, /complete reason/)
+    assert.match(content, /record nothing/)
     assert.ok(content.includes("02-current-state.md"))
     assert.ok(content.includes("deferred"))
     assert.match(content, /skipped at phase end/i)

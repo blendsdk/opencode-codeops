@@ -81,6 +81,8 @@ describe("verdict vocabulary and criteria", () => {
     assert.ok(content.includes("Line count alone never decides"))
     assert.match(content, /keep-whole`? when/i)
     assert.match(content, /split`? when/i)
+    assert.match(content, /All of: one concern/)
+    assert.match(content, /Any of: several concerns/)
   })
 
   it("should require a stronger justification for a keep-whole verdict at 1,500 lines", () => {
@@ -142,12 +144,12 @@ describe("invocation and recording", () => {
     for (const phrase of [
       "## File-size verdict: <path>",
       "- **Lines:**",
+      "- **Excluded:** <generated|vendored|ignored|docs-config|…> (excluded file only)",
       "- **Project rule:**",
-      "- **Existing row:**",
+      '- **Existing row:** <row or "none"> (standalone re-judge, overridden current row, or automatic current stop)',
       "- **Evidence:**",
-      "- **Verdict:** keep-whole | split",
-      "- **Preview:**",
-      "public import surface",
+      "- **Verdict:** keep-whole | split — <one-line reason> (omitted for an excluded file, an automatic current stop, or an under-threshold file that no project maximum overrides)",
+      "- **Preview:** <new file → symbols → imports>; public import surface: <how it still resolves> (split only)",
       "- **Recorded:**",
     ]) {
       assert.ok(content.includes(phrase), phrase)

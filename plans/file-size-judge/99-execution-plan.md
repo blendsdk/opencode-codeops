@@ -2,7 +2,7 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 16:32
+> **Last Updated**: 2026-12-01 16:41
 > **Progress**: 40/40 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
@@ -82,7 +82,7 @@ updates this table and the total.
 **Reference**: 07 §Implementation Tests · 03-01 §Compatibility
 **Objective**: Edge cases, internals, and the Python 3.8 guard.
 
-- [x] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-01 16:32; 15/15 impl tests)
+- [x] 1.3.1 Write implementation tests — `scripts/codeops_file_size.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-01 16:41; 23/23 impl tests)
 - [x] 1.3.2 Phase gate verification ✅ (completed: 2026-12-01 16:12; npm run verify 1158 pass)
 
 **Deliverables**:
@@ -98,7 +98,7 @@ updates this table and the total.
 ## Phase 2: Judge skill
 
 > **Phase baseline tree**: 01bb29a50c1a0dcfad65e3b9f3dec56250ccefab
-> **Expected modification set**: `skills/assess-file-size/SKILL.md`, `README.md`, `_shared/layout-convention.md`, `scripts/file-size-skill-content.spec.test.mjs`, `scripts/file-size-skill-content.impl.test.mjs`, `codeops/test-map/content.json` · scope: strict
+> **Expected modification set**: `skills/assess-file-size/SKILL.md`, `README.md`, `_shared/layout-convention.md`, `scripts/file-size-skill-content.spec.test.mjs`, `scripts/file-size-skill-content.impl.test.mjs`, `codeops/test-map/content.json`, `codeops/file-size-decisions.md` · scope: strict
 > **Reasoning**: medium — one Markdown skill on a finished helper, with fixed evidence and output contracts
 
 ### Step 2.1: Specification tests

@@ -228,7 +228,8 @@ describe("rename handling", () => {
     assert.equal(result.renamedFrom, null)
   })
 
-  it("should follow a rename committed earlier on the row date", () => {    const repo = initRepo()
+  it("should follow a rename committed earlier on the row date", () => {
+    const repo = initRepo()
     const now = new Date()
     const early = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 5, 0).toISOString()
     const later = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 6, 0).toISOString()
@@ -371,6 +372,56 @@ describe("registry upkeep", () => {
     const result = run(repo, ["measure", "--root", repo, "src/a.ts"])
     assert.equal(result.status, 1)
     assert.match(result.stderr, /^ERROR: registry path is not a regular file/)
+    assert.doesNotMatch(result.stderr, /Traceback/)
+  })
+
+  it("should report a registry read error without a traceback", () => {
+    const repo = initRepo()
+    write(repo, "src/a.ts", tagged("parser", 750))
+    write(repo, REGISTRY, registry([["src/a.ts", "keep-whole", "One parser", 750, localDate()]]))
+    commit(repo)
+    const driver = [
+      "import sys",
+      `sys.path.insert(0, ${JSON.stringify(join(ROOT, "scripts"))})`,
+      "from pathlib import Path",
+      "import codeops_file_size as helper",
+      "def boom(self):",
+      "    raise PermissionError(13, 'Permission denied')",
+      "Path.read_bytes = boom",
+      "try:",
+      `    helper.load_registry(helper.repository_root(${JSON.stringify(repo)}))`,
+      "except helper.FileSizeError as error:",
+      "    print(f'ERROR: {error}')",
+      "    raise SystemExit(0)",
+      "raise SystemExit(1)",
+    ].join("\n")
+    const result = spawnSync("python3", ["-c", driver], { encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /^ERROR: cannot read registry: Permission denied/)
+    assert.doesNotMatch(result.stderr, /Traceback/)
+  })
+
+  it("should report a registry write error without a traceback", () => {
+    const repo = initRepo()
+    write(repo, REGISTRY, PREAMBLE)
+    commit(repo)
+    const driver = [
+      "import sys, tempfile",
+      `sys.path.insert(0, ${JSON.stringify(join(ROOT, "scripts"))})`,
+      "import codeops_file_size as helper",
+      "def boom(*args, **kwargs):",
+      "    raise PermissionError(13, 'Permission denied')",
+      "tempfile.mkstemp = boom",
+      "try:",
+      `    helper.write_registry(helper.repository_root(${JSON.stringify(repo)}), [], True)`,
+      "except helper.FileSizeError as error:",
+      "    print(f'ERROR: {error}')",
+      "    raise SystemExit(0)",
+      "raise SystemExit(1)",
+    ].join("\n")
+    const result = spawnSync("python3", ["-c", driver], { encoding: "utf8" })
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /^ERROR: cannot write registry: Permission denied/)
     assert.doesNotMatch(result.stderr, /Traceback/)
   })
 

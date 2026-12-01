@@ -27,3 +27,11 @@
 | SR-P4-2 | 4 | CRITICAL | skills/exec-plan/execution-protocol.md | fixed |
 | SR-P4-3 | 4 | MINOR | plans/file-size-judge | fixed |
 | SR-P4-4 | 4 | MINOR | scripts/file-size-execution-content.spec.test.mjs | fixed |
+| SR-P4-5 | 4 | MINOR | skills/exec-plan/execution-protocol.md | deferred |
+| RV-P2-10 | 2 | MAJOR | skills/assess-file-size/SKILL.md | fixed |
+| RV-P2-11 | 2 | MAJOR | skills/make-plan/SKILL.md | fixed |
+| RV-P2-12 | 2 | MAJOR | skills/make-plan/SKILL.md | fixed |
+| RV-P2-13 | 2 | MINOR | scripts/file-size-skill-content.spec.test.mjs | fixed |
+| RV-P2-14 | 2 | MINOR | skills/assess-file-size/SKILL.md | fixed |
+| SR-P4-6 | 4 | MINOR | plans/file-size-judge/99-execution-plan.md | fixed |
+| RV-P1-10 | 1 | MINOR | scripts/codeops_file_size.impl.test.mjs | fixed |

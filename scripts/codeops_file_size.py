@@ -315,6 +315,8 @@ def load_registry(root: Path) -> list:
         text = target.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         raise FileSizeError("malformed registry at line 1: not UTF-8")
+    except OSError as error:
+        raise FileSizeError(f"cannot read registry: {error.strerror or error}")
     lines = text.replace("\r\n", "\n").split("\n")
     try:
         header = lines.index(REGISTRY_HEADER)

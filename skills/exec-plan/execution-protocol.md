@@ -208,9 +208,11 @@ whole-task diff; never for trivial tasks.
      diff when the split is the fix.
    - Decline → mark the decision task done (note `declined`) and record `keep-whole` with reason
      `Split declined by user: <collapsed reason>`. Collapse the text to one line, replace control
-     characters and any pipe with spaces, trim and truncate to 200 characters, and use just
-     `Split declined by user` when nothing usable remains. When the prior row's rationale does not
-     fit the 200-character reason, keep it in the phase findings ledger.
+     characters and any pipe with spaces, prefix `Split declined by user: `, and trim and truncate
+     the complete reason to 200 characters; use just `Split declined by user` when nothing usable
+     remains. When the file is over a project maximum, or `measure` reports `under-threshold` or
+     `excluded`, record nothing and report the decline as not recorded. When the prior row's
+     rationale does not fit the 200-character reason, keep it in the phase findings ledger.
    - In a T-NN mini-plan, a split marks the task `[!]` and switches to the full standalone-plan
      path, as complexity escalations do.
 6. **split** of a `*.spec.test.*` file: no task, no record, and it keeps the existing row — spec

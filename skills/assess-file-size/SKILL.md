@@ -69,8 +69,8 @@ lower than the file's line count.
    no split is recorded before the ruling. Dispatched mode does not record. If `codeops/` does not
    exist, the skill asks before passing `--create`; on refusal, report the verdict unrecorded. A
    reason derived from user text is collapsed to one line, control characters and any pipe become
-   spaces, the result is trimmed and truncated to 200 characters, and `Split declined by user` is
-   used when nothing remains.
+   spaces, and the complete reason, including any prefix, is trimmed and truncated to 200
+   characters; `Split declined by user` is used when nothing remains.
 8. **Standalone next step.** For a split, offer a mini-plan: hand off to make-plan's mini-plan path
    with the preview as input. The judge never writes the mini-plan itself.
 
@@ -78,8 +78,8 @@ lower than the file's line count.
 
 | Verdict | Use when |
 |---------|----------|
-| keep-whole | One concern; parts never change or are reused independently; a split would share private state, export internals, or make one flow span files |
-| split | Several concerns; independent reasons to change; or a natural seam with a small interface |
+| keep-whole | All of: one concern; parts never change or are reused independently; a split would share private state, export internals, or make one flow span files |
+| split | Any of: several concerns; independent reasons to change; a natural seam with a small interface |
 
 ## Output
 
@@ -98,7 +98,7 @@ In this order:
   - Split cost: <shared state / exported internals / cross-file flows>
   - Complexity: deepest nesting <n> at <lines>; longest function <name> <lines>
   - History: <x> commits in 90 days, <y> total
-- **Verdict:** keep-whole | split — <one-line reason>   (omitted for excluded/under-threshold)
+- **Verdict:** keep-whole | split — <one-line reason>   (omitted for an excluded file, an automatic current stop, or an under-threshold file that no project maximum overrides)
 - **Preview:** <new file → symbols → imports>; public import surface: <how it still resolves>      (split only)
 - **Recorded:** codeops/file-size-decisions.md (<action>) | not recorded (<why>)
 ```
