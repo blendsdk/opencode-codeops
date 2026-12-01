@@ -1953,6 +1953,15 @@ describe("labels, advisories, and identifiers", () => {
   })
 })
 
+describe("documentation", () => {
+  it("should document the provider adapter and the gh prerequisite", () => {
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8")
+    assert.match(readme, /scripts\/codeops_repo\.py/)
+    assert.match(readme, /`gh` CLI[^\n]*repository integration/i)
+    assert.match(readme, /github-issues/)
+  })
+})
+
 describe("pipelines, required checks, caps, and logs", () => {
   it("should map the six run states and warn on skipped, neutral, and stale", () => {
     const fixture = forkFixture()

@@ -84,6 +84,15 @@ function makeBin({ gitState, ghState }) {
   return { bin, env }
 }
 
+/** Replace the fake `gh` state between two runs. */
+function setGhState(bin, state) {
+  writeFileSync(
+    bin.env.FAKE_GH_STATE,
+    JSON.stringify({ version: "2.103.0", signedIn: true, ...state }),
+    "utf8",
+  )
+}
+
 /** Read a JSON-lines log. */
 function readLog(path) {
   try {
@@ -571,6 +580,173 @@ describe("log safety bounds", () => {
     }).json()
     assert.equal(result.result.truncated, true)
     assert.ok(statSync(result.result.fullLogPath).size <= 5 * 1024 * 1024)
+  })
+})
+
+describe("mocked full flow", () => {
+  it("should run detect, doctor, create, find, comment, pipeline status, and scrub", () => {
+    const fixture = forkFixture({
+      config: validConfig({
+        repo: { enabled: true, labels: { bug: "codeops:bug", provenance: "codeops" } },
+      }),
+    })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/101": {
+          json: {
+            number: 101,
+            state: "open",
+            state_reason: null,
+            title: "E2E issue",
+            body: "E2E body",
+            user: { login: "alice" },
+            author_association: "OWNER",
+            labels: [{ name: "codeops:bug" }, { name: "codeops" }],
+            html_url: "https://github.com/org/proj/issues/101",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        },
+        "api:GET /repos/org/proj/issues/7/comments": { json: [] },
+        "api:GET /repos/org/proj/rules/branches/main": { json: [] },
+        "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
+        "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
+        "api:GET /repos/org/proj/actions/runs": {
+          json: {
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 1,
+                name: "CI",
+                status: "completed",
+                conclusion: "success",
+                html_url: "https://github.com/org/proj/actions/runs/1",
+                head_sha: "abc1234",
+                created_at: "2026-01-01T00:00:00Z",
+              },
+            ],
+          },
+        },
+        "api:GET /repos/org/proj/issues/7": {
+          json: {
+            number: 7,
+            state: "open",
+            state_reason: null,
+            title: "Comment target",
+            body: "",
+            user: { login: "alice" },
+            author_association: "MEMBER",
+            labels: [],
+            html_url: "https://github.com/org/proj/issues/7",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        },
+      }),
+    })
+
+    const detected = run(fixture, bin, ["detect"]).json()
+    assert.equal(detected.provider, "github")
+    assert.equal(detected.result.issueRepository, "org/proj")
+
+    const doctor = run(fixture, bin, ["doctor"]).json()
+    assert.equal(doctor.ok, true)
+    assert.equal(doctor.result.checks.every((check) => check.status !== "fail"), true)
+
+    const issuePayload = join(fixture.repo, "e2e-issue.json")
+    writeFileSync(
+      issuePayload,
+      JSON.stringify({ title: "E2E issue", body: "E2E body", kind: "bug", path: "src/a.ts" }),
+      "utf8",
+    )
+    const created = run(fixture, bin, ["issue", "create", "--payload", issuePayload]).json()
+    assert.equal(created.result.created, true)
+    assert.equal(created.result.number, 101)
+    assert.equal(created.result.labelsApplied, true)
+
+    const normalized = "e2e issue"
+    const digest = createHash("sha256").update(`bug\n${normalized}\nsrc/a.ts`).digest("hex")
+    const marker = `<!-- codeops:fp=v1:${digest.slice(0, 16)} -->`
+    setGhState(
+      bin,
+      githubGh({
+        "api:GET /repos/org/proj/issues": {
+          json: [
+            {
+              number: 101,
+              state: "open",
+              state_reason: null,
+              title: "E2E issue",
+              body: `E2E body\n\n${marker}`,
+              user: { login: "alice" },
+              author_association: "OWNER",
+              labels: [{ name: "codeops:bug" }, { name: "codeops" }],
+              html_url: "https://github.com/org/proj/issues/101",
+              created_at: "2026-01-01T00:00:00Z",
+              updated_at: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+        "api:GET /repos/org/proj/issues/7/comments": { json: [] },
+        "api:GET /repos/org/proj/issues/7": {
+          json: {
+            number: 7,
+            state: "open",
+            state_reason: null,
+            title: "Comment target",
+            body: "",
+            user: { login: "alice" },
+            author_association: "MEMBER",
+            labels: [],
+            html_url: "https://github.com/org/proj/issues/7",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        },
+        "api:GET /repos/org/proj/rules/branches/main": { json: [] },
+        "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
+        "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
+        "api:GET /repos/org/proj/actions/runs": {
+          json: {
+            total_count: 1,
+            workflow_runs: [
+              {
+                id: 1,
+                name: "CI",
+                status: "completed",
+                conclusion: "success",
+                html_url: "https://github.com/org/proj/actions/runs/1",
+                head_sha: "abc1234",
+                created_at: "2026-01-01T00:00:00Z",
+              },
+            ],
+          },
+        },
+      }),
+    )
+    const findPayload = join(fixture.repo, "e2e-find.json")
+    writeFileSync(
+      findPayload,
+      JSON.stringify({ kind: "bug", title: "E2E issue", path: "src/a.ts" }),
+      "utf8",
+    )
+    const found = run(fixture, bin, ["issue", "find", "--payload", findPayload]).json()
+    assert.equal(found.result.match.number, 101)
+
+    const commentPayload = join(fixture.repo, "e2e-comment.json")
+    writeFileSync(commentPayload, JSON.stringify({ body: "E2E comment" }), "utf8")
+    const commented = run(fixture, bin, ["issue", "comment", "7", "--payload", commentPayload]).json()
+    assert.equal(commented.result.changed, true)
+
+    const status = run(fixture, bin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    assert.equal(status.result.state, "success")
+
+    const scrubPayload = join(fixture.repo, "e2e-scrub.json")
+    writeFileSync(scrubPayload, JSON.stringify({ body: "token=supersecretvalue1234567890" }), "utf8")
+    const scrubbed = run(fixture, bin, ["scrub", "--payload", scrubPayload]).json()
+    assert.equal(scrubbed.result.scrubbed, true)
+    assert.match(scrubbed.result.payload.body, /\[REDACTED:credential\]/)
   })
 })
 

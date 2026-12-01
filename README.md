@@ -395,6 +395,14 @@ updates the index.
 > `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/install_agents.py" --project . --custom <role>` (then
 > `--sync-agents-md`) to regenerate it.
 
+## Repository provider
+
+`scripts/codeops_repo.py` is the provider-neutral adapter for the repository issue tracker and CI.
+It detects the provider from the Git remotes, invokes `gh` with argument lists, scrubs outbound
+text, and prints one JSON envelope. `detect` and `doctor` report the integration state without
+failing; commands that need the provider exit `3` when it is unavailable. Azure DevOps support is
+planned for CodeOps 4.1.0.
+
 ## Requirements
 
 - OpenCode 2.0+ (this release uses the OpenCode 2 plugin API; on OpenCode 1, use
@@ -403,7 +411,8 @@ updates the index.
 - Python 3.8+
 - Git
 - Node.js 18+ (for the `npx` installer; Bun is used by OpenCode to load the plugin)
-- `gh` CLI (for the `github-issues` skill only)
+- `gh` CLI — required for repository integration through `scripts/codeops_repo.py`, not only for
+  the `github-issues` skill
 
 ## License
 
