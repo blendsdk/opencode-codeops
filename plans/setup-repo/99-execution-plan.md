@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 22:56
-> **Progress**: 20/44 tasks (45%)
+> **Last Updated**: 2026-12-01 23:17
+> **Progress**: 29/44 tasks (66%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -135,7 +135,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 3: Setup-repo skill
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: 59290cbba22a3f7a29ca92a4f5cf0a7ca1d5fb77
 > **Reasoning**: medium — one Markdown skill on a finished helper and adapter
 
 ### Step 3.1: Specification tests
@@ -143,27 +143,27 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-25, ST-26, ST-30, ST-31 · 03-02
 **Objective**: Pin the skill's contract, the drift checks, and the map entry.
 
-- [ ] 3.1.1 [spec-author] Write ST-25, ST-26, ST-30, ST-31 — `scripts/setup-repo-content.spec.test.mjs`
-- [ ] 3.1.2 Red phase: run only that file; confirm the skill cases fail
-- [ ] 3.1.3 Register both content test files in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict` (ST-31)
+- [x] 3.1.1 [spec-author] Write ST-25, ST-26, ST-30, ST-31 — `scripts/setup-repo-content.spec.test.mjs` ✅ (completed: 2026-12-01 23:13; 14 spec cases)
+- [x] 3.1.2 Red phase: run only that file; confirm the skill cases fail ✅ (completed: 2026-12-01 23:13; red: 14/14 fail, skill absent)
+- [x] 3.1.3 Register both content test files in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict` (ST-31) ✅ (completed: 2026-12-01 23:14; map ok, both files listed)
 
 ### Step 3.2: Implementation
 
 **Reference**: 03-02 · AR #1, #5, #8, #10, #19, #20, #26, #27, #32, #35, #44, #45, #54, #55, #58
 **Objective**: The connection skill and its documentation row.
 
-- [ ] 3.2.1 Write the skill — `skills/setup-repo/SKILL.md` (03-02 §Flow, §Output)
-- [ ] 3.2.2 Add the README skills row — `README.md` (03-03 §Documentation)
-- [ ] 3.2.3 Green phase: ST-25, ST-26, ST-30, ST-31 pass and `scripts/skill-descriptions.spec.test.mjs` passes
+- [x] 3.2.1 Write the skill — `skills/setup-repo/SKILL.md` (03-02 §Flow, §Output) ✅ (completed: 2026-12-01 23:14; 14/14 spec pass)
+- [x] 3.2.2 Add the README skills row — `README.md` (03-03 §Documentation) ✅ (completed: 2026-12-01 23:14; README row)
+- [x] 3.2.3 Green phase: ST-25, ST-26, ST-30, ST-31 pass and `scripts/skill-descriptions.spec.test.mjs` passes ✅ (completed: 2026-12-01 23:14; spec + description guard pass)
 
 ### Step 3.3: Implementation tests and hardening
 
 **Reference**: 07 §Implementation · AR #14
 **Objective**: Keep the skill's commands consistent and install it.
 
-- [ ] 3.3.1 Write implementation tests: every helper command/flag named in the skill exists; the helper imports the validator and defines no second one — `scripts/setup-repo-content.impl.test.mjs` (the content-only drift is ST-30)
-- [ ] 3.3.2 Refresh the local install and confirm `.opencode/skills/setup-repo/SKILL.md` exists
-- [ ] 3.3.3 Phase gate verification
+- [x] 3.3.1 Write implementation tests: every helper command/flag named in the skill exists; the helper imports the validator and defines no second one — `scripts/setup-repo-content.impl.test.mjs` (the content-only drift is ST-30) ✅ (completed: 2026-12-01 23:14; 17/17 content tests)
+- [x] 3.3.2 Refresh the local install and confirm `.opencode/skills/setup-repo/SKILL.md` exists ✅ (completed: 2026-12-01 23:14; local install refreshed)
+- [x] 3.3.3 Phase gate verification ✅ (completed: 2026-12-01 23:17; npm run verify PASS 1398)
 
 **Deliverables**:
 - `skills/setup-repo/SKILL.md`; README row; the skill installed; the content map updated

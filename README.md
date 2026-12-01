@@ -20,6 +20,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `assess-file-size` | Judge whether a large file stays whole or splits — evidence, verdict, recorded keep-whole |
 | `analyze-agents` | Run the project-level specialist check on demand — proposals or a recorded None, with check state |
 | `setup-codeops` | Set up or migrate CodeOps in a git repo |
+| `setup-repo` | Connect the issue tracker and CI — discover labels, preview, write the committed config, record per-user consent |
 | `setup-routing` | Configure per-role subagent model and policy routing |
 | `upgrade-plan` | Upgrade legacy CodeOps artifacts to current schema |
 | `techdocs` | VitePress-compatible architecture docs and ADRs |
