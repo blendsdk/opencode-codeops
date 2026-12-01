@@ -295,6 +295,107 @@ describe("ST-30 cross-file drift", () => {
   })
 })
 
+describe("ST-27 workflow integration", () => {
+  it("setup-codeops offers the step after its work and skips it on --yes/--dry-run", () => {
+    const text = flat(read("skills/setup-codeops/SKILL.md"))
+    containsAll(
+      text,
+      [
+        "Connect the issue tracker and CI now (setup-repo)?",
+        "skip the offer",
+        "`--yes`",
+        "`--dry-run`",
+        "`repo` section exists",
+        "show its status",
+      ],
+      "skills/setup-codeops/SKILL.md",
+    )
+  })
+
+  it("scaffold refuses symlinks, preserves a valid config, and writes a fresh one through write-config", () => {
+    const text = read("skills/setup-codeops/scaffold.md")
+    containsAll(
+      flat(text),
+      [
+        "Step 0",
+        "symlink",
+        "Validate the existing config",
+        "leave it unchanged",
+        "write-config --create",
+        "marker last",
+      ],
+      "scaffold.md",
+    )
+    const steps = flat(section(text, "## Steps", "## `codeops/codeops.json`"))
+    containsInOrder(
+      steps,
+      ["codeops/features/", "codeops/codeops.json", "00-roadmap.md", "marker"],
+      "scaffold.md steps",
+    )
+  })
+
+  it("migration corrects artifacts through write-config and is cited", () => {
+    const skill = flat(read("skills/setup-codeops/SKILL.md"))
+    const migration = flat(read("skills/setup-codeops/migration.md"))
+    assert.ok(skill.includes("migration.md"))
+    containsAll(migration, ["write-config", "`artifacts`", "nested"], "migration.md")
+  })
+
+  it("analyze-project routes both discovery flags through write-config", () => {
+    const text = flat(read("skills/analyze-project/SKILL.md"))
+    containsAll(
+      text,
+      ["write-config", "`--dry-run`", "`--create`", "`--without-discovery`"],
+      "skills/analyze-project/SKILL.md",
+    )
+  })
+})
+
+describe("ST-28 session hints", () => {
+  const HINT = "Repo integration is off — run setup-repo to enable issue capture and CI watching."
+
+  it("prints the exact hint from exec-plan and preflight", () => {
+    for (const file of ["skills/exec-plan/SKILL.md", "skills/preflight/SKILL.md"]) {
+      const text = flat(read(file))
+      assert.ok(text.includes(flat(HINT)), `${file} must carry the exact hint`)
+      assert.match(text, /enabled: false/, `${file} must skip the hint when integration is disabled`)
+    }
+  })
+
+  it("keeps the three off messages distinct", () => {
+    const source = read("scripts/codeops_repo.py")
+    const warning = /SETUP_REPO_WARNING = "(.*)"/.exec(source)
+    assert.ok(warning, "SETUP_REPO_WARNING must exist")
+    const doctor = "the repo section is absent; run setup-repo to enable integration"
+    assert.ok(source.includes(`"${doctor}"`), "the doctor absence detail must exist")
+    assert.notEqual(HINT, warning[1])
+    assert.notEqual(HINT, doctor)
+    assert.notEqual(warning[1], doctor)
+  })
+})
+
+describe("ST-29 documentation", () => {
+  it("CHANGELOG carries the durable mixed-version note", () => {
+    const text = read("CHANGELOG.md")
+    assert.match(text, /^## Compatibility$/m)
+    assert.match(flat(text), /4\.0\.0/)
+    assert.match(flat(text), /ignores the section/)
+  })
+
+  it("layout-convention owns the artifacts mapping", () => {
+    const text = flat(read("_shared/layout-convention.md"))
+    assert.ok(text.includes("`artifacts` is informational"))
+    assert.ok(text.includes('"layout": "nested"'))
+    assert.ok(text.includes('"root": "codeops"'))
+    assert.ok(text.includes('"layout": "flat"'))
+    assert.ok(text.includes('"root": "."'))
+  })
+
+  it("README lists the setup-repo row", () => {
+    assert.match(read("README.md"), /\| `setup-repo` \|/)
+  })
+})
+
 describe("ST-31 test-map registration", () => {
   it("lists both content test files in content.guidance with the content sources", () => {
     const map = JSON.parse(read(TEST_MAP))

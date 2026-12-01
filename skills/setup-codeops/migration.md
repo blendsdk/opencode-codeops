@@ -79,6 +79,19 @@ checks.
    engine surfaces but never rewrites. Remind the user to review `git status` / `git diff
    --staged` and commit (the migration is staged as one reviewable change).
 
+## Config layout correction
+
+After a successful flat → nested migration, read `codeops/codeops.json` when it exists. Set
+`artifacts` to `{"layout": "nested", "root": "codeops"}` (the mapping is owned by
+`_shared/layout-convention.md`) and write the complete object through:
+
+```text
+python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" write-config --root . --payload <file>
+```
+
+The helper validates and writes atomically. When the write fails, report the config error; the
+marker is already correct, so the user can rerun the correction.
+
 ## Preview shape (illustrative)
 
 ```

@@ -10,8 +10,10 @@
  * @module discovery-toggle
  */
 
-import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { spawnSync } from "node:child_process"
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /** The managed AGENTS.md line for an enabled Discovery page. */
@@ -20,6 +22,12 @@ export const DISCOVERY_LINE =
 
 const START_MARKER = "<!-- CODEOPS-PROJECT:START -->"
 const END_MARKER = "<!-- CODEOPS-PROJECT:END -->"
+
+/** The validated config writer beside this script. */
+const CONFIG_HELPER = join(dirname(fileURLToPath(import.meta.url)), "codeops_config.py")
+
+/** The interpreter used for the config helper. */
+const PYTHON = process.env.CODEOPS_PYTHON || "python3"
 
 /** A user-facing toggle failure. */
 export class DiscoveryToggleError extends Error {}
@@ -109,6 +117,54 @@ function updateAgents(text, enable) {
 }
 
 /**
+ * Write a complete config through the validated helper.
+ *
+ * The helper owns schema validation, containment, mode preservation, and the
+ * atomic replace, so the toggle never parses and writes JSON itself. The
+ * payload lives in the session temp root and is removed even on failure.
+ *
+ * @param {string} root - Repository root.
+ * @param {object} config - The complete configuration to write.
+ * @param {boolean} dryRun - Validate and preview without writing.
+ * @returns {{ action: string }} The helper's action.
+ * @throws {DiscoveryToggleError} When the helper rejects the configuration.
+ */
+function writeConfig(root, config, dryRun) {
+  const base = process.env.CODEOPS_TMPDIR || tmpdir()
+  const directory = mkdtempSync(join(base, "codeops-toggle-"))
+  const payload = join(directory, "codeops.json")
+  try {
+    writeFileSync(payload, JSON.stringify(config, null, 2) + "\n", "utf8")
+    const args = [CONFIG_HELPER, "write-config", "--root", root, "--payload", payload]
+    if (dryRun) args.push("--dry-run")
+    const result = spawnSync(PYTHON, args, { cwd: root, encoding: "utf8" })
+    if (result.error) {
+      throw new DiscoveryToggleError(result.error.message)
+    }
+    if (result.status !== 0) {
+      let errors = []
+      try {
+        errors = JSON.parse(result.stdout).errors || []
+      } catch {
+        errors = []
+      }
+      throw new DiscoveryToggleError(
+        errors.join("; ") || result.stderr.trim() || "the config helper failed",
+      )
+    }
+    let action = "updated"
+    try {
+      action = JSON.parse(result.stdout).action || action
+    } catch {
+      action = "updated"
+    }
+    return { action }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+/**
  * Toggle Discovery for one project.
  *
  * @param {{ root?: string, enable: boolean, dryRun?: boolean }} options
@@ -159,9 +215,9 @@ export function toggleDiscovery(options) {
     }
   }
 
-  if (!dryRun) {
-    if (configChanged) writeFileSync(configPath, nextText)
-    if (agentsChanged && agentsText !== null) writeFileSync(agentsPath, agentsText)
+  writeConfig(root, nextConfig, dryRun)
+  if (!dryRun && agentsChanged && agentsText !== null) {
+    writeFileSync(agentsPath, agentsText)
   }
 
   return {

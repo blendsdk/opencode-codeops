@@ -68,6 +68,16 @@ Read [../../references/domains/selection.md](../../references/domains/selection.
 
 `preflight --continue` resumes an interrupted session (see [Session resume](#session-resume)).
 
+## Repository hint
+
+When an audit starts and `codeops/codeops.json` has no `repo` section, and this session has not
+shown the hint yet, print once:
+
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.`
+
+Do not show it when the section exists with `enabled: false`; integration is then deliberately
+off, and no provider mutation runs without `repo.enabled: true`.
+
 ## Artifact reference formats
 
 | User types | What gets reviewed |

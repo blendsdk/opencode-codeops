@@ -60,6 +60,13 @@ In nested layout, a feature's inner directories are created **lazily** — only 
 feature's first RD, plan, or task is written. The marker and the (possibly empty) portfolio
 roadmap are the only things `setup-codeops` creates up front.
 
+### Config `artifacts`
+
+The config `artifacts` is informational: the marker above is authoritative. The mapping is
+`nested → {"layout": "nested", "root": "codeops"}` and `flat → {"layout": "flat", "root": "."}`.
+`scaffold.md`, `migration.md`, and `analyze-project` cite this mapping instead of copying it;
+`scripts/codeops_config.py` reads the marker and applies the same mapping when it creates a config.
+
 Specialist briefs are **project-level in both layouts**: a specialist describes a project-wide
 domain or capability, so it is never scoped to one feature. The flat-to-nested migration leaves
 `codeops/specialists/` in place.

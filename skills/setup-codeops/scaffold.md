@@ -20,18 +20,26 @@ front. Those appear lazily when the first RD, plan, or task is authored (AR #5).
 
 ## Steps
 
+0. **Step 0: refuse unsafe targets.** Stop before any write when `codeops/` is a symlink or is not a
+   directory, or when `codeops/codeops.json` is a symlink or not a regular file. Never write
+   through a link.
 1. Confirm the repo is a git repo (suggest `git init` if not).
 2. Create `codeops/features/` (the empty features dir).
-3. Write `codeops/.codeops.yml` (the marker — `setup-codeops` is its sole writer).
-4. Write `codeops/codeops.json` with the strict defaults below, including Discovery enabled by default.
-5. Write `codeops/00-roadmap.md` (empty portfolio — see the portfolio template in the `roadmap`
+3. **Validate the existing config.** When `codeops/codeops.json` exists, validate it first. If it
+   is valid, leave it unchanged and report it; if it is invalid, stop with its errors and change
+   nothing. When it is absent, build the strict-default payload below (including Discovery enabled by default)
+   and write it through `codeops_config.py write-config --create` (validated,
+   contained, atomic). No merge is attempted.
+4. Write `codeops/00-roadmap.md` (empty portfolio — see the portfolio template in the `roadmap`
    skill; seed it with zero features and an empty Archived section).
+5. Write `codeops/.codeops.yml` (the marker — `setup-codeops` is its sole writer) last. A failed
+   earlier step leaves no marker, so the repo never looks half-set-up.
 6. Confirm the marker, policy, portfolio, and empty feature directory exist; report setup state
    rather than claiming project readiness.
 7. Report what was created and what to do next (`make-requirements` / `make-plan` for the first
    feature; the feature folder is created lazily then).
 
-## `codeops/codeops.json` (write verbatim)
+## `codeops/codeops.json` (the `write-config` payload)
 
 ```json
 {
@@ -71,9 +79,11 @@ default when it is absent — so this line is a convenience/pin, not a requireme
 
 ## Notes
 
-- The marker is what flips the repo into nested layout — write it **last** after the structured
-  config and roadmap, so a half-finished
-  scaffold never looks "set up".
+- The marker is what flips the repo into nested layout — write the marker last after the
+  structured config and roadmap, so a half-finished scaffold never looks "set up".
+- A fresh scaffold that finds an existing config never overwrites it: validate first, leave a
+  valid file unchanged, and stop on an invalid one. Write a fresh file only through
+  `write-config --create`.
 - Scaffolding is intentionally simple, so it lives in skill prose; only the *migration* path
   needs the deterministic engine. For migration, see [migration.md](migration.md).
 

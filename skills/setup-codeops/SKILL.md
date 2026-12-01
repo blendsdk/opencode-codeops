@@ -90,6 +90,18 @@ A fresh scaffold starts enabled. Passing `--disable-discovery` during scaffold t
 `--enable-discovery` is idempotent. Without either flag, an existing project keeps its current
 setting and a fresh scaffold stays enabled.
 
+## Offer the repository step
+
+After the layout branch and the Discovery toggle, on **any successful interactive run**:
+
+- **No `repo` section** → ask *"Connect the issue tracker and CI now (setup-repo)?"* (recommended:
+  yes when the user asked to set up; otherwise no). On a yes, run the `setup-repo` skill.
+- **A `repo` section exists** → show its status (`enabled` + provider) instead of the offer. Never
+  re-offer an existing section.
+- **`--yes` or `--dry-run`** → skip the offer and enable nothing.
+
+The offer runs after this skill's own work, so a no-op or a discovery toggle also reaches it.
+
 ## Migration engines (delegation — do not re-implement)
 
 Flat-to-nested path arithmetic, slug derivation, hazard scanning, dirty-tree refusal,

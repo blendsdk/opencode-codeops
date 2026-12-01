@@ -82,6 +82,16 @@ exploration mode; accepting the related finding is not scope authorization.
 
 This skill covers **execution only**. To create a plan, use the make-plan skill.
 
+## Repository hint
+
+When a plan is loaded and `codeops/codeops.json` has no `repo` section, and this session has not
+shown the hint yet, print once:
+
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.`
+
+Do not show it when the section exists with `enabled: false`; integration is then deliberately
+off, and no provider mutation runs without `repo.enabled: true`.
+
 ## Resolve the plan path first (layout-aware)
 
 Determine the layout via **[../../_shared/layout-convention.md](../../_shared/layout-convention.md)**:

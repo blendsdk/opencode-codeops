@@ -2,6 +2,11 @@
 
 All notable changes to CodeOps are recorded here.
 
+## Compatibility
+
+- A `codeops.json` with a `repo` section is a CodeOps 4.0.0 feature. CodeOps 3.x ignores the
+  section, so repository integration stays off there; 4.0.0 validates it.
+
 ## 3.1.0 — 2026-11-28
 
 ### Features

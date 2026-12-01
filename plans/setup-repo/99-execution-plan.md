@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-01 23:17
-> **Progress**: 29/44 tasks (66%)
+> **Last Updated**: 2026-12-01 23:33
+> **Progress**: 39/44 tasks (89%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -177,7 +177,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 4: Workflow integration
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: b8482b630cb8c8bef8dda8df099c6fded72a259d
 > **Reasoning**: high — shared config writers, data preservation, and the session hooks
 
 ### Step 4.1: Specification tests
@@ -185,28 +185,28 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-27 … ST-29, ST-32 · 03-03
 **Objective**: Pin the offer, scaffold, migration, hint, toggle, and changelog wording.
 
-- [ ] 4.1.1 [spec-author] Add ST-27 … ST-29 to `scripts/setup-repo-content.spec.test.mjs` and ST-32 to the toggle spec
-- [ ] 4.1.2 Red phase: confirm the new cases fail
+- [x] 4.1.1 [spec-author] Add ST-27 … ST-29 to `scripts/setup-repo-content.spec.test.mjs` and ST-32 to the toggle spec ✅ (completed: 2026-12-01 23:26; ST-27..29 + ST-32)
+- [x] 4.1.2 Red phase: confirm the new cases fail ✅ (completed: 2026-12-01 23:26; red: 9 expected failures)
 
 ### Step 4.2: Implementation
 
 **Reference**: 03-03 · AR #5, #22, #28, #35, #36, #41, #42, #43, #49, #53
 **Objective**: The workflow hooks and the data-preservation fixes.
 
-- [ ] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the validate-first scaffold (leave a valid config unchanged; write a fresh one through `write-config --create`), and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27)
-- [ ] 4.2.2 Add the exact hint to both session entry points — `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` (03-03 §Hints; ST-28)
-- [ ] 4.2.3 Route the toggle and `analyze-project --with/--without-discovery` through `write-config` (including the dry-run path; `--create` only for with-discovery; `--without-discovery` with no config writes nothing), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32)
-- [ ] 4.2.4 Add the durable mixed-version note — `CHANGELOG.md` (03-03 §Documentation; ST-29; the release subject is recorded at 5.1.4)
-- [ ] 4.2.5 Green phase: ST-27 … ST-29, ST-32 pass
+- [x] 4.2.1 Add the offer, `--yes`/`--dry-run` rules, the validate-first scaffold (leave a valid config unchanged; write a fresh one through `write-config --create`), and the migration `artifacts` correction through `write-config` — `skills/setup-codeops/SKILL.md`, `scaffold.md`, `migration.md` (03-03 §setup-codeops; ST-27) ✅ (completed: 2026-12-01 23:27; offer/scaffold/migration)
+- [x] 4.2.2 Add the exact hint to both session entry points — `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md` (03-03 §Hints; ST-28) ✅ (completed: 2026-12-01 23:27; hints in exec-plan/preflight)
+- [x] 4.2.3 Route the toggle and `analyze-project --with/--without-discovery` through `write-config` (including the dry-run path; `--create` only for with-discovery; `--without-discovery` with no config writes nothing), and own the layout mapping — `scripts/discovery-toggle.mjs`, `skills/analyze-project/SKILL.md`, `_shared/layout-convention.md` (03-03 §Shared writers, §Layout; ST-29, ST-32) ✅ (completed: 2026-12-01 23:27; toggle/analyze/layout)
+- [x] 4.2.4 Add the durable mixed-version note — `CHANGELOG.md` (03-03 §Documentation; ST-29; the release subject is recorded at 5.1.4) ✅ (completed: 2026-12-01 23:27; CHANGELOG compatibility)
+- [x] 4.2.5 Green phase: ST-27 … ST-29, ST-32 pass ✅ (completed: 2026-12-01 23:27; 33/33 green)
 
 ### Step 4.3: Implementation tests and hardening
 
 **Reference**: 07 §Implementation · AR #14
 **Objective**: Verify the integrated state.
 
-- [ ] 4.3.1 Add implementation tests: the toggle writes nothing on an invalid config; a valid write is atomic — the toggle spec
-- [ ] 4.3.2 Run `node bin/codeops-test.mjs check --strict`; refresh the local install; confirm `.opencode/skills/` and `.opencode/agents/` match the source
-- [ ] 4.3.3 Phase gate verification
+- [x] 4.3.1 Add implementation tests: the toggle writes nothing on an invalid config; a valid write is atomic — the toggle spec ✅ (completed: 2026-12-01 23:27; toggle invalid/temp tests)
+- [x] 4.3.2 Run `node bin/codeops-test.mjs check --strict`; refresh the local install; confirm `.opencode/skills/` and `.opencode/agents/` match the source ✅ (completed: 2026-12-01 23:27; map ok; installs match)
+- [x] 4.3.3 Phase gate verification ✅ (completed: 2026-12-01 23:33; npm run verify PASS 1411)
 
 **Deliverables**:
 - Offer, scaffold preservation, migration correction, hints, toggle bridge, layout mapping, CHANGELOG note

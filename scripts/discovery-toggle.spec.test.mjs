@@ -9,7 +9,15 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -34,6 +42,8 @@ after(() => {
 function project({ config, agents } = {}) {
   const root = mkdtempSync(join(BASE, "discovery-toggle-"))
   created.push(root)
+  const init = spawnSync("git", ["init", "--quiet"], { cwd: root, encoding: "utf8" })
+  assert.equal(init.status, 0, init.stderr)
   mkdirSync(join(root, "codeops"), { recursive: true })
   writeFileSync(
     join(root, "codeops", "codeops.json"),
@@ -142,6 +152,41 @@ describe("Discovery toggle", () => {
       config: { schema: 1, mode: "strict", discovery: [] },
     })
     assert.throws(() => toggleDiscovery({ root: badDiscovery, enable: true }), /malformed discovery/i)
+  })
+
+  it("ST-32 — routes the config write through the validated config helper", () => {
+    const source = readFileSync(SCRIPT, "utf8")
+    assert.match(source, /codeops_config\.py/)
+    assert.match(source, /write-config/)
+    assert.match(source, /--dry-run/)
+    assert.match(source, /CODEOPS_TMPDIR|tmpdir/)
+  })
+
+  it("ST-32 — a valid write leaves no temporary payload behind", () => {
+    const root = project({ agents: AGENTS })
+    const before = readdirSync(join(root, "codeops")).sort()
+    toggleDiscovery({ root, enable: true })
+    assert.deepEqual(readdirSync(join(root, "codeops")).sort(), before)
+    const config = readConfig(root)
+    assert.equal(config.schema, 1)
+    assert.equal(config.mode, "strict")
+    assert.deepEqual(config.artifacts, { layout: "nested", root: "codeops" })
+    assert.deepEqual(config.discovery, { enabled: true, chatMaxQuestions: 3 })
+  })
+
+  it("ST-32 — writes nothing when the configuration is invalid", () => {
+    const root = project({
+      config: {
+        schema: 1,
+        mode: "loose",
+        artifacts: { layout: "nested", root: "codeops" },
+      },
+      agents: AGENTS,
+    })
+    const before = readFileSync(join(root, "codeops", "codeops.json"), "utf8")
+    assert.throws(() => toggleDiscovery({ root, enable: true }), /mode/i)
+    assert.equal(readFileSync(join(root, "codeops", "codeops.json"), "utf8"), before)
+    assert.equal(readFileSync(join(root, "AGENTS.md"), "utf8"), AGENTS)
   })
 
   it("should reject both CLI flags", () => {
