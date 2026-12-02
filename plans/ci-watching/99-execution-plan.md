@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 16:20
-> **Progress**: 0/20 tasks (0%)
+> **Last Updated**: 2026-12-02 16:37
+> **Progress**: 8/20 tasks (40%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -44,8 +44,8 @@ oracle is written and run red before implementation.
 **Reference**: [03-01](03-01-adapter-ci-readback.md) · [07](07-testing-strategy.md) ST-1…ST-16 · AR-13, 14, 23, 24, 25, 30, 31, 32, 34, 40, 41, 42, 43
 **Objective**: Pin the adapter read-back before it changes.
 
-- [ ] 1.1.1 [spec-author] Add the pipeline spec cases and correct the fork fixture paths — `scripts/codeops_repo_pipelines.spec.test.mjs`, `scripts/codeops_repo_fixtures.mjs`
-- [ ] 1.1.2 Run the spec cases and record the red result — expected failures only
+- [x] 1.1.1 [spec-author] Add the pipeline spec cases and correct the fork fixture paths — `scripts/codeops_repo_pipelines.spec.test.mjs`, `scripts/codeops_repo_fixtures.mjs` ✅ (completed: 2026-12-02 16:22; spec cases added; fork paths corrected)
+- [x] 1.1.2 Run the spec cases and record the red result — expected failures only ✅ (completed: 2026-12-02 16:22; red: 27 expected failures from the issue-repo read and missing options)
 
 > Mark spec-test tasks `[spec-author]`; the session writes them inline.
 
@@ -62,10 +62,10 @@ oracle is written and run red before implementation.
 **Reference**: [03-01](03-01-adapter-ci-readback.md) §Repository policy, §Status and watch, §Watch, §Superseded and cancelled, §Workflow probe, §Logs, §Commit validation
 **Objective**: Make the red cases green with the smallest adapter change.
 
-- [ ] 1.2.1 Implement the repository policy, branch/base results, and 40-hex validation — `scripts/codeops_repo.py`
-- [ ] 1.2.2 Implement the grace/missing/cancelled/30-second/clamp watch behavior — `scripts/codeops_repo.py`
-- [ ] 1.2.3 Implement workflows, failed-job paging, `--lines`, tail-preserving logs, credential patterns, and the warning order — `scripts/codeops_repo.py`
-- [ ] 1.2.4 Run the spec cases green — `scripts/codeops_repo_pipelines.spec.test.mjs`
+- [x] 1.2.1 Implement the repository policy, branch/base results, and 40-hex validation — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 16:25)
+- [x] 1.2.2 Implement the grace/missing/cancelled/30-second/clamp watch behavior — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 16:25)
+- [x] 1.2.3 Implement workflows, failed-job paging, `--lines`, tail-preserving logs, credential patterns, and the warning order — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 16:25)
+- [x] 1.2.4 Run the spec cases green — `scripts/codeops_repo_pipelines.spec.test.mjs` ✅ (completed: 2026-12-02 16:25)
 
 **Deliverables**:
 - [ ] Every ST-1…ST-16 adapter expectation passes; `close-check` regression stays green.
@@ -81,8 +81,8 @@ oracle is written and run red before implementation.
 **Reference**: [07](07-testing-strategy.md) §Implementation Tests · AR-42, 43
 **Objective**: Cover the internals the spec suite leaves open.
 
-- [ ] 1.3.1 Add impl cases for the grace seam, timeout clamp, harness `CODEOPS_TMPDIR`, and the end-to-end flow — `scripts/codeops_repo.impl.test.mjs`, `scripts/codeops_repo_fixtures.mjs`
-- [ ] 1.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts
+- [x] 1.3.1 Add impl cases for the grace seam, timeout clamp, harness `CODEOPS_TMPDIR`, and the end-to-end flow — `scripts/codeops_repo.impl.test.mjs`, `scripts/codeops_repo_fixtures.mjs` ✅ (completed: 2026-12-02 16:28; impl edge cases pass)
+- [x] 1.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts ✅ (completed: 2026-12-02 16:37; phase gate PASS; full verify PASS)
 
 **Deliverables**:
 - [ ] Phase gate and full verify pass.

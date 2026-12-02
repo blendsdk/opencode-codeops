@@ -107,12 +107,19 @@ function readLog(path) {
 
 /** Run the adapter once. */
 function run(fixture, bin, args, extraEnv = {}) {
+  const { env: nested, ...direct } = extraEnv
   const result = spawnSync(PYTHON, [SCRIPT, ...args], {
     cwd: fixture.repo,
     encoding: "utf8",
     input: "",
     timeout: 30000,
-    env: { ...process.env, ...bin.env, ...extraEnv, PATH: `${bin.bin}:${process.env.PATH}` },
+    env: {
+      ...process.env,
+      ...bin.env,
+      ...direct,
+      ...(nested || {}),
+      PATH: `${bin.bin}:${process.env.PATH}`,
+    },
   })
   return {
     status: result.status,
@@ -168,6 +175,25 @@ function metadata(visibility = "private") {
 /** Build one workflow-job object. */
 function jobFixture({ id, name, conclusion = "failure" }) {
   return { id, name, status: "completed", conclusion }
+}
+
+/** One workflow-run fixture for the watch seam. */
+function watchRun({
+  id,
+  name,
+  status = "completed",
+  conclusion = "success",
+  createdAt = "2026-01-01T00:00:00Z",
+}) {
+  return {
+    id,
+    name,
+    status,
+    conclusion,
+    html_url: `https://github.com/me/fork/actions/runs/${id}`,
+    head_sha: "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab",
+    created_at: createdAt,
+  }
 }
 
 /** Standard fake state. */
@@ -401,7 +427,7 @@ describe("argument lists and host pinning", () => {
     writeFileSync(payload, JSON.stringify({ title: "T", body: "B", kind: "bug" }), "utf8")
     const result = run(fixture, bin, ["issue", "create", "--payload", payload], {
       TMPDIR: scratch,
-      CODEOPS_TMPDIR: scratch,
+      env: { CODEOPS_TMPDIR: scratch },
     })
     assert.equal(result.status, 0)
     assert.deepEqual(readdirSync(scratch), [])
@@ -591,16 +617,16 @@ describe("log safety bounds", () => {
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
-        "api:GET /repos/org/proj/actions/runs/60/jobs": {
+        "api:GET /repos/me/fork/actions/runs/60/jobs": {
           json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job" })] },
         },
-        "api:GET /repos/org/proj/actions/jobs/1/logs": {
+        "api:GET /repos/me/fork/actions/jobs/1/logs": {
           stdout: "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n",
         },
       }),
     })
     const result = run(fixture, bin, ["pipeline", "logs", "60", "--failed"], {
-      CODEOPS_TMPDIR: scratch,
+      env: { CODEOPS_TMPDIR: scratch },
     })
     assert.equal(result.status, 1)
     assert.equal(result.json().error.code, "cli-error")
@@ -614,17 +640,47 @@ describe("log safety bounds", () => {
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
-        "api:GET /repos/org/proj/actions/runs/61/jobs": {
+        "api:GET /repos/me/fork/actions/runs/61/jobs": {
           json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job" })] },
         },
-        "api:GET /repos/org/proj/actions/jobs/1/logs": { stdout: log },
+        "api:GET /repos/me/fork/actions/jobs/1/logs": { stdout: log },
       }),
     })
     const result = run(fixture, bin, ["pipeline", "logs", "61", "--failed"], {
-      CODEOPS_TMPDIR: scratch,
+      env: { CODEOPS_TMPDIR: scratch },
     }).json()
     assert.equal(result.result.truncated, true)
     assert.ok(statSync(result.result.fullLogPath).size <= 5 * 1024 * 1024)
+    assert.equal(result.result.fullLogPath.startsWith(scratch), true)
+  })
+
+  it("should include a cancelled job in the failed-job selection", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/me/fork/actions/runs/62/jobs": {
+          json: {
+            total_count: 1,
+            jobs: [jobFixture({ id: 1, name: "platform-cancelled", conclusion: "cancelled" })],
+          },
+        },
+        "api:GET /repos/me/fork/actions/jobs/1/logs": {
+          stdout: "The job was canceled by the platform\n",
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "logs", "62", "--failed"]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.deepEqual(result.result.jobs.map((job) => job.name), ["platform-cancelled"])
+  })
+
+  it("should reject an out-of-range --lines value", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
+    const result = run(fixture, bin, ["pipeline", "logs", "63", "--failed", "--lines", "0"])
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "invalid-input")
   })
 })
 
@@ -773,10 +829,10 @@ describe("mocked full flow", () => {
           },
         },
         "api:GET /repos/org/proj/issues/7/comments": { json: [] },
-        "api:GET /repos/org/proj/rules/branches/main": { json: [] },
-        "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
-        "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
-        "api:GET /repos/org/proj/actions/runs": {
+        "api:GET /repos/me/fork/rules/branches/main": { json: [] },
+        "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/pulls": { json: [] },
+        "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/branches-where-head": { json: [] },
+        "api:GET /repos/me/fork/actions/runs": {
           json: {
             total_count: 1,
             workflow_runs: [
@@ -786,7 +842,7 @@ describe("mocked full flow", () => {
                 status: "completed",
                 conclusion: "success",
                 html_url: "https://github.com/org/proj/actions/runs/1",
-                head_sha: "abc1234",
+                head_sha: "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab",
                 created_at: "2026-01-01T00:00:00Z",
               },
             ],
@@ -868,10 +924,10 @@ describe("mocked full flow", () => {
             updated_at: "2026-01-01T00:00:00Z",
           },
         },
-        "api:GET /repos/org/proj/rules/branches/main": { json: [] },
-        "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
-        "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
-        "api:GET /repos/org/proj/actions/runs": {
+        "api:GET /repos/me/fork/rules/branches/main": { json: [] },
+        "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/pulls": { json: [] },
+        "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/branches-where-head": { json: [] },
+        "api:GET /repos/me/fork/actions/runs": {
           json: {
             total_count: 1,
             workflow_runs: [
@@ -881,7 +937,7 @@ describe("mocked full flow", () => {
                 status: "completed",
                 conclusion: "success",
                 html_url: "https://github.com/org/proj/actions/runs/1",
-                head_sha: "abc1234",
+                head_sha: "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab",
                 created_at: "2026-01-01T00:00:00Z",
               },
             ],
@@ -903,7 +959,7 @@ describe("mocked full flow", () => {
     const commented = run(fixture, bin, ["issue", "comment", "7", "--payload", commentPayload]).json()
     assert.equal(commented.result.changed, true)
 
-    const status = run(fixture, bin, ["pipeline", "status", "--commit", "abc1234"]).json()
+    const status = run(fixture, bin, ["pipeline", "status", "--commit", "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab"]).json()
     assert.equal(status.result.state, "success")
 
     const scrubPayload = join(fixture.repo, "e2e-scrub.json")
@@ -938,5 +994,116 @@ describe("scrub boundary", () => {
     const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh() })
     const word = "zz".repeat(32)
     assert.equal(scrub(fixture, bin, word).result.scrubbed, false)
+  })
+})
+
+describe("watch and supersession seams", () => {
+  const COMMIT = "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab"
+
+  /** Standard pipeline responses for a direct push on me/fork. */
+  function watchBase(responses = {}) {
+    return {
+      [`api:GET /repos/org/proj/commits/${COMMIT}/pulls`]: { json: [] },
+      [`api:GET /repos/org/proj/commits/${COMMIT}/branches-where-head`]: { json: [] },
+      "api:GET /repos/me/fork/rules/branches/main": { json: [] },
+      "api:GET /repos/me/fork/branches/main/protection": {
+        exit: 1,
+        stderr: "gh: HTTP 404: Not Found\n",
+      },
+      ...responses,
+    }
+  }
+
+  it("should wait through the grace for a run that appears on the next poll", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh(
+        watchBase({
+          "api:GET /repos/me/fork/actions/runs": [
+            { json: { total_count: 0, workflow_runs: [] } },
+            { json: { total_count: 1, workflow_runs: [watchRun({ id: 1, name: "CI" })] } },
+          ],
+        }),
+      ),
+    })
+    const result = run(
+      fixture,
+      bin,
+      ["--test-clock", "pipeline", "watch", "--commit", COMMIT, "--timeout", "30", "--grace", "30"],
+    ).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.state, "success")
+    assert.doesNotMatch(result.warnings.join("\n"), /did not trigger/)
+  })
+
+  it("should reject a watch timeout over thirty minutes", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({ gitState: fixture.gitState, ghState: githubGh(watchBase()) })
+    const result = run(
+      fixture,
+      bin,
+      ["pipeline", "watch", "--commit", COMMIT, "--timeout", "31"],
+    )
+    assert.equal(result.status, 1)
+    assert.equal(result.json().error.code, "invalid-input")
+  })
+
+  it("should ignore a superseded failure and warn", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh(
+        watchBase({
+          "api:GET /repos/me/fork/actions/runs": {
+            json: {
+              total_count: 2,
+              workflow_runs: [
+                watchRun({ id: 1, name: "ci/test", conclusion: "failure" }),
+                watchRun({
+                  id: 2,
+                  name: "ci/test",
+                  conclusion: "success",
+                  createdAt: "2026-01-02T00:00:00Z",
+                }),
+              ],
+            },
+          },
+        }),
+      ),
+    })
+    const result = run(fixture, bin, ["pipeline", "status", "--commit", COMMIT]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.state, "success")
+    assert.match(result.warnings.join("\n"), /superseded or cancelled/)
+  })
+
+  it("should ignore a cancelled run when a usable run has the same name", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh(
+        watchBase({
+          "api:GET /repos/me/fork/actions/runs": {
+            json: {
+              total_count: 2,
+              workflow_runs: [
+                watchRun({ id: 1, name: "ci/test", conclusion: "success" }),
+                watchRun({
+                  id: 2,
+                  name: "ci/test",
+                  conclusion: "cancelled",
+                  createdAt: "2026-01-02T00:00:00Z",
+                }),
+              ],
+            },
+          },
+        }),
+      ),
+    })
+    const result = run(fixture, bin, ["pipeline", "status", "--commit", COMMIT]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.state, "success")
+    assert.match(result.warnings.join("\n"), /superseded or cancelled/)
   })
 })

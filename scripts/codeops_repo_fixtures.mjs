@@ -150,16 +150,17 @@ function readJsonLines(path) {
  * @param {object} [options] - Run options.
  * @param {string} [options.cwd] - Working directory; defaults to the repository.
  * @param {boolean} [options.noGh] - Run with only the fake `git` on `PATH`.
+ * @param {Record<string, string>} [options.env] - Extra environment variables.
  * @returns {{status: number, stdout: string, stderr: string, json: () => any}}
  */
-export function run(fixture, bin, args, { cwd, noGh = false } = {}) {
+export function run(fixture, bin, args, { cwd, noGh = false, env = {} } = {}) {
   const path = noGh ? bin.bin : `${bin.bin}:${process.env.PATH}`
   const result = spawnSync(PYTHON, [SCRIPT, ...args], {
     cwd: cwd || fixture.repo,
     encoding: "utf8",
     input: "",
     timeout: 30000,
-    env: { ...process.env, ...bin.env, PATH: path },
+    env: { ...process.env, ...bin.env, ...env, PATH: path },
   })
   return {
     status: result.status,
@@ -632,15 +633,15 @@ export function runFixture({
     name,
     status,
     conclusion,
-    html_url: `https://github.com/org/proj/actions/runs/${id}`,
-    head_sha: "abc1234",
+    html_url: `https://github.com/me/fork/actions/runs/${id}`,
+    head_sha: "4f1c2a9b8d03b77c0ffee1abcdef0123456789ab",
     created_at: createdAt,
   }
 }
 
 /** Build the exact API key for one branch run-listing page. */
 export function branchRunsQuery(page) {
-  return `api:GET /repos/org/proj/actions/runs?branch=main&page=${page}&per_page=100`
+  return `api:GET /repos/me/fork/actions/runs?branch=main&page=${page}&per_page=100`
 }
 
 /** Build one workflow-job object. */
@@ -651,10 +652,12 @@ export function jobFixture({ id, name, conclusion = "failure" }) {
 /** The base fake state for pipeline cases. */
 export function pipelineGh(responses = {}) {
   return githubGh({
-    "api:GET /repos/org/proj/commits/abc1234/pulls": { json: [] },
-    "api:GET /repos/org/proj/commits/abc1234/branches-where-head": { json: [] },
-    "api:GET /repos/org/proj/rules/branches/main": { json: [] },
-    "api:GET /repos/org/proj/actions/runs": { json: { total_count: 0, workflow_runs: [] } },
+    "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/pulls": { json: [] },
+    "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/branches-where-head": {
+      json: [],
+    },
+    "api:GET /repos/me/fork/rules/branches/main": { json: [] },
+    "api:GET /repos/me/fork/actions/runs": { json: { total_count: 0, workflow_runs: [] } },
     ...responses,
   })
 }

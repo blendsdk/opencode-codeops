@@ -16,6 +16,11 @@ Usage:
     python3 codeops_repo.py issue find --payload FILE [--root DIR]
     python3 codeops_repo.py issue create --payload FILE [--capture] [--root DIR]
     python3 codeops_repo.py issue ref NUMBER [--root DIR]
+    python3 codeops_repo.py pipeline list --commit SHA|--branch NAME [--root DIR]
+    python3 codeops_repo.py pipeline status --commit SHA [--root DIR]
+    python3 codeops_repo.py pipeline watch --commit SHA [--timeout 30] [--grace 0] [--root DIR]
+    python3 codeops_repo.py pipeline logs RUN [--failed] [--full] [--lines N] [--root DIR]
+    python3 codeops_repo.py pipeline workflows [--root DIR]
     python3 codeops_repo.py scrub --payload FILE [--root DIR]
 
 The script targets Python 3.8 and the standard library only.
@@ -95,11 +100,13 @@ DEFAULT_COMMENT_CAP = 100
 FULL_COMMENT_CAP = 1000
 LOOKUP_CAP = 1000
 MAX_LABEL_PAGES = 100
-WATCH_POLL_SECONDS = 10.0
-TEST_WATCH_SCALE = 0.1
+WATCH_POLL_SECONDS = 30.0
+MAX_WATCH_MINUTES = 30
+TEST_WATCH_SCALE = 1.0
 TEST_POLL_SECONDS = 0.02
 LOG_JOB_CAP = 20
 LOG_LINES_PER_JOB = 200
+MAX_LOG_LINES = 1000
 LOG_TOTAL_LINES = 2000
 LOG_EXCERPT_BYTES = 1024 * 1024
 LOG_FULL_LINES_PER_JOB = 1000
@@ -107,7 +114,7 @@ LOG_FULL_TOTAL_LINES = 4000
 LOG_FULL_EXCERPT_BYTES = 5 * 1024 * 1024
 LOG_FILE_BYTES = 5 * 1024 * 1024
 LOG_ARCHIVE_ENTRIES = 100
-FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
+FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure", "cancelled"}
 PER_PAGE = 100
 ENTROPY_BITS_PER_CHAR = 3.5
 
@@ -164,6 +171,16 @@ API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
 )
 
 TOKEN_RULES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
+    (
+        "authorization-header",
+        re.compile(
+            r"(?i)\bAuthorization\s*:\s*(?:Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}"
+        ),
+    ),
+    (
+        "bearer-token",
+        re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{16,}"),
+    ),
     (
         "github-token",
         re.compile(r"\b(?:ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{20,}"),
@@ -2657,14 +2674,27 @@ def _validate_commit(value: str) -> str:
     return value
 
 
+def _validate_sha(value: str) -> str:
+    """Validate a full commit SHA for the pipeline read commands.
+
+    A branch name would make a watch follow a moving tip, and a short SHA can
+    collide or be ambiguous. RD-11 requires the pushed 40-hex commit.
+    """
+    if not re.fullmatch(r"[0-9a-fA-F]{40,64}", value or ""):
+        raise RepoError("invalid-input", "commit must be a full hexadecimal commit id")
+    return value
+
+
 def _fetch_runs(
     context: Context,
     commit: Optional[str],
     branch: Optional[str],
     cap: int = DEFAULT_LIST_CAP,
+    repository: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     """Read the workflow runs for one commit or branch, paging up to the cap."""
     runner = Runner(context.settings, context)
+    run_repository = repository or context.issue_repository
     collected: List[Dict[str, Any]] = []
     truncated = False
     page = 1
@@ -2675,7 +2705,7 @@ def _fetch_runs(
         else:
             params["branch"] = branch
         raw = runner.api(
-            "GET", f"/repos/{context.issue_repository}/actions/runs", params=params
+            "GET", f"/repos/{run_repository}/actions/runs", params=params
         )
         batch = raw.get("workflow_runs") if isinstance(raw, dict) else raw
         if not isinstance(batch, list):
@@ -2690,13 +2720,38 @@ def _fetch_runs(
     return collected[:cap], truncated or len(collected) > cap
 
 
-def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
-    """Resolve the branch whose required checks govern a commit."""
+def _pipeline_repository(context: Context) -> str:
+    """Return the repository that owns the runs a watch reads.
+
+    Pipeline commands use the push repository. The issue repository owns the
+    PR association used to resolve a base branch.
+    """
+    repository = context.push_repository or context.issue_repository
+    if not repository:
+        raise RepoError("invalid-input", "no push repository was resolved")
+    return repository
+
+
+def _resolve_branches(context: Context, commit: str, warnings: List[str]) -> Tuple[str, str, str]:
+    """Resolve the rules repository, the rules branch, and the base branch.
+
+    A single pull request targeting the issue repository supplies the merge
+    base: its base branch and repository own the required-check rules. A direct
+    push has no PR, so the push repository's branch rules govern the commit and
+    the push default branch is the comparison base.
+
+    Returns:
+        ``(rules_repository, rules_branch, base_branch)``.
+    """
     runner = Runner(context.settings, context)
     default = _push_default_branch(runner, context.push_remote, context.branch)
+    push_repository = _pipeline_repository(context)
     try:
         pulls = runner.api("GET", f"/repos/{context.issue_repository}/commits/{commit}/pulls")
-    except RepoError:
+    except RepoError as error:
+        warnings.append(
+            f"the pull-request association is not readable ({error.code}); using the push repository rules"
+        )
         pulls = []
     valid: List[str] = []
     for pull in pulls or []:
@@ -2714,42 +2769,46 @@ def _resolve_branch(context: Context, commit: str, warnings: List[str]) -> str:
             )
     if len(valid) > 1:
         warnings.append("several pull-request bases apply; using the push default branch")
-        return default
+        return push_repository, default, default
     if valid:
-        return valid[0]
+        return context.issue_repository or push_repository, valid[0], valid[0]
     try:
         heads = runner.api(
             "GET", f"/repos/{context.issue_repository}/commits/{commit}/branches-where-head"
         )
-    except RepoError:
+    except RepoError as error:
+        warnings.append(
+            f"the branch head is not readable ({error.code}); using the push default branch"
+        )
         heads = []
     names = [
         item.get("name") for item in heads or [] if isinstance(item, dict) and item.get("name")
     ]
     if len(names) > 1:
         warnings.append("several branches point at the commit; using the push default branch")
-        return default
+        return push_repository, default, default
     if names:
-        return names[0]
-    return default
+        return push_repository, names[0], default
+    return push_repository, default, default
 
 
 def _required_set(
-    context: Context, branch: str, warnings: List[str]
+    context: Context, branch: str, warnings: List[str], repository: Optional[str] = None
 ) -> Tuple[str, List[str]]:
     """Resolve the required-check mode and contexts for one branch."""
     runner = Runner(context.settings, context)
+    rules_repository = repository or context.issue_repository
     encoded = urllib.parse.quote(branch, safe="")
     rules: Optional[Any] = None
     protection: Optional[Any] = None
     failures: List[RepoError] = []
     try:
-        rules = runner.api("GET", f"/repos/{context.issue_repository}/rules/branches/{encoded}")
+        rules = runner.api("GET", f"/repos/{rules_repository}/rules/branches/{encoded}")
     except RepoError as error:
         failures.append(error)
     try:
         protection = runner.api(
-            "GET", f"/repos/{context.issue_repository}/branches/{encoded}/protection"
+            "GET", f"/repos/{rules_repository}/branches/{encoded}/protection"
         )
     except RepoError as error:
         failures.append(error)
@@ -2793,17 +2852,18 @@ def _required_set(
 
 
 def _fetch_check_runs(
-    context: Context, commit: str, warnings: List[str]
+    context: Context, commit: str, warnings: List[str], repository: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Read the commit check runs that can satisfy a required context."""
     runner = Runner(context.settings, context)
+    check_repository = repository or context.issue_repository
     collected: List[Dict[str, Any]] = []
     page = 1
     while page <= 10:
         try:
             raw = runner.api(
                 "GET",
-                f"/repos/{context.issue_repository}/commits/{commit}/check-runs",
+                f"/repos/{check_repository}/commits/{commit}/check-runs",
                 params={"per_page": PER_PAGE, "page": page},
             )
         except RepoError:
@@ -2834,16 +2894,19 @@ def _fetch_check_runs(
     return mapped
 
 
-def _fetch_statuses(context: Context, commit: str) -> List[Dict[str, Any]]:
+def _fetch_statuses(
+    context: Context, commit: str, repository: Optional[str] = None
+) -> List[Dict[str, Any]]:
     """Read the commit statuses that can satisfy a required context."""
     runner = Runner(context.settings, context)
+    status_repository = repository or context.issue_repository
     collected: List[Dict[str, Any]] = []
     page = 1
     while page <= 10:
         try:
             raw = runner.api(
                 "GET",
-                f"/repos/{context.issue_repository}/commits/{commit}/status",
+                f"/repos/{status_repository}/commits/{commit}/status",
                 params={"per_page": PER_PAGE, "page": page},
             )
         except RepoError:
@@ -2885,9 +2948,11 @@ def _fetch_jobs_for_runs(
     runs: List[Dict[str, Any]],
     wanted: List[str],
     warnings: List[str],
+    repository: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Read job names for the triggered runs when a context is not found yet."""
     runner = Runner(context.settings, context)
+    job_repository = repository or context.issue_repository
     wanted_set = set(wanted)
     jobs: List[Dict[str, Any]] = []
     if len(runs) > LOG_JOB_CAP:
@@ -2903,7 +2968,7 @@ def _fetch_jobs_for_runs(
             try:
                 raw = runner.api(
                     "GET",
-                    f"/repos/{context.issue_repository}/actions/runs/{int(run_id)}/jobs",
+                    f"/repos/{job_repository}/actions/runs/{int(run_id)}/jobs",
                     params={"per_page": PER_PAGE, "page": page},
                 )
             except RepoError:
@@ -2936,20 +3001,62 @@ def _fetch_jobs_for_runs(
     return jobs
 
 
+def _collapse_superseded(
+    runs: List[Dict[str, Any]], warnings: List[str]
+) -> List[Dict[str, Any]]:
+    """Keep the newest usable run per name and warn about superseded runs.
+
+    A workflow re-run or a newer workflow execution supersedes an earlier one
+    with the same name. A cancelled or stale run is ignored when a usable run
+    with the same name exists; a lone cancelled run stays visible so the watch
+    can report the cancellation instead of pretending there was no run.
+    """
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    order: List[str] = []
+    for run in runs:
+        name = run.get("name") or ""
+        if name not in grouped:
+            grouped[name] = []
+            order.append(name)
+        grouped[name].append(run)
+    kept: List[Dict[str, Any]] = []
+    for name in order:
+        candidates = sorted(
+            grouped[name],
+            key=lambda item: (item.get("createdAt") or "", item.get("id") or 0),
+            reverse=True,
+        )
+        usable = [
+            item for item in candidates if item.get("status") not in ("cancelled", "none")
+        ]
+        chosen = usable[0] if usable else candidates[0]
+        dropped = len(candidates) - 1
+        if dropped:
+            warnings.append(
+                f"ignored {dropped} superseded or cancelled run(s) named {name}"
+            )
+        kept.append(chosen)
+    return kept
+
+
 def _aggregate_state(runs: List[Dict[str, Any]]) -> str:
-    """Aggregate the required runs into the highest-precedence state."""
+    """Aggregate the required runs into the highest-precedence state.
+
+    A running or queued required run is more informative than a cancelled
+    sibling, so it is checked first. A failure is terminal and still wins.
+    """
     required = [run for run in runs if run.get("required")]
     statuses = [run.get("status") for run in required]
     if not statuses:
         return "none"
     if "failure" in statuses:
         return "failure"
-    if "cancelled" in statuses:
-        return "cancelled"
     if "running" in statuses:
         return "running"
     if "queued" in statuses:
         return "queued"
+    if "cancelled" in statuses:
+        return "cancelled"
     if "none" in statuses:
         return "none"
     if all(status == "success" for status in statuses):
@@ -2958,7 +3065,13 @@ def _aggregate_state(runs: List[Dict[str, Any]]) -> str:
 
 
 def _pipeline_status(
-    context: Context, commit: str, warnings: List[str], branch: Optional[str] = None
+    context: Context,
+    commit: str,
+    warnings: List[str],
+    branch: Optional[str] = None,
+    repository: Optional[str] = None,
+    rules_repository: Optional[str] = None,
+    base_branch: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build the required-check status for one commit.
 
@@ -2967,30 +3080,54 @@ def _pipeline_status(
         commit: The commit whose checks are aggregated.
         warnings: Collected warnings; the function appends rather than raises.
         branch: The branch whose required-check rules govern the commit. When
-            omitted, the branch is derived from the commit's pull requests and
-            branch heads, as the pipeline commands do.
+            omitted, the branch and base branch are resolved from the commit's
+            pull request or the push default.
+        repository: The repository that owns the runs. Defaults to the push
+            repository for the pipeline commands; close-check passes the issue
+            repository explicitly.
+        rules_repository: The repository that owns the required-check rules.
+            Defaults to the run repository when ``branch`` is supplied, or to
+            the PR base repository resolved by ``_resolve_branches``.
+        base_branch: The base branch used for attribution. Defaults to the
+            rule branch when ``branch`` is supplied.
 
     Returns:
-        The runs, the required mode, the aggregate state, and the truncation
-        flag. The mode and state stay conservative: an unreadable rule set is
-        ``unknown`` and a missing run is ``none``.
+        The runs, the required mode, the aggregate state, the truncation flag,
+        the resolved repositories/branches, and the missing required contexts.
     """
+    run_repository = repository or _pipeline_repository(context)
     if branch is None:
-        branch = _resolve_branch(context, commit, warnings)
-    required, contexts = _required_set(context, branch, warnings)
-    workflow_runs, truncated = _fetch_runs(context, commit, None, cap=DEFAULT_LIST_CAP)
+        rules_repository, branch, base_branch = _resolve_branches(
+            context, commit, warnings
+        )
+    else:
+        rules_repository = rules_repository or run_repository
+        base_branch = base_branch or branch
+    required, contexts = _required_set(
+        context, branch, warnings, repository=rules_repository
+    )
+    workflow_runs, truncated = _fetch_runs(
+        context, commit, None, cap=DEFAULT_LIST_CAP, repository=run_repository
+    )
     runs = [_map_run_status(item, warnings) for item in workflow_runs]
+    runs = _collapse_superseded(runs, warnings)
+    missing: List[str] = []
     if required == "rules":
         pool = list(runs)
-        pool.extend(_fetch_check_runs(context, commit, warnings))
-        pool.extend(_fetch_statuses(context, commit))
+        pool.extend(
+            _fetch_check_runs(context, commit, warnings, repository=run_repository)
+        )
+        pool.extend(_fetch_statuses(context, commit, repository=run_repository))
         by_name: Dict[str, List[Dict[str, Any]]] = {}
         for run in pool:
             by_name.setdefault(run["name"], []).append(run)
         missing = [name for name in contexts if name not in by_name]
         if missing and runs:
-            for job in _fetch_jobs_for_runs(context, runs, missing, warnings):
+            for job in _fetch_jobs_for_runs(
+                context, runs, missing, warnings, repository=run_repository
+            ):
                 by_name.setdefault(job["name"], []).append(job)
+            missing = [name for name in contexts if name not in by_name]
         final = list(runs)
         required_ids = set()
         for name in contexts:
@@ -3007,9 +3144,6 @@ def _pipeline_status(
                         "createdAt": "",
                         "required": True,
                     }
-                )
-                warnings.append(
-                    f"required context {name} did not trigger for commit {commit}"
                 )
                 continue
             chosen = max(candidates, key=lambda run: run.get("createdAt") or "")
@@ -3030,9 +3164,14 @@ def _pipeline_status(
         runs = runs[:DEFAULT_LIST_CAP]
         truncated = True
     return {
+        "repository": run_repository,
+        "rulesRepository": rules_repository,
+        "branch": branch,
+        "baseBranch": base_branch,
         "runs": runs,
         "required": required,
         "state": state,
+        "missing": missing,
         "truncated": truncated,
     }
 
@@ -3044,26 +3183,83 @@ def command_pipeline_list(
     if bool(commit) == bool(branch):
         raise RepoError("invalid-input", "exactly one of --commit or --branch is required")
     if commit:
-        commit = _validate_ref(commit, "commit")
+        commit = _validate_sha(commit)
     if branch:
         branch = _validate_ref(branch, "branch")
     warnings: List[str] = []
-    raw_runs, truncated = _fetch_runs(context, commit, branch, cap=DEFAULT_LIST_CAP)
+    raw_runs, truncated = _fetch_runs(
+        context,
+        commit,
+        branch,
+        cap=DEFAULT_LIST_CAP,
+        repository=_pipeline_repository(context),
+    )
     runs = [_map_run_status(item, warnings) for item in raw_runs]
     context.warnings.extend(warnings)
-    return {"runs": runs, "truncated": truncated}
+    return {
+        "repository": _pipeline_repository(context),
+        "runs": runs,
+        "truncated": truncated,
+    }
 
 
 def command_pipeline_status(context: Context, commit: str) -> Dict[str, Any]:
     """Return the required-check aggregate for one commit."""
-    return _pipeline_status(context, _validate_ref(commit, "commit"), context.warnings)
+    result = _pipeline_status(
+        context,
+        _validate_sha(commit),
+        context.warnings,
+        repository=_pipeline_repository(context),
+    )
+    for name in result.get("missing") or []:
+        context.warnings.append(
+            f"required context {name} did not trigger for commit {commit}"
+        )
+    return result
 
 
-def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) -> Dict[str, Any]:
+def _watch_should_wait(
+    result: Dict[str, Any], grace_deadline: float, now: float
+) -> bool:
+    """Tell whether the watch should poll again before returning.
+
+    A queued/running run is always pending. A zero-run or missing-context state
+    waits through the grace; a missing context with another running run waits
+    until the deadline because the context may still appear.
+    """
+    state = result.get("state")
+    if state in ("queued", "running"):
+        return True
+    if state != "none":
+        return False
+    runs = result.get("runs") or []
+    missing = result.get("missing") or []
+    if missing:
+        if any(run.get("status") in ("queued", "running") for run in runs):
+            return True
+        return now < grace_deadline
+    return now < grace_deadline
+
+
+def command_pipeline_watch(
+    context: Context,
+    commit: str,
+    timeout_minutes: int,
+    grace_minutes: int = 0,
+) -> Dict[str, Any]:
     """Poll until every required run is terminal or the deadline passes."""
     if timeout_minutes <= 0:
         raise RepoError("invalid-input", "timeout must be a positive number of minutes")
-    commit = _validate_ref(commit, "commit")
+    if timeout_minutes > MAX_WATCH_MINUTES:
+        raise RepoError(
+            "invalid-input", f"timeout must not exceed {MAX_WATCH_MINUTES} minutes"
+        )
+    if grace_minutes < 0:
+        raise RepoError("invalid-input", "grace must not be negative")
+    if grace_minutes > timeout_minutes:
+        raise RepoError("invalid-input", "grace must not exceed the timeout")
+    commit = _validate_sha(commit)
+    repository = _pipeline_repository(context)
     seen = set(context.warnings)
 
     def remember(items: List[str]) -> None:
@@ -3072,21 +3268,33 @@ def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) 
                 seen.add(item)
                 context.warnings.append(item)
 
+    def finish(result: Dict[str, Any]) -> Dict[str, Any]:
+        for name in result.get("missing") or []:
+            remember(
+                [f"required context {name} did not trigger for commit {commit}"]
+            )
+        return result
+
     scale = TEST_WATCH_SCALE if context.settings.test_clock else 60.0
-    deadline = time.monotonic() + timeout_minutes * scale
+    started = time.monotonic()
+    deadline = started + timeout_minutes * scale
+    grace_deadline = started + grace_minutes * scale
     while True:
         poll: List[str] = []
-        result = _pipeline_status(context, commit, poll)
+        result = _pipeline_status(
+            context, commit, poll, repository=repository
+        )
         remember(poll)
-        if result["state"] not in ("queued", "running"):
-            return result
-        remaining = deadline - time.monotonic()
+        now = time.monotonic()
+        if not _watch_should_wait(result, grace_deadline, now):
+            return finish(result)
+        remaining = deadline - now
         if remaining <= 0:
             result["state"] = "timed-out"
             remember(
                 ["the CI watch timed out with runs still pending; re-run watch to continue"]
             )
-            return result
+            return finish(result)
         interval = (
             TEST_POLL_SECONDS if context.settings.test_clock else WATCH_POLL_SECONDS
         )
@@ -3322,7 +3530,15 @@ def command_close_check(
 
     checks: Optional[Dict[str, Any]] = None
     if anchor and default_branch:
-        status = _pipeline_status(context, anchor, warnings, branch=default_branch)
+        status = _pipeline_status(
+            context,
+            anchor,
+            warnings,
+            branch=default_branch,
+            repository=context.issue_repository,
+            rules_repository=context.issue_repository,
+            base_branch=default_branch,
+        )
         checks = {
             "commit": anchor,
             "required": status["required"],
@@ -3431,25 +3647,46 @@ def _write_private_file(text: str) -> str:
 
 
 def command_pipeline_logs(
-    context: Context, run_id: int, failed_only: bool, full: bool
+    context: Context,
+    run_id: int,
+    failed_only: bool,
+    full: bool,
+    max_lines: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Return the failed job excerpts and one scrubbed full-log file."""
+    if max_lines is not None and not 1 <= max_lines <= MAX_LOG_LINES:
+        raise RepoError(
+            "invalid-input", f"--lines must be between 1 and {MAX_LOG_LINES}"
+        )
+    repository = _pipeline_repository(context)
     runner = Runner(context.settings, context)
-    raw = runner.api(
-        "GET",
-        f"/repos/{context.issue_repository}/actions/runs/{run_id}/jobs",
-        params={"per_page": PER_PAGE},
-    )
-    jobs = raw.get("jobs") if isinstance(raw, dict) else raw
+    jobs: List[Dict[str, Any]] = []
+    page = 1
+    while page <= 10:
+        raw = runner.api(
+            "GET",
+            f"/repos/{repository}/actions/runs/{run_id}/jobs",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        batch = raw.get("jobs") if isinstance(raw, dict) else raw
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed job listing")
+        jobs.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
     selected = [
         job
-        for job in jobs or []
-        if isinstance(job, dict)
-        and (not failed_only or job.get("conclusion") in FAILED_CONCLUSIONS)
+        for job in jobs
+        if not failed_only or job.get("conclusion") in FAILED_CONCLUSIONS
     ]
     truncated = len(selected) > LOG_JOB_CAP
     selected = selected[:LOG_JOB_CAP]
-    line_cap = LOG_FULL_LINES_PER_JOB if full else LOG_LINES_PER_JOB
+    line_cap = (
+        max_lines
+        if max_lines is not None
+        else (LOG_FULL_LINES_PER_JOB if full else LOG_LINES_PER_JOB)
+    )
     total_cap = LOG_FULL_TOTAL_LINES if full else LOG_TOTAL_LINES
     byte_cap = LOG_FULL_EXCERPT_BYTES if full else LOG_EXCERPT_BYTES
     secret_types: List[str] = []
@@ -3462,11 +3699,13 @@ def command_pipeline_logs(
         if isinstance(job_id, bool) or not isinstance(job_id, int) or job_id <= 0:
             raise RepoError("cli-error", "malformed job listing")
         data = runner.api_raw(
-            f"/repos/{context.issue_repository}/actions/jobs/{job_id}/logs"
+            f"/repos/{repository}/actions/jobs/{job_id}/logs"
         )
         text = _decode_log(data)
         if len(text) > LOG_FILE_BYTES:
-            text = text[:LOG_FILE_BYTES]
+            # Keep the failure tail and bound the work before control stripping,
+            # path rewriting, and entropy scanning.
+            text = text[-LOG_FILE_BYTES:]
             truncated = True
         text = _strip_control(text)
         if re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", text) and not re.search(
@@ -3483,18 +3722,22 @@ def command_pipeline_logs(
         for match in matches:
             if match["action"] == "redacted" and match["type"] not in secret_types:
                 secret_types.append(match["type"])
+        # Slice the excerpt from the true tail, even when the full log is
+        # larger than the file ceiling.
         lines = scrubbed.splitlines()[-line_cap:]
         allowed = max(0, min(len(lines), total_cap - total_lines))
         if allowed < len(lines):
             truncated = True
+        selected_lines = lines[-allowed:] if allowed else []
         final_lines: List[str] = []
-        for line in lines[:allowed]:
+        for line in reversed(selected_lines):
             cost = len(line.encode("utf-8")) + (1 if final_lines else 0)
             if excerpt_bytes + cost > byte_cap:
                 truncated = True
                 break
             final_lines.append(line)
             excerpt_bytes += cost
+        final_lines.reverse()
         total_lines += len(final_lines)
         result_jobs.append(
             {
@@ -3509,12 +3752,10 @@ def command_pipeline_logs(
         sections.append(f"=== {_strip_control(header)} ===\n{scrubbed}")
     content = "\n".join(sections)
     if len(content.encode("utf-8")) > LOG_FILE_BYTES:
-        content = content.encode("utf-8")[:LOG_FILE_BYTES].decode("utf-8", "ignore")
+        content = content.encode("utf-8")[-LOG_FILE_BYTES:].decode("utf-8", "ignore")
         truncated = True
-    full_log_path = _write_private_file(content)
     result: Dict[str, Any] = {
         "jobs": result_jobs,
-        "fullLogPath": full_log_path,
         "truncated": truncated,
     }
     if secret_types:
@@ -3522,7 +3763,54 @@ def command_pipeline_logs(
         context.warnings.append(
             "the CI log contained credentials; rotate them and review the redacted file"
         )
+    result["fullLogPath"] = _write_private_file(content)
     return result
+
+
+def command_pipeline_workflows(context: Context) -> Dict[str, Any]:
+    """List the workflows configured on the push repository.
+
+    The endpoint reads the default-branch registry. A workflow added only on
+    the pushed branch may therefore be invisible; the caller treats an empty or
+    unreadable result conservatively as ``not triggered`` rather than assuming
+    there is no CI.
+    """
+    repository = _pipeline_repository(context)
+    runner = Runner(context.settings, context)
+    collected: List[Dict[str, Any]] = []
+    total: Optional[int] = None
+    page = 1
+    while page <= (DEFAULT_LIST_CAP // PER_PAGE) + 1:
+        raw = runner.api(
+            "GET",
+            f"/repos/{repository}/actions/workflows",
+            params={"per_page": PER_PAGE, "page": page},
+        )
+        batch = raw.get("workflows") if isinstance(raw, dict) else raw
+        if not isinstance(batch, list):
+            raise RepoError("cli-error", "malformed workflow listing")
+        if total is None and isinstance(raw, dict):
+            reported = raw.get("total_count")
+            if isinstance(reported, int) and not isinstance(reported, bool):
+                total = reported
+        collected.extend(item for item in batch if isinstance(item, dict))
+        if len(batch) < PER_PAGE:
+            break
+        page += 1
+    workflows = [
+        {
+            "name": item.get("name") or "",
+            "path": item.get("path") or "",
+            "state": item.get("state") or "",
+        }
+        for item in collected[:DEFAULT_LIST_CAP]
+    ]
+    return {
+        "repository": repository,
+        "total": max(total or 0, len(workflows)),
+        "workflows": workflows,
+        "truncated": len(collected) > DEFAULT_LIST_CAP,
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -3627,10 +3915,13 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline_watch = pipeline_commands.add_parser("watch", help="poll until the required checks settle")
     pipeline_watch.add_argument("--commit", required=True)
     pipeline_watch.add_argument("--timeout", type=int, default=30)
+    pipeline_watch.add_argument("--grace", type=int, default=0)
     pipeline_logs = pipeline_commands.add_parser("logs", help="failed job logs")
     pipeline_logs.add_argument("run")
     pipeline_logs.add_argument("--failed", action="store_true")
     pipeline_logs.add_argument("--full", action="store_true")
+    pipeline_logs.add_argument("--lines", type=int)
+    pipeline_commands.add_parser("workflows", help="list the workflows on the push repository")
 
     close_check = commands.add_parser(
         "close-check", help="prove an issue can be closed after a merged, green change"
@@ -3771,11 +4062,19 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         if args.pipeline_command == "status":
             return command_pipeline_status(context, args.commit)
         if args.pipeline_command == "watch":
-            return command_pipeline_watch(context, args.commit, args.timeout)
+            return command_pipeline_watch(
+                context, args.commit, args.timeout, args.grace
+            )
         if args.pipeline_command == "logs":
             return command_pipeline_logs(
-                context, _positive_int(args.run, "run id"), args.failed, args.full
+                context,
+                _positive_int(args.run, "run id"),
+                args.failed,
+                args.full,
+                args.lines,
             )
+        if args.pipeline_command == "workflows":
+            return command_pipeline_workflows(context)
     raise RepoError("invalid-input", "unknown command")
 
 
@@ -3803,6 +4102,8 @@ VALUE_OPTIONS = {
     "--commit",
     "--branch",
     "--timeout",
+    "--grace",
+    "--lines",
 }
 
 
