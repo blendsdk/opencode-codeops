@@ -106,7 +106,8 @@ can never instruct the agent.
       the invariant. Close the parent last, only when every member is closed with the completion
       reason. (AR #60, AR #76, AR #105)
 - [ ] **FR-13 — Hand-off to make-plan.** Choosing a cluster starts
-      `make-plan <name> --issues gh:12,gh:15,…` (the parent included when there is one). If a tracking
+      `make-plan <name> --issues gh:12,gh:15,…` (members only; when a parent exists, pass it as
+      `--tracking gh:<n>` so it is recorded on the `Tracking issue` line). If a tracking
       issue is wanted, create and approve it before invoking make-plan so its number can be recorded;
       a declined parent proceeds without one. `--issues` takes one comma-separated list with no
       spaces; repeated refs are rejected or de-duplicated, and an unknown ref stops the hand-off.
@@ -145,10 +146,11 @@ can never instruct the agent.
       member is closed. `required: "unknown"` and `state: "none"` are not green. When the change is on
       a feature branch, was never pushed, or CI is still pending, nothing is changed on the tracker:
       the plan's `05-findings.md` ledger records the issues in `## Issue closes` as `awaiting merge`,
-      and the summary prints a ready `Closes <issue ref>` line for the pull request description
-      (`Closes owner/repo#n` on a fork). After a close, the ledger records `closed #n`; an issue
-      already closed is recorded with its actual reason and not commented on again. (AR #40, AR #60,
-      AR #104, AR #113)
+      and the summary prints a ready `Refs <issue ref>` line for the pull request description
+      (`Refs owner/repo#n` on a fork); the closing keyword is reserved for the approved close path.
+      After a close, the ledger records `closed #n`; an issue already closed is recorded with its
+      actual reason and not commented on again. (AR #40, AR #60, AR #104, AR #113; `Refs` revision
+      recorded in plan AR-30)
 
 ### Should Have
 
@@ -198,15 +200,21 @@ RD-10 owns the read extensions that RD-07's plan explicitly deferred to it:
 
 The `## Issue closes` table lives in the plan's `05-findings.md` in both layouts; exec-plan writes it
 at plan end, and the `issues` skill reads it. States are `awaiting merge`, `closed #n`, `declined`,
-and `stale`. An already-closed issue is recorded with its actual reason.
+`stale`, and `blocked (<reason>)`. An already-closed issue is recorded with its actual reason. The
+ledger is written before the plan-end batch; in `--auto-commit` the outcome follow-up commit carries
+it (plan AR-24).
 
 ```markdown
 ## Issue closes
 
-| Issue | Commits | Branch | State |
-|-------|---------|--------|-------|
-| gh:12 | 4f1c2a9, 8d03b77 | feat/cache | awaiting merge |
+| Issue | PR | Commits | Branch | State |
+|-------|----|---------|--------|-------|
+| gh:12 | gh:42 | 4f1c2a9, 8d03b77 | feat/cache | awaiting merge |
 ```
+
+The `PR` and `Commits` columns carry the close proof; the `Branch` column is the push branch. A
+row is re-checked while it is `awaiting merge`, `blocked`, or `stale`; `declined` and `closed #n`
+are terminal (plan AR-24, AR-29).
 
 ### Wiring (M)
 
@@ -215,16 +223,17 @@ and `stale`. An already-closed issue is recorded with its actual reason.
   `README.md` — rename references; README skill table and `gh` prerequisite text.
 - `bin/install-skills.mjs` and its tests — remove a marker-owned `github-issues` skill before the
   marker rewrite.
-- `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md` — `--issues`, issue-target
-  `Implements`, readiness, Phase 5 `T-NN` hook, task-token assignment.
+- `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md` — `--issues`, `--tracking`,
+  issue-target `Implements`, the `Tracking issue` line, readiness, Phase 5 `T-NN` hook,
+  task-token assignment.
 - `skills/exec-plan/SKILL.md`, `skills/exec-plan/commit-modes.md`,
-  `skills/exec-plan/execution-protocol.md` — commit `Refs:` trailer, `## Issue closes` ledger,
-  plan-end guard sequence.
+  `skills/exec-plan/execution-protocol.md`, `skills/git-commit/SKILL.md` — commit `Refs:` trailer,
+  `## Issue closes` ledger, plan-end guard sequence.
 - `_shared/issue-capture.md` and `scripts/issue-capture-content.spec.test.mjs` — `link` and
   `close completed` batch actions, pre-selected semantics, parent-last order, result states,
   tracking identity/exclusion.
-- `skills/roadmap/SKILL.md`, `skills/roadmap/template.md`, `skills/roadmap/stage-hooks.md` — the
-  `T-NN` plan variant and Phase 5 hook.
+- `skills/roadmap/SKILL.md`, `skills/roadmap/template.md`, `skills/roadmap/stage-hooks.md`, and
+  `_shared/layout-convention.md` — the `T-NN` plan variant and Phase 5 hook.
 - `scripts/codeops_repo.py` and its tests — the adapter read extensions above.
 - `scripts/codeops_plan.py`, `scripts/codeops_plan_migrate.py` and their tests — issue targets,
   canonicalization, migration preservation.
@@ -277,6 +286,7 @@ and `stale`. An already-closed issue is recorded with its actual reason.
 | References | `#n` / `gh:n` | Canonical `gh:n`, qualified across repos | Provider-neutral, fork-safe | AR #96, AR #103 |
 | Task mapping | Index / token / plan level | Optional `(gh:n)` task token | Precise commit references | AR #104 |
 | Closing | Feature branch / default branch | Default branch + green CI, approved in the plan-end batch | No false closures | AR #40, AR #113 |
+| PR-ready line | `Closes` / `Refs` | `Refs`; the closing keyword stays in the approved close path | The close proof and approval are the only close path | Plan AR-30 |
 | Untrusted text | None / rule | Data never instructions; external marking | Prompt-injection safety | AR #116 |
 | Overview read surface | Narrow / extend adapter | Extend the RD-07 read surface with fields and filters | FR-5/AC-4 require it; RD-07 deferred it | PF-001 |
 | Partial link failure | Mixed / rollback | Unlink earlier links, then task-list body | One mode per parent | PF-002 |
@@ -351,8 +361,8 @@ the complete rationale and delegated-authority record.
        green required checks, the batch shows pre-selected `close` lines for each issue; approving
        closes them with a comment naming the commits and closes the tracking issue last. On a
        feature branch, no tracker call is made, `05-findings.md` has `## Issue closes` rows in
-       `awaiting merge`, and the summary contains `Closes #12` (or `Closes owner/repo#12` on a
-       fork). `required: "unknown"` and `state: "none"` do not produce a close line.
+       `awaiting merge`, and the summary contains `Refs #12` (or `Refs owner/repo#12` on a fork).
+       `required: "unknown"` and `state: "none"` do not produce a close line.
 10. [ ] The pending-close check proposes closing an `awaiting merge` issue only after the linked PR
         is merged into the issue repository's default branch (or the commits are contained in it) and
         the merge/pushed commit's required checks are green; a second run after a close records
@@ -375,7 +385,7 @@ the complete rationale and delegated-authority record.
 15. [ ] Close/reopen guards: a duplicate target among the issues being closed is rejected; an open
         dependent pauses the close; an already-satisfied state is skipped; every outcome is recorded;
         a plan-end close line runs the same guards.
-16. [ ] make-plan `--issues gh:12, gh:15` reads the full bodies through the script, writes
+16. [ ] make-plan `--issues gh:12,gh:15` reads the full bodies through the script, writes
         `Implements: gh:12, gh:15`, records the parent when a tracking issue exists, and runs the
         full make-plan process (Zero-Ambiguity Gate, coverage hunt, preflight); a plan whose only
         targets are issues is valid.
