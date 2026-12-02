@@ -295,8 +295,9 @@ user's explicit say-so.
 
 ### Issue capture points (every commit mode)
 
-Capture is opt-in and shared; the rules live in `_shared/issue-capture.md`. Before a capture point,
-read the config with
+Capture is opt-in and shared; the rules live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md). Before a capture point, read the config
+with
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require
 `repo.enabled` to be `true`. When the section is absent, show the one-line hint once; when it exists
 with `enabled: false`, stay silent. In both off cases, the skill writes no candidate section and

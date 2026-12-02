@@ -256,3 +256,111 @@ describe("map registration and structural bans", () => {
     assert.doesNotMatch(flat(protocol), /\b20-line cap\b|\bcap of 20\b/)
   })
 })
+
+/**
+ * Assert every phrase is present in a text.
+ *
+ * @param {string} text - Markdown text.
+ * @param {string[]} phrases - Phrases that must appear.
+ * @param {string} label - Name used in the failure message.
+ */
+function assertAll(text, phrases, label) {
+  const value = flat(text)
+  for (const phrase of phrases) {
+    assert.ok(value.includes(flat(phrase)), `${label} must contain: ${phrase}`)
+  }
+}
+
+describe("ST-13/ST-14 cross-file drift", () => {
+  const SUMMARY =
+    "Issues: created #12, #15; commented #9; skipped 2; previously declined #7; held privately 1; failed 0; deferred 0"
+  const EXEC_PROTOCOL = "skills/exec-plan/execution-protocol.md"
+
+  it("uses the protocol's fixed summary line in the exec-plan template", () => {
+    assert.ok(flat(section(read(PROTOCOL), "## Summaries")).includes(SUMMARY))
+    assert.ok(flat(read(EXEC_PROTOCOL)).includes(SUMMARY))
+  })
+
+  it("uses one state vocabulary in the protocol and the exec-plan text", () => {
+    const protocolStates = section(read(PROTOCOL), "## State machine")
+    const exec = flat(read(EXEC_PROTOCOL))
+    for (const state of [
+      "pending",
+      "approved",
+      "created #n",
+      "commented #n",
+      "declined",
+      "deferred",
+      "skipped",
+      "failed",
+    ]) {
+      assert.ok(protocolStates.includes(`\`${state}\``), `the protocol must name ${state}`)
+      assert.ok(exec.includes(`\`${state}\``), `the exec-plan text must name ${state}`)
+    }
+    assert.match(protocolStates, /created #match/)
+    assert.match(exec, /created #match/)
+  })
+
+  it("orders the batch after the quality step and before techdocs", () => {
+    const text = read(EXEC_PROTOCOL)
+    const quality = text.indexOf("**Post-phase quality step")
+    const batch = text.indexOf("**Issue capture (after the quality step, before techdocs):**")
+    const techdocs = text.indexOf("**Techdocs check")
+    assert.ok(quality !== -1 && batch !== -1 && techdocs !== -1)
+    assert.ok(quality < batch && batch < techdocs, "the per-task loop order must be quality → batch → techdocs")
+  })
+
+  it("keeps the three mode timings and the no-end-of-plan-commit rule", () => {
+    assertAll(
+      read("skills/exec-plan/commit-modes.md"),
+      [
+        "ask-commit",
+        "no-commit",
+        "auto-commit",
+        "phase end",
+        "plan end",
+        "final verify",
+        "no end-of-plan commit",
+        "independent of the git prompt",
+        "The batch never blocks execution",
+        "TODO",
+        "follow-up",
+      ],
+      "commit-modes.md",
+    )
+  })
+
+  it("keeps the gate, ledger, security, and TODO rules in both exec-plan files", () => {
+    for (const file of ["skills/exec-plan/SKILL.md", EXEC_PROTOCOL]) {
+      assertAll(
+        read(file),
+        [
+          'codeops_config.py" read --root .',
+          "`repo.enabled`",
+          "makes no `codeops_repo.py` call",
+          "`--capture`",
+          "explicit `issues create` request is exempt",
+          "05-findings.md",
+          "## Issue candidates",
+          "## Issue candidate drafts",
+          "no ledger row",
+          "1 security finding held privately",
+          "issue ref",
+        ],
+        file,
+      )
+    }
+    assertAll(
+      read(PROTOCOL),
+      ["TODO(#12):", "TODO(owner/repo#12):", "exact `issue ref` string"],
+      PROTOCOL,
+    )
+  })
+
+  it("links the shared protocol from both exec-plan files", () => {
+    for (const file of ["skills/exec-plan/SKILL.md", EXEC_PROTOCOL]) {
+      const targets = [...read(file).matchAll(/\]\(([^)]*issue-capture\.md)\)/g)]
+      assert.ok(targets.length > 0, `${file} must link the shared protocol`)
+    }
+  })
+})

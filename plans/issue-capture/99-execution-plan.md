@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:32
-> **Progress**: 11/27 tasks (41%)
+> **Last Updated**: 2026-12-02 02:39
+> **Progress**: 13/27 tasks (48%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -106,8 +106,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ### Step 2.3: Implementation tests and hardening
 
-- [ ] 2.3.1 Append implementation tests: the phase order, the three mode timings (no end-of-plan commit in auto), the `repo.enabled`/`--capture` gate, the summary strings, the TODO form
-- [ ] 2.3.2 Phase gate verification
+- [x] 2.3.1 Append implementation tests: the phase order, the three mode timings (no end-of-plan commit in auto), the `repo.enabled`/`--capture` gate, the summary strings, the TODO form ✅ (completed: 2026-12-02 02:36; cross-file impl suite 61/61; task gate PASS)
+- [x] 2.3.2 Phase gate verification ✅ (completed: 2026-12-02 02:39; phase gate npm run verify PASS (1476 tests))
 
 **Deliverables**:
 - Exec-plan capture points, ledger, batch timing, TODO rewrite, summary lines
