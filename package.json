@@ -39,6 +39,7 @@
     "scripts/",
     "!scripts/*.test.mjs",
     "!scripts/*.spec.test.mjs",
+    "!scripts/*_fixtures.mjs",
     "!scripts/bench/",
     "!scripts/__pycache__/",
     "!scripts/fixtures/",
