@@ -2,6 +2,12 @@
 
 All notable changes to CodeOps are recorded here.
 
+## 4.0.1 — 2026-12-02
+
+### Fixes
+
+- install: replace an earlier CodeOps plugin pin instead of adding a second one
+
 ## Compatibility
 
 - A `codeops.json` with a `repo` section is a CodeOps 4.0.0 feature. CodeOps 3.x ignores the
