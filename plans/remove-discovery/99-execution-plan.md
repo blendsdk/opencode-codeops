@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-02 18:33
-> **Progress**: 13/20 tasks (65%)
+> **Progress**: 14/20 tasks (70%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -123,7 +123,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 - [x] 2.2.1 In one task: remove the `discovery` schema property and the validator docstring mention; delete the toggle script and its test; drop the scaffold key; remove the setup-codeops flags and toggle and add `## Legacy guidance cleanup`; remove the analyze-project `## Discovery switch` and state that the line is never rendered — `schemas/codeops-config.schema.json`, `scripts/codeops_repo.py`, `scripts/discovery-toggle.mjs`, `scripts/discovery-toggle.spec.test.mjs`, `skills/setup-codeops/SKILL.md`, `scaffold.md`, `skills/analyze-project/SKILL.md` ✅ (completed: 2026-12-02 18:33; schema key, toggle, scaffold key removed; setup-codeops cleanup contract; analyze-project never renders the line)
 - [x] 2.2.2 Make question rounds chat-only and drop `DQ-*`; delete `_shared/discovery.md` — `skills/make-plan/`, `skills/make-requirements/`, `skills/preflight/`, `_shared/zero-ambiguity-gate.md`, `_shared/coverage-hunt.md` ✅ (completed: 2026-12-02 18:33; question rounds chat-only; DQ keys and page wording gone; Deferred/Accepted Risk ruling kept (AR-25))
 - [x] 2.2.3 Update README, CHANGELOG, and the AGENTS.md managed facts and testing block — `README.md`, `CHANGELOG.md`, `AGENTS.md` ✅ (completed: 2026-12-02 18:33; README section removed + CODEOPS_DATA_DIR note; CHANGELOG Compatibility; AGENTS facts and 5-group testing block)
-- [ ] 2.2.4 Run the spec cases green
+- [x] 2.2.4 Run the spec cases green ✅ (completed: 2026-12-02 18:33; green: 115/115 targeted; full gate PASS (one load flake in codeops_repo_issues re-ran clean, 35/35 x3 alone))
 
 > The content oracle spans 2.2.1–2.2.3, so those tasks are marked `[~]` when implemented and are
 > verified together by 2.2.4: each is promoted to `[x]` (and committed in task order) only when the
