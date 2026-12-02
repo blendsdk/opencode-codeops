@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:05
-> **Progress**: 5/27 tasks (19%)
+> **Last Updated**: 2026-12-02 02:08
+> **Progress**: 6/27 tasks (22%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -68,7 +68,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 §Implementation · 03-01
 **Objective**: Cross-file drift, links, command inventory, and state vocabulary.
 
-- [ ] 1.3.1 Write implementation tests — `scripts/issue-capture-content.impl.test.mjs` (link targets, command inventory, state vocabulary, summary strings); register the impl file in `codeops/test-map/content.json` when it exists; run `check --strict` again
+- [x] 1.3.1 Write implementation tests — `scripts/issue-capture-content.impl.test.mjs` (link targets, command inventory, state vocabulary, summary strings); register the impl file in `codeops/test-map/content.json` when it exists; run `check --strict` again ✅ (completed: 2026-12-02 02:08; impl suite 43/43; map check ok; full gate PASS)
 - [ ] 1.3.2 Phase gate verification
 
 **Deliverables**:

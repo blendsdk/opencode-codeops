@@ -40,7 +40,8 @@
           "scripts/setup-repo-content.impl.test.mjs",
           "scripts/ci-workflows-content.spec.test.mjs",
           "scripts/ci-workflows-content.impl.test.mjs",
-          "scripts/issue-capture-content.spec.test.mjs"
+          "scripts/issue-capture-content.spec.test.mjs",
+          "scripts/issue-capture-content.impl.test.mjs"
         ]
       },
       "durationSec": 40,
