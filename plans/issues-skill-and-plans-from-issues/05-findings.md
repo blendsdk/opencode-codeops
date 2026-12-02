@@ -18,6 +18,22 @@
 | SA-005 | 1 | MINOR | trust-marking | accepted |
 | SA-101 | 1 | MAJOR | required-checks | fixed |
 | SA-102 | 1 | MINOR | pull-selection | fixed |
+| RV-101 | 2 | MAJOR | dedupe | fixed |
+| RV-102 | 2 | MINOR | ledger-stale | fixed |
+| RV-103 | 2 | MAJOR | ledger-blocked | fixed |
+| RV-104 | 2 | MAJOR | ledger-batch | fixed |
+| RV-105 | 2 | MAJOR | rollback | fixed |
+| RV-106 | 2 | MINOR | dashboard-wording | fixed |
+| RV-107 | 2 | MINOR | tracking-identity | fixed |
+| RV-108 | 2 | MINOR | security-count | fixed |
+| RV-109 | 2 | MINOR | ledger-reason | fixed |
+| RV-110 | 2 | MINOR | commit-timing | fixed |
+| RV-111 | 2 | MINOR | scan-ordering | fixed |
+| RV-112 | 2 | MINOR | batch-labels | fixed |
+| RV-113 | 2 | MINOR | tracking-prose | fixed |
+| RV-114 | 2 | MINOR | test-maintainability | fixed |
+| RV-115 | 2 | MINOR | test-map | fixed |
+| RV-116 | 2 | MINOR | style | fixed |
 
 **Notes**
 

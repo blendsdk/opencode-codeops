@@ -217,6 +217,8 @@ describe("ST-1 protocol ownership and skill links", () => {
       "## Dashboard",
       "## Security",
       "## Summaries",
+      "## Tracking issue",
+      "## Issue closes",
       "## State machine",
       "## Errors",
     ]) {
@@ -457,6 +459,17 @@ describe("ST-5 dedupe (FR-11 … FR-13, AR #3, #8, #9, #17)", () => {
       PROTOCOL,
     )
   })
+
+  it("suppresses an explicit create on an exact fingerprint match without the provenance label", () => {
+    containsAll(
+      protocol(),
+      [
+        "an exact fingerprint match suppresses an explicit `issues create` even without the configured provenance label",
+        "a missing provenance label is a warning, not a silent trust claim",
+      ],
+      PROTOCOL,
+    )
+  })
 })
 
 describe("ST-6 batch (FR-14 … FR-19, AR #2, #13, #19)", () => {
@@ -493,6 +506,55 @@ describe("ST-6 batch (FR-14 … FR-19, AR #2, #13, #19)", () => {
     )
   })
 
+  it("adds the pre-selected column and the link and close-completed actions", () => {
+    containsAll(
+      protocol(),
+      [
+        "Pre-selected",
+        "the Pre-selected column marks a close that the batch proposes but never performs on approve all",
+        "`link` links a parent tracking issue to a child issue",
+        "`close completed` closes a completed member issue with a comment that names the commits",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("performs normal lines on approve all and confirms every pre-selected close by number", () => {
+    containsAll(
+      protocol(),
+      [
+        "`approve all` performs the normal action lines, including `link`",
+        "`approve all` never performs a pre-selected close",
+        "every pre-selected close needs its own number confirmation",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("closes members before the parent and stops the parent line on a member failure", () => {
+    containsAll(
+      protocol(),
+      [
+        "Members close before the parent",
+        "the parent is offered only when every member is closed with the completion reason",
+        "otherwise the parent stays open",
+        "the batch names the blocking member",
+        "A member failure stops the parent line",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("treats link, parent-create, and fallback body-update lines as normal actions", () => {
+    containsAll(
+      protocol(),
+      [
+        "`link`, parent-create, and fallback body-update lines are normal action-labelled lines",
+      ],
+      PROTOCOL,
+    )
+  })
+
   it("keeps declined and deferred candidates distinct across batches", () => {
     containsAll(
       protocol(),
@@ -502,7 +564,6 @@ describe("ST-6 batch (FR-14 … FR-19, AR #2, #13, #19)", () => {
         "deferred, not filed: N",
         "A batch with zero lines prints no prompt",
         "already created",
-        "`link` is not a 4.0.0 action",
       ],
       PROTOCOL,
     )
@@ -539,11 +600,12 @@ describe("ST-7 auto-create (FR-17, AR #2, #9, #120)", () => {
     )
   })
 
-  it("keeps security, close, pin, recreation, and link lines manual", () => {
+  it("keeps security, close, pin, and recreation lines manual and link off the auto-create path", () => {
     containsAll(
       protocol(),
       [
-        "Security, scrubbed, close, pin, dashboard-recreation, and link lines always need explicit approval",
+        "Security, scrubbed, close, pin, and dashboard-recreation lines always need explicit approval",
+        "`link` is a normal action-labelled line and is never auto-created",
         "first dashboard `create` line may be auto-created only when it does not request a pin",
         "near match downgrades a line to manual",
       ],
@@ -596,10 +658,27 @@ describe("ST-8 dashboard (FR-20, FR-21, AR #4, #5, #6)", () => {
         "2,000-character slice",
         "cut at 25 rows",
         "and N more",
-        "`_none_`",
         "60,000-character limit",
       ],
       PROTOCOL,
+    )
+  })
+
+  it("renders a tracking section from open tracking issues and keeps it out of the kind tables", () => {
+    containsAll(
+      protocol(),
+      [
+        "open tracking issues by the tracking marker and the provenance label",
+        "a tracking section lists each tracking issue with its refs and its open and total member counts",
+        "the tracking row is excluded from the kind tables",
+        "no stored number is used",
+      ],
+      PROTOCOL,
+    )
+    assert.doesNotMatch(
+      flat(section(protocol(), "## Dashboard")),
+      /tracking section renders `_none_`/,
+      "the tracking section is built from live tracking issues, not a placeholder",
     )
   })
 
@@ -700,6 +779,29 @@ describe("ST-9 security (FR-10, AR #2, #20)", () => {
       flat(protocol()),
       /security marker\/label/,
       "the security marker is the only exclusion mechanism",
+    )
+  })
+
+  it("excludes a marked security issue from overview, clusters, and plan intake by count only", () => {
+    containsAll(
+      protocol(),
+      [
+        "An issue whose first body line is `<!-- codeops:security v1 -->` is excluded from the overview, from clusters, and from plan intake",
+        "the skill shows only N security issues held privately",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("keeps the tracking and security markers disjoint", () => {
+    containsAll(
+      protocol(),
+      [
+        "the tracking marker excludes only the tracking row",
+        "the security marker remains the security-exclusion mechanism",
+        "the two markers do not overlap",
+      ],
+      PROTOCOL,
     )
   })
 })
@@ -1074,6 +1176,138 @@ describe("ST-16 assess-file-size split capture", () => {
         "Inside a plan, the candidate goes to that plan's ledger",
       ],
       "skills/assess-file-size/SKILL.md",
+    )
+  })
+})
+
+describe("ST-17 tracking issue identity and lifecycle", () => {
+  it("defines the parent tracking issue shape", () => {
+    containsAll(
+      protocol(),
+      [
+        "<!-- codeops:tracking v1 -->",
+        "the tracking marker is the first body line",
+        "kind: task",
+        "Tracking: <plan name>",
+        "the configured provenance label",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("derives a deterministic identity and reuses an existing parent before creating", () => {
+    containsAll(
+      protocol(),
+      [
+        '(task, "Tracking: <plan name>", "-")',
+        "a marker and title lookup reuses an existing parent before creating a new one",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("records the tracking ref in the plan and lists members only", () => {
+    containsAll(
+      protocol(),
+      [
+        "> **Tracking issue**: gh:<n>",
+        "Implements lists members only and never the parent",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("re-emits the marker first and the fingerprint last in a fallback body update", () => {
+    containsAll(
+      protocol(),
+      [
+        "a fallback body update re-emits the marker as the first line and the fingerprint as the last line",
+        "a missing marker is reported, never guessed",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("unlinks a failed or declined link, writes the member list, and reports residual links", () => {
+    containsAll(
+      protocol(),
+      [
+        "On a failed or declined link, unlink the links created in this run",
+        "write the member task list",
+        "report residual links",
+        "the normal tracking body never carries the task list",
+      ],
+      PROTOCOL,
+    )
+  })
+})
+
+describe("ST-18 issue closes ledger", () => {
+  it("pins the ledger columns and the five states", () => {
+    containsAll(
+      protocol(),
+      [
+        "## Issue closes",
+        "| Issue | PR | Commits | Branch | State |",
+        "awaiting merge",
+        "closed #n",
+        "stale",
+        "blocked (<reason>)",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("pins the ledger transitions and their terminal states", () => {
+    containsAll(
+      protocol(),
+      [
+        "awaiting merge becomes closed #n when the close is approved and succeeds",
+        "awaiting merge becomes declined, which is terminal for the plan",
+        "awaiting merge becomes stale when the PR is closed unmerged, the commits are unreachable, or the issue is deleted",
+        "awaiting merge becomes blocked (<reason>) on a permission error, an unauthenticated call, a rate limit, or timeout-unknown",
+        "blocked becomes awaiting merge on a successful retry",
+        "stale becomes awaiting merge only on new non-null PR or commit evidence",
+        "otherwise it stays stale",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("re-proposes awaiting, blocked, and stale rows and never a terminal row", () => {
+    containsAll(
+      protocol(),
+      [
+        "the pending-close scan reads awaiting merge, blocked, and stale rows after the active states",
+        "declined and closed #n are terminal and are not re-proposed",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("writes the table before the plan-end batch and follows the commit-order rule", () => {
+    containsAll(
+      protocol(),
+      [
+        "The table is written before the plan-end batch",
+        "a mode with an end-of-plan commit carries awaiting merge there",
+        "there is no end-of-plan commit, so the outcome follow-up commit is the first commit that carries it",
+        "`--auto-commit`",
+        "it stays uncommitted until the user commits",
+        "`--no-commit`",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("records an already-closed issue with its actual reason without commenting again", () => {
+    containsAll(
+      protocol(),
+      [
+        "An already-closed issue is recorded with its actual reason",
+        "it is not commented on again",
+      ],
+      PROTOCOL,
     )
   })
 })

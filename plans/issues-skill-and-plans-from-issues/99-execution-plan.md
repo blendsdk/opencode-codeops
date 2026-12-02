@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 13:17
-> **Progress**: 13/56 tasks (23%)
+> **Last Updated**: 2026-12-02 13:43
+> **Progress**: 21/56 tasks (38%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -111,7 +111,7 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ## Phase 2: Capture/Dashboard/Batch Protocol
 
-> **Phase baseline tree**: recorded by exec-plan from the phase-start snapshot.
+> **Phase baseline tree**: 052702b044a7aa2ab2f5d09ead10a947b378ae47
 > **Reasoning**: high — the batch consent, tracking identity, and security exclusion are safety boundaries.
 
 ### Step 2.1: Specification Tests
@@ -119,8 +119,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-02](03-02-issue-capture-dashboard-and-batch.md) · AR-24, AR-25, AR-30, AR-31
 **Objective**: Pin the tracking identity, batch actions, pre-selected closes, states, and security exclusion.
 
-- [ ] 2.1.1 [spec-author] Update the existing link/`_none_` assertions and add ST-15…ST-20 to `scripts/issue-capture-content.spec.test.mjs` — `scripts/issue-capture-content.spec.test.mjs`
-- [ ] 2.1.2 Run the content suite and record the expected red failures — no protocol edits yet
+- [x] 2.1.1 [spec-author] Update the existing link/`_none_` assertions and add ST-15…ST-20 to `scripts/issue-capture-content.spec.test.mjs` — `scripts/issue-capture-content.spec.test.mjs` ✅ (completed: 2026-12-02 13:40; 20 red)
+- [x] 2.1.2 Run the content suite and record the expected red failures — no protocol edits yet ✅ (completed: 2026-12-02 13:40; red recorded)
 
 **Deliverables**:
 - Content assertions for the new protocol rules
@@ -135,10 +135,10 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-02](03-02-issue-capture-dashboard-and-batch.md) §Implementation Details
 **Objective**: Update the shared protocol.
 
-- [ ] 2.2.1 Add the tracking marker/label/title identity and the dashboard exclusion — `_shared/issue-capture.md`
-- [ ] 2.2.2 Add `link`, `close completed`, the `Pre-selected` column, `approve all` exclusion, parent-last, and declined-link rollback — `_shared/issue-capture.md`
-- [ ] 2.2.3 Add the `## Issue closes` states/transitions, the security-issue exclusion, and the explicit-create dedupe exception — `_shared/issue-capture.md`
-- [ ] 2.2.4 Run the content suite and verify green — no test editing
+- [x] 2.2.1 Add the tracking marker/label/title identity and the dashboard exclusion — `_shared/issue-capture.md` ✅ (completed: 2026-12-02 13:41)
+- [x] 2.2.2 Add `link`, `close completed`, the `Pre-selected` column, `approve all` exclusion, parent-last, and declined-link rollback — `_shared/issue-capture.md` ✅ (completed: 2026-12-02 13:41)
+- [x] 2.2.3 Add the `## Issue closes` states/transitions, the security-issue exclusion, and the explicit-create dedupe exception — `_shared/issue-capture.md` ✅ (completed: 2026-12-02 13:41)
+- [x] 2.2.4 Run the content suite and verify green — no test editing ✅ (completed: 2026-12-02 13:41; content suite 75 green)
 
 **Deliverables**:
 - Updated capture protocol
@@ -150,8 +150,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ### Step 2.3: Implementation Tests and Hardening
 
-- [ ] 2.3.1 Create `scripts/issue-capture-state.impl.test.mjs` for transitions, marker preservation, and rollback — `scripts/issue-capture-state.impl.test.mjs`
-- [ ] 2.3.2 Run the phase gate and record the result — no code changes
+- [x] 2.3.1 Create `scripts/issue-capture-state.impl.test.mjs` for transitions, marker preservation, and rollback — `scripts/issue-capture-state.impl.test.mjs` ✅ (completed: 2026-12-02 13:43; 9 impl tests green)
+- [x] 2.3.2 Run the phase gate and record the result — no code changes ✅ (completed: 2026-12-02 13:43; phase gate PASS)
 
 **Deliverables**:
 - State/rollback implementation tests

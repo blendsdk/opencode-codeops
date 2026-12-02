@@ -1,6 +1,6 @@
 # Ambiguity Register: The `issues` Skill and Plans From Issues
 
-> **Status**: ✅ GATE PASSED — all 31 items resolved
+> **Status**: ✅ GATE PASSED — all 32 items resolved (31 planned + 1 runtime clarification)
 > **Last Updated**: 2026-12-02
 > **CodeOps Artifact Schema**: 1
 
@@ -52,6 +52,7 @@
 | 29 | Integration points | Close proof: PR identity in the ledger and which repository/commit supplies green checks | A record PR number/repo + issue-repository default-branch rules/checks on the merge commit, fallback discovery; B discover the PR from commits/branch; C PR-only; D both sources | User chose A: add a PR number/repo column to `## Issue closes`; use the issue repository's default-branch rules and merge-commit checks (pushed commit for a direct push); fall back to commit association/branch discovery | ✅ Resolved |
 | 30 | Security & compliance | Reference integrity, pre-selected closes in `approve all`, and the `Closes` PR line | A reject foreign `owner/repo` refs, exclude pre-selected closes from `approve all`, use `Refs` not `Closes`; B keep `Closes` per AR #113 and include pre-selected closes; C `Closes` only when close-check is already green | User chose A: reject foreign repository refs; exclude pre-selected closes from `approve all` (each close confirmed); use `Refs #n` instead of `Closes #n` (AR #113 revised with new evidence) | ✅ Resolved |
 | 31 | Security & compliance | Private security-marked issues in overview, clusters, and plan intake | A exclude them and show only a count; B redacted title + per-issue opt-in; C allow the current read path | User chose A: exclude security-marked issues from overview, clusters, and plan intake; show only "N security issues held privately" | ✅ Resolved |
+| 32 | Technical (runtime) | Phase 2 review exposed protocol ambiguities: the explicit-create override scope, a deleted issue's stale row, blocked retry semantics, the ledger-to-batch bridge, declined-link rollback approval, tracking identity wording, the security count meaning, the closed-reason field, commit-mode timing, scan ordering, link direction, and dead prose | Auto-design selected the smallest clarification consistent with the recorded decisions (no new state, artifact, or provider path) | ✅ Resolved (auto-design) |
 
 ## Coverage Map
 
@@ -86,3 +87,22 @@
 **Gate confirmation.** The user confirmed the complete 31-item register (21 imported scope/preflight decisions, 10 coverage-hunt root causes) on 2026-12-02. The gate is passed; plan documents may be authored.
 
 **Preflight clarifications (2026-12-02 plan audit).** Plan-preflight PF-010 clarifies AR-24's commit timing: the ledger is written before the plan-end batch; in `--auto-commit` there is no end-of-plan commit, so the outcome follow-up commit is the first commit that carries it. Plan-preflight PF-007 adds `stale` to the pending-close scan set so the documented recovery transition is reachable. These clarifications implement the recorded decisions; they do not reopen them.
+
+**AR-32 (runtime protocol clarifications).**
+
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: implementation/specification mechanism inside the confirmed RD-10 scope; no product behavior, scope, or acceptance change
+Objective: make the shared capture protocol implementable without contradictory or unreachable rules
+Decision: (1) the explicit-create exception is the only override of the trust rule and reports the match (external flag and missing label); (2) a deleted issue's stale row is reported once and is terminal in practice; (3) blocked transitions back on a successful close-check read, while a blocked close becomes closed #n on retry; (4) close lines are generated only from green ledger rows, and the parent closes through the same line last; (5) the declined-link rollback itself needs no approval, the fallback task-list body update does; (6) the tracking identity is the marker + label scan plus the deterministic fingerprint; (7) the overview security count means excluded filed issues; (8) closed #n carries a parenthesized actual reason; (9) --ask-commit is the end-of-plan-commit mode and the --auto-commit outcome follow-up is a ledger-only commit when no TODO rewrite exists; (10) the scan processes awaiting/blocked first and stale last; (11) link direction is child → parent; (12) dead tracking prose was removed
+Evidence: the Phase 2 review findings RV-101…RV-116 and the protocol sections they cite
+Rejected alternatives: adding a sixth ledger state or a reason column (larger schema change); dropping the explicit-create exception (contradicts AR-23); making every rollback a batch line (leaves residual links)
+Strongest counterargument: more protocol prose can increase drift; mitigated by keeping one owner section per rule and pinning the phrases in the content oracle
+Confidence: High — the clarifications restate recorded decisions and pass the content and state suites
+Hardening: one independent correctness review checked the full phase diff and a second pass will not be run; the remaining findings are recorded
+Policy version: 1
+Root invocation ID: exec-issues-20261202-01
+Reopen triggers: a live provider behavior that makes a deleted issue recoverable, or a user decision to add a ledger reason column
+```
+
+**Phase 2 review follow-up (2026-12-02).** The four MAJOR findings (RV-101, RV-103, RV-104, RV-105) are resolved by AR-32; the MINOR findings are resolved or recorded in `05-findings.md`. No new state, artifact, or provider path was added.
