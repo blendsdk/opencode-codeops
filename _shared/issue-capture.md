@@ -25,7 +25,7 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .
 ```
 
 The skill requires `repo.enabled` to be `true`. When the section is absent, it shows the one-line
-hint once and writes no candidate section:
+hint once, writes no candidate section, and makes no `codeops_repo.py` call:
 
 ```text
 Repo integration is off — run setup-repo to enable issue capture and CI watching.
@@ -86,8 +86,9 @@ never written to the committed artifact; it lives only in the session temp direc
 section is prose and is exempt from the ledger's no-prose rule.
 
 The four kinds are closed and mean: `bug` — existing behavior is wrong (an unrelated CI failure is
-a `bug`); `gap` — a missing capability or integration; `tech-debt` — maintainability or structural
-debt; `task` — a process or format chore. `security` is a marker, not a fifth kind.
+a `bug`); `gap` — missing behavior outside the current scope (a capability or integration);
+`tech-debt` — maintainability or structural debt; `task` — a chore or follow-up (a process or
+format chore). `security` is a marker, not a fifth kind.
 
 ## Hand-off template
 
@@ -195,10 +196,10 @@ comment or close.
 
 The batch is shown after the quality step and before techdocs. At a phase end in `--ask-commit` or
 `--no-commit`, show the batch. In `--auto-commit`, do not prompt at a phase end: candidates wait for
-the single plan-end batch after the final verify. A mini-plan shows its batch at its plan end. A
-trivial task shows an immediate one-line batch at task end, after the verify. A standalone split or
-an explicit `issues create` shows its batch immediately; a preflight audit shows its batch at the
-audit end.
+the single plan-end batch after the final verify (all task commits are already done; a TODO rewrite
+is a separate follow-up commit). A mini-plan shows its batch at its plan end. A trivial task shows
+an immediate one-line batch at task end, after the verify. A standalone split or an explicit
+`issues create` shows its batch immediately; a preflight audit shows its batch at the audit end.
 
 ```markdown
 ## Issue candidates — batch
@@ -273,7 +274,7 @@ re-emitted on every regeneration because `issue update` keeps only the fingerpri
   pin is always a separate approval. A closed dashboard is recreated only on an explicitly approved
   batch line; auto-create never recreates it.
 - Body: open issues carrying the provenance label, excluding the dashboard itself and issues
-  carrying the security marker/label. A filed private security issue carries the hidden body marker
+  carrying the security marker. A filed private security issue carries the hidden body marker
   `<!-- codeops:security v1 -->` as its first body line so the dashboard excludes it without repeating
   its title. The marker is the only exclusion mechanism.
 - one table per kind (`bug`, `gap`, `tech-debt`, `task`) sorted by severity. Read severity from the
@@ -359,7 +360,7 @@ keeps its error and returns to `pending` on the next batch.
 
 | Error case | Handling |
 |------------|----------|
-| Integration off / `repo.enabled` false | no candidate section, no adapter call, one-line hint |
+| Integration off / `repo.enabled` false | no candidate section, no adapter call; hint only when the section is absent |
 | No provider / exit 3 | nothing sent; each skipped candidate listed by title (security by count only) |
 | Rate limit | stop; the rest stay pending; the summary says so |
 | Invalid payload | record `failed`; keep the candidate available; return it to `pending` after the payload is fixed |

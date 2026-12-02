@@ -218,7 +218,10 @@ describe("ST-1 protocol ownership and skill links", () => {
 
   it("shows the hint only when the section is absent and keeps enabled:false silent", () => {
     const gate = flat(section(protocol(), "## Capture gate"))
-    assert.match(gate, /When the section is absent, it shows the one-line hint once/)
+    assert.match(
+      gate,
+      /When the section is absent, it shows the one-line hint once, writes no candidate section, and makes no `codeops_repo.py` call/,
+    )
     assert.match(gate, /exists with `enabled: false`, integration is deliberately off/)
     assert.match(gate, /stays silent/)
   })
@@ -271,9 +274,9 @@ describe("ST-2 qualification (FR-2, FR-3)", () => {
       [
         "`bug` — existing behavior is wrong",
         "an unrelated CI failure is a `bug`",
-        "`gap` — a missing capability or integration",
+        "`gap` — missing behavior outside the current scope (a capability or integration)",
         "`tech-debt` — maintainability or structural debt",
-        "`task` — a process or format chore",
+        "`task` — a chore or follow-up (a process or format chore)",
       ],
       PROTOCOL,
     )
@@ -497,6 +500,8 @@ describe("ST-6 batch (FR-14 … FR-19, AR #2, #13, #19)", () => {
         "At a phase end in `--ask-commit` or `--no-commit`, show the batch",
         "In `--auto-commit`, do not prompt at a phase end",
         "candidates wait for the single plan-end batch after the final verify",
+        "all task commits are already done",
+        "a TODO rewrite is a separate follow-up commit",
         "A trivial task shows an immediate one-line batch at task end, after the verify",
       ],
       PROTOCOL,
@@ -568,7 +573,7 @@ describe("ST-8 dashboard (FR-20, FR-21, AR #4, #5, #6)", () => {
       protocol(),
       [
         "excluding the dashboard itself",
-        "issues carrying the security marker/label",
+        "issues carrying the security marker",
         "`<!-- codeops:security v1 -->`",
         "one table per kind",
         "sorted by severity",
@@ -675,6 +680,11 @@ describe("ST-9 security (FR-10, AR #2, #20)", () => {
       flat(protocol()),
       /configured security label/,
       "the config schema has no security label field",
+    )
+    assert.doesNotMatch(
+      flat(protocol()),
+      /security marker\/label/,
+      "the security marker is the only exclusion mechanism",
     )
   })
 })

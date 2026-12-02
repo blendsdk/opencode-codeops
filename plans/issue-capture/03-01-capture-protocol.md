@@ -17,10 +17,10 @@ Capture is opt-in. Before any candidate is recorded, looked up, or sent, the exe
 the repository configuration with
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and requires
 `repo.enabled` to be `true`. When the section is absent, the skill shows the one-line
-`Repo integration is off — run setup-repo to enable issue capture and CI watching.` hint once and
-writes no candidate section. When the section exists with `enabled: false`, integration is
-deliberately off: the skill stays silent, writes no candidate section, and makes no
-`codeops_repo.py` call.
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.` hint once, writes
+no candidate section, and makes no `codeops_repo.py` call. When the section exists with
+`enabled: false`, integration is deliberately off: the skill stays silent, writes no candidate
+section, and makes no `codeops_repo.py` call.
 
 Automatic `issue create` and `issue comment` calls pass `--capture`; the adapter then repeats the
 gate and exits 3 when integration is off. An explicit `issues create` request is exempt (RD-10
@@ -67,9 +67,10 @@ schema, config field, or command is added.
   result, not a ninth candidate state. A security candidate has **no row**; the committed artifact
   carries only the placeholder `1 security finding held privately` (see Security). The number is the
   count of findings held in the run.
-- Four kinds: `bug` (existing behavior is wrong; an unrelated CI failure is a `bug`), `gap` (a
-  missing capability or integration), `tech-debt` (maintainability or structural debt), and `task`
-  (a process or format chore). `security` is a marker, not a fifth kind.
+- Four kinds: `bug` (existing behavior is wrong; an unrelated CI failure is a `bug`), `gap`
+  (missing behavior outside the current scope — a capability or integration), `tech-debt`
+  (maintainability or structural debt), and `task` (a chore or follow-up — a process or format
+  chore). `security` is a marker, not a fifth kind.
 - In a plan the sections live in `05-findings.md`; in preflight in the report; outside both the
   candidate is session-only and appears in the summary.
 - Drafts are scrubbed with `codeops_repo.py scrub` before they are written and again before sending.
@@ -322,7 +323,7 @@ a batch-line result, not a candidate state.
 
 | Error case | Handling |
 |------------|----------|
-| Integration off / `repo.enabled` false | no candidate section, no adapter call, one-line hint |
+| Integration off / `repo.enabled` false | no candidate section, no adapter call; hint only when the section is absent |
 | No provider / exit 3 | nothing sent; each skipped candidate listed by title (security by count only) |
 | Rate limit | stop; the rest stay pending; summary says so |
 | Invalid payload | record `failed`; keep the candidate available; return it to `pending` after the payload is fixed |

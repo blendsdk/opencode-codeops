@@ -101,7 +101,7 @@ evidence never appears; only the “held privately” count.
 
 | Error case | Handling |
 |------------|----------|
-| Integration off / `repo.enabled` false | No candidate section; no `codeops_repo.py` call; one-line hint |
+| Integration off / `repo.enabled` false | No candidate section; no `codeops_repo.py` call; hint only when the section is absent |
 | Provider exit 3 | The summary lists skipped candidates; no mutation |
 | Rate limit | Stop the batch; the rest stay pending; the phase does not fail |
 | Create timeout (exit 4) | Keep `approved`; retry idempotently on the next batch |
