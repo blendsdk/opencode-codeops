@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:58
-> **Progress**: 19/27 tasks (70%)
+> **Last Updated**: 2026-12-02 03:23
+> **Progress**: 24/27 tasks (89%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -169,17 +169,17 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-17 … ST-21 · 03-01
 **Objective**: Prove the protocol's command usage against the fake `gh` harness.
 
-- [ ] 4.1.1 Add ST-17 … ST-21 to `scripts/codeops_repo.spec.test.mjs` (dashboard marker/label scan + fingerprint fallback, create labels incl. priority, trust fields/injection, fork ref, full-body fingerprint, close `--duplicate-of`)
-- [ ] 4.1.2 Run the adapter suite; record the count
+- [x] 4.1.1 Add ST-17 … ST-21 to `scripts/codeops_repo.spec.test.mjs` (dashboard marker/label scan + fingerprint fallback, create labels incl. priority, trust fields/injection, fork ref, full-body fingerprint, close `--duplicate-of`) ✅ (completed: 2026-12-02 03:21; ST-17…21 added)
+- [x] 4.1.2 Run the adapter suite; record the count ✅ (completed: 2026-12-02 03:21; adapter suite 108/108 pass)
 
 ### Step 4.2: Release note and map
 
-- [ ] 4.2.1 Add the issue-capture feature entry to `CHANGELOG.md` (no new command/schema)
-- [ ] 4.2.2 Run `node bin/codeops-test.mjs check --strict`
+- [x] 4.2.1 Add the issue-capture feature entry to `CHANGELOG.md` (no new command/schema) ✅ (completed: 2026-12-02 03:21; Unreleased issue-capture feature entry)
+- [x] 4.2.2 Run `node bin/codeops-test.mjs check --strict` ✅ (completed: 2026-12-02 03:21; map check --strict ok)
 
 ### Step 4.3: Gate
 
-- [ ] 4.3.1 Phase gate verification
+- [x] 4.3.1 Phase gate verification ✅ (completed: 2026-12-02 03:23; phase gate npm run verify PASS (1495 tests))
 
 **Deliverables**:
 - Adapter composition coverage; CHANGELOG entry; map check

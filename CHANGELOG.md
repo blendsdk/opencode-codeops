@@ -7,6 +7,14 @@ All notable changes to CodeOps are recorded here.
 - A `codeops.json` with a `repo` section is a CodeOps 4.0.0 feature. CodeOps 3.x ignores the
   section, so repository integration stays off there; 4.0.0 validates it.
 
+## Unreleased
+
+### Features
+
+- issue-capture: capture out-of-scope defects found during work with evidence, dedupe and scrub
+  them, approve one batch, and keep a per-repository "CodeOps backlog" dashboard. No new command or
+  schema; the existing repository adapter performs every tracker operation.
+
 ## 3.1.0 — 2026-11-28
 
 ### Features
