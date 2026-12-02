@@ -13,7 +13,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `grill-me` | Deep disambiguation interview before planning or requirements |
 | `make-plan` | Multi-document implementation plan from requirements |
 | `preflight` | 13-dimension quality audit of any plan, requirements, or artifact |
-| `exec-plan` | Execute a plan — implement → verify → commit loop with quality reviews |
+| `exec-plan` | Execute a plan — implement → verify → commit loop with quality reviews and CI watching |
 | `roadmap` | Live feature-set roadmap — make, update, review, archive |
 | `analyze-project` | Analyze repo and create/refresh CodeOps-aware `AGENTS.md` guidance |
 | `organize-tests` | Build or refresh a test-impact map; additive map, AGENTS block, and CI patch |

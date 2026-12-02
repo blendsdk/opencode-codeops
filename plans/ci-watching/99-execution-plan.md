@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 16:37
-> **Progress**: 8/20 tasks (40%)
+> **Last Updated**: 2026-12-02 16:55
+> **Progress**: 16/20 tasks (80%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -105,8 +105,8 @@ oracle is written and run red before implementation.
 **Reference**: [03-02](03-02-ci-watch-protocol.md) · [07](07-testing-strategy.md) ST-17…ST-27 · AR-2…12, 18, 26…29, 33, 35…39
 **Objective**: Pin the shipped protocol and wiring before they exist.
 
-- [ ] 2.1.1 [spec-author] Write the content oracle for activation, watch points, ledger grammar, zero runs, attribution, fix/candidate/infra, logs, summary, close, security, and wiring — `scripts/ci-watch-content.spec.test.mjs`
-- [ ] 2.1.2 Run the content oracle and record the red result — expected failures only
+- [x] 2.1.1 [spec-author] Write the content oracle for activation, watch points, ledger grammar, zero runs, attribution, fix/candidate/infra, logs, summary, close, security, and wiring — `scripts/ci-watch-content.spec.test.mjs` ✅ (completed: 2026-12-02 16:49; content oracle written)
+- [x] 2.1.2 Run the content oracle and record the red result — expected failures only ✅ (completed: 2026-12-02 16:49; red: 16/16 content cases fail before the protocol exists)
 
 **Deliverables**:
 - [ ] Every ST-17…ST-27 case is a concrete assertion over the shipped Markdown.
@@ -121,10 +121,10 @@ oracle is written and run red before implementation.
 **Reference**: [03-02](03-02-ci-watch-protocol.md) §Activation, §Lifecycle, §Ledger, §Attribution, §Ours, §Unrelated, §Infrastructure, §Logs, §Summary, §Close integration, §Security
 **Objective**: Implement the shipped behavior in one owner document and wire the existing skills.
 
-- [ ] 2.2.1 Write `_shared/ci-watch.md` with FR-1…FR-12 and the exact rules — `_shared/ci-watch.md`
-- [ ] 2.2.2 Wire the exec-plan watch points, phase/plan order, commit modes, and summary — `skills/exec-plan/SKILL.md`, `execution-protocol.md`, `commit-modes.md`
-- [ ] 2.2.3 Wire the issues close evidence, the issue-capture CI candidate, README, and CHANGELOG — `skills/issues/SKILL.md`, `_shared/issue-capture.md`, `README.md`, `CHANGELOG.md`
-- [ ] 2.2.4 Run the content oracle green — `scripts/ci-watch-content.spec.test.mjs`
+- [x] 2.2.1 Write `_shared/ci-watch.md` with FR-1…FR-12 and the exact rules — `_shared/ci-watch.md` ✅ (completed: 2026-12-02 16:50)
+- [x] 2.2.2 Wire the exec-plan watch points, phase/plan order, commit modes, and summary — `skills/exec-plan/SKILL.md`, `execution-protocol.md`, `commit-modes.md` ✅ (completed: 2026-12-02 16:50)
+- [x] 2.2.3 Wire the issues close evidence, the issue-capture CI candidate, README, and CHANGELOG — `skills/issues/SKILL.md`, `_shared/issue-capture.md`, `README.md`, `CHANGELOG.md` ✅ (completed: 2026-12-02 16:50)
+- [x] 2.2.4 Run the content oracle green — `scripts/ci-watch-content.spec.test.mjs` ✅ (completed: 2026-12-02 16:50)
 
 **Deliverables**:
 - [ ] `_shared/ci-watch.md` owns every rule; the skills link to it without restating it.
@@ -140,8 +140,8 @@ oracle is written and run red before implementation.
 **Reference**: [07](07-testing-strategy.md) §Implementation Tests · AR-26, 37, 39
 **Objective**: Cover the content edges that a single oracle pass can miss.
 
-- [ ] 2.3.1 Add content impl cases for the fence, seven-state grammar, summary qualifiers, and cross-reference links — `scripts/ci-watch-content.impl.test.mjs`
-- [ ] 2.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts
+- [x] 2.3.1 Add content impl cases for the fence, seven-state grammar, summary qualifiers, and cross-reference links — `scripts/ci-watch-content.impl.test.mjs` ✅ (completed: 2026-12-02 16:50; content impl edges pass)
+- [x] 2.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts ✅ (completed: 2026-12-02 16:55; phase gate PASS; full verify PASS)
 
 **Deliverables**:
 - [ ] Phase gate and full verify pass.

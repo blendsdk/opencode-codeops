@@ -90,6 +90,10 @@ a `bug`); `gap` — missing behavior outside the current scope (a capability or 
 `tech-debt` — maintainability or structural debt; `task` — a chore or follow-up (a process or
 format chore). `security` is a marker, not a fifth kind.
 
+An unrelated CI failure candidate carries the failed job name, the base-branch run as evidence, a
+paraphrased one-line cause, and at most a fenced 20-line `untrusted CI log` excerpt when one is
+needed. A security-relevant CI failure uses the private security path; see `_shared/ci-watch.md`.
+
 ## Hand-off template
 
 A hand-off issue is complete enough to start without the original session. Use these sections in
@@ -410,6 +414,9 @@ A plan records the issues it will close after the change merges in `05-findings.
 The five states are `awaiting merge`, `closed #n`, `declined`, `stale`, and `blocked (<reason>)`.
 The `closed #n` state carries the actual close reason when it is not completed: `closed #n (not
 planned)`, `closed #n (duplicate)`, or `closed #n (reason unknown)`.
+
+A close requires green required checks from `_shared/ci-watch.md`; a green `## CI watches` row is
+supporting evidence, and a `timed out`, `no CI`, or unknown row is not green.
 
 - awaiting merge becomes closed #n when the close is approved and succeeds.
 - awaiting merge becomes declined, which is terminal for the plan.

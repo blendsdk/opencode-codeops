@@ -15,7 +15,8 @@ tracker read and change goes through `scripts/codeops_repo.py`; it never calls `
 as `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" <command>`. An
 exit code 3 means the provider is unavailable: say why and make no further call.
 
-The batch, capture, dedupe, and security rules live in `_shared/issue-capture.md`; cleanup follows
+The batch, capture, dedupe, and security rules live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md); cleanup follows
 `_shared/workspace-hygiene.md`. No tracker mutation runs without a batch line, an explicit create
 request, or an explicit close/reopen request.
 
@@ -115,9 +116,13 @@ and is not commented on again.
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" closes --root . --json --pending`;
    the JSON carries each row's PR, commits, and branch, and the terminal `declined` and
    `closed #n` rows are already filtered.
-2. For each row, call `close-check` with the ledger's PR and commits. Cap the run at 25 `close-check`
-   calls and process `awaiting merge` and `blocked` rows before `stale`, so a stale row cannot
-   starve an active one. `required: "unknown"` and `state: "none"` are not green.
+2. For each row, call `close-check` with the ledger's PR and commits. A green `## CI watches` row
+   for the same commit is supporting evidence (see
+   [`_shared/ci-watch.md`](../../_shared/ci-watch.md)), but `close-check` remains the proof; run a
+   fresh status when no green row exists. A `timed out`, `no CI`, or `required checks unknown` row
+   is not green. Cap the run at 25 `close-check` calls and process `awaiting merge` and `blocked` rows
+   before `stale`, so a stale row cannot starve an active one. `required: "unknown"` and
+   `state: "none"` are not green.
 3. For recovery, rewrite the ledger to `awaiting merge` only when close-check returns a new
    non-null PR/commit association; no association leaves it `stale`. A `blocked` row that passes
    the retry becomes `awaiting merge` before any close line. A stale row whose issue was deleted is

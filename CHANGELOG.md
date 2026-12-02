@@ -18,6 +18,11 @@ All notable changes to CodeOps are recorded here.
 - issue-capture: capture out-of-scope defects found during work with evidence, dedupe and scrub
   them, approve one batch, and keep a per-repository "CodeOps backlog" dashboard. No new command or
   schema; the existing repository adapter performs every tracker operation.
+- ci-watching: after an exec-plan push, watch the pushed HEAD's required CI runs, attribute red
+  runs (infrastructure → unrelated → ours), fix our failures once, capture unrelated failures as
+  `bug` candidates, and record `## CI watches` in the plan ledger. The adapter now targets the push
+  repository, exposes the workflow probe, supports a zero-run grace and `--lines`, and validates
+  full commit SHAs.
 
 ## 3.1.0 — 2026-11-28
 

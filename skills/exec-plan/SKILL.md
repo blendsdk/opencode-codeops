@@ -138,6 +138,32 @@ one, its parent on `> **Tracking issue**: gh:<n>`. Execution follows these rules
   in `--auto-commit` the outcome follow-up commit carries it, using a ledger-only commit when no
   TODO rewrite exists; in `--no-commit` it stays uncommitted until the user commits.
 
+## CI watching
+
+CI watching is opt-in and shared. The rules — activation, attribution, the fix loop, logs, and
+summaries — live in [`_shared/ci-watch.md`](../../_shared/ci-watch.md); this skill owns the watch
+points and their timing.
+
+Before any watch, read `codeops/codeops.json` and require `repo.enabled: true`. Watch only after
+exec-plan itself pushed:
+
+| Point | When | Watch |
+|-------|------|-------|
+| Full plan phase | After the last push of the phase, after the quality step and any file-size decision, before the issue batch and techdocs | The last pushed SHA |
+| Plan end | After the final verify, before the `## Issue closes` write and the plan-end batch | Reuse a green row for the last pushed code SHA; status-check every `watching`/`timed out` row; the end-of-plan ledger/docs commit is not watched |
+| Mini-plan | At its plan end, after verify and push | The pushed SHA |
+
+No watch in `--no-commit`, and no watch when exec-plan did not push. A trivial task and standalone
+`git-commit` pushes are never watched.
+
+The plan ledger gains `## CI watches` with one row per full SHA and the seven states. The phase,
+plan, and session summaries carry `CI: <commit> <result>`. A red (ours) result stops forward
+progress, adds one `Fix CI:` task to the current phase, and gets one automatic fix and one new
+watch; the task is marked `[x]` after local verification and then committed/pushed, so the normal
+two-stage rule is not inverted. A second red pauses; commit-only, skip, or no-commit leaves the fix
+unpushed and pauses. An unrelated failure becomes a `bug` candidate; an infrastructure failure is a
+warning. The fix, candidate, and log rules are in the shared protocol.
+
 ## Resolve the plan path first (layout-aware)
 
 Determine the layout via **[../../_shared/layout-convention.md](../../_shared/layout-convention.md)**:
@@ -338,9 +364,10 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
 ## Post-completion hooks (all tasks done)
 
 1. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-2. **Show the plan-end issue batch** after the final verify when the plan is complete (see
-   [execution-protocol.md](execution-protocol.md) §Issue capture points). It is independent of the
-   commit step.
+2. **Finish the CI watch, then show the plan-end issue batch** after the final verify when the plan
+   is complete (see [execution-protocol.md](execution-protocol.md) §CI watch points and
+   §Issue capture points). The watch covers the last pushed code SHA; the end-of-plan ledger/docs
+   commit is not watched.
 3. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
    ask whether to create them.
 4. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via

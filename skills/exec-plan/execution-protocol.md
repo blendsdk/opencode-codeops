@@ -294,6 +294,28 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
 A dispatch that fails or dies mid-loop is reported — the phase completes UNreviewed only on the
 user's explicit say-so.
 
+### CI watch points (every commit mode)
+
+The shared rules live in [`_shared/ci-watch.md`](../../_shared/ci-watch.md). Before a watch, read
+the config and require `repo.enabled: true`. The phase order is:
+
+1. After the last task and the quality step, and after the last push of the phase, finish the
+   phase's CI watch before the issue batch: read a finished background result, otherwise
+   status-check the pushed SHA; then attribute a red result. At resume or plan end,
+   status-check every `watching` and `timed out` row once.
+2. In ask-commit and no-commit, the issue batch follows the CI step (a no-op in no-commit). In
+   `--auto-commit`, candidates wait for the plan end.
+3. A red (ours) adds one `Fix CI:` task to the current phase; implement, verify, commit/push under
+   the active mode, and start one new watch. A second red pauses; the issue batch does not run on a
+   paused red.
+4. Plan end: after the final verify, finish every `watching` and `timed out` row and status-check
+   the last pushed code SHA once; the end-of-plan ledger/docs commit is not watched. Then write
+   `## Issue closes`, then show the plan-end batch.
+5. No push, no watch. `--no-commit` never watches. A trivial task and standalone `git-commit`
+   pushes are never watched.
+
+Update the `## CI watches` row in place; the phase and plan summaries carry the `CI:` line.
+
 ### Issue capture points (every commit mode)
 
 Capture is opt-in and shared; the rules live in
@@ -607,9 +629,11 @@ the tool never blocks, delays, or changes any step.
 1. Complete the current task before stopping.
 2. **🚨 First: update `99-execution-plan.md`** with ALL completed tasks (before anything else).
 3. Run the verify command (output captured per the Verify-output capture rule).
-4. Write any `## Issue closes` ledger rows before the plan-end batch, then show the plan-end issue
-   batch after the final verify when the plan is complete (see §Issue capture points); it is
-   independent of the commit step.
+4. Finish any pending CI watch with one status check of the last pushed code SHA; if the watcher
+   is still running, stop it through the host handle and leave the `watching` row. Then write any
+   `## Issue closes` ledger rows before the plan-end batch, and show the plan-end issue batch after
+   the final verify when the plan is complete (see §CI watch points and §Issue capture points). The
+   end-of-plan ledger/docs commit is not watched.
 5. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
 6. If this run set a session level through `--auto-effort`, clear it before the summary:
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --dir "$CODEOPS_TMPDIR"`.
@@ -642,6 +666,7 @@ the tool never blocks, delays, or changes any step.
 **Commit Mode:** [ask-commit | no-commit | auto-commit]
 **Commit:** [hash] / "Committed successfully" / "Uncommitted — user deferred" / "No-commit mode"
 Issues: [the protocol's fixed summary line]
+CI: [one line per watched commit, or "not watched — no push"]
 
 **To Continue:**
 Run `/exec-plan [feature-name]` again in a new session.

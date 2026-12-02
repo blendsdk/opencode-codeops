@@ -58,6 +58,22 @@ The close ledger is written before the plan-end batch. Its outcomes follow the s
 the end-of-plan commit in ask-commit, the outcome follow-up in auto-commit, and an uncommitted
 ledger in no-commit.
 
+## CI watch timing
+
+CI watching is independent of the issue batch and follows the active mode. The owner rules are
+in [`_shared/ci-watch.md`](../../_shared/ci-watch.md).
+
+| Mode | Phase end | Plan end |
+|------|-----------|----------|
+| ask-commit | Watch the last SHA pushed in the phase, even if later tasks are commit-only; no push → no watch | Finish pending rows; status-check the last pushed code SHA; the end-of-plan ledger/docs commit is not watched |
+| no-commit | No watch | No watch |
+| auto-commit | Watch the last pushed HEAD after the quality/fix commits | Finish pending rows; there is no new end-of-plan commit |
+
+A red (ours) pause works like the quality-gate pause in every mode; auto-commit never bypasses it.
+The fix task is marked `[x]` after local verification and then committed/pushed: commit-only or
+skip in ask-commit leaves the fix unpushed, keeps the row red, and pauses. The issue batch waits for the plan end in auto-commit and is shown at the phase end after
+the CI watch in ask/no-commit.
+
 ## Ask-commit mode (default) — prompt protocol
 
 After each task completes and verification passes, ask the user:
