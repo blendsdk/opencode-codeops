@@ -14,5 +14,6 @@
 | scripts/codeops_repo.impl.test.mjs | keep-whole | One implementation suite for the same adapter; it shares the fake CLI harness and covers internals that the spec suite deliberately leaves open. | 779 | 2026-12-01 |
 | scripts/codeops_repo.py | keep-whole | One provider adapter is the contract: every command shares one envelope, one allowlist, and one scrub choke point; a split would scatter the security boundary. | 3091 | 2026-12-01 |
 | scripts/codeops_repo.spec.test.mjs | keep-whole | One specification oracle for one adapter; the cases share the fake CLI harness and one test-map group, so a split would duplicate the harness. | 2731 | 2026-12-01 |
+| scripts/issue-capture-content.impl.test.mjs | keep-whole | One protocol concern inside the 200–500 aim band; the drift block shares private helpers, so a split would duplicate or export them. | 366 | 2026-12-02 |
 | scripts/issue-capture-content.spec.test.mjs | keep-whole | One flat specification oracle for one protocol document; no independently changing parts; a split would duplicate the helper block and widen registration across three files. | 674 | 2026-12-02 |
 | scripts/setup-repo-content.spec.test.mjs | keep-whole | One feature oracle; any split duplicates the 97-line text-helper block or adds a shared module no sibling content spec uses. | 414 | 2026-12-01 |
