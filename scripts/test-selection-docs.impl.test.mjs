@@ -54,17 +54,18 @@ function select(changed, gate = "task") {
 
 describe("pilot map layout", () => {
   it("ships policy, shared, and domain fragments", () => {
-    for (const name of ["policy.json", "shared.json", "bin.json", "plugin.json", "scripts.json", "discovery-ui.json", "content.json"]) {
+    for (const name of ["policy.json", "shared.json", "bin.json", "plugin.json", "scripts.json", "content.json"]) {
       assert.ok(existsSync(join(ROOT, "codeops/test-map", name)), name)
     }
+    assert.ok(!existsSync(join(ROOT, "codeops/test-map", "discovery-ui.json")), "discovery-ui.json")
     assert.deepEqual(pilot().map.fragments, [
       "shared.json",
       "bin.json",
       "content.json",
-      "discovery-ui.json",
       "plugin.json",
       "scripts.json",
     ])
+    assert.ok(!pilot().map.groups.some((group) => group.id === "discovery.ui"))
   })
 
   it("gives every group a task tier and an acceptance record", () => {
@@ -89,17 +90,15 @@ describe("pilot selection", () => {
     assert.deepEqual(result.selected.map((entry) => entry.id), ["scripts.tooling"])
   })
 
-  it("widens a plugin change to the dependent UI", () => {
-    const result = select(["plugin/index.ts"])
+  it("widens a bin change to the dependent plugin runtime", () => {
+    const result = select(["bin/lib/tmp-hygiene.mjs"])
     const ids = result.selected.map((entry) => entry.id)
-    assert.ok(ids.includes("plugin.runtime"))
-    assert.ok(ids.includes("discovery.ui"))
-    assert.ok(!ids.includes("scripts.tooling"))
+    assert.deepEqual(ids.sort(), ["bin.runtime", "plugin.runtime"])
   })
 
   it("selects every group at the release gate", () => {
     const result = select(["scripts/codeops_plan.py"], "release")
-    assert.equal(result.selected.length, 6)
+    assert.equal(result.selected.length, 5)
     assert.equal(result.deferred.length, 0)
   })
 

@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-02 18:05
-> **Progress**: 1/20 tasks (5%)
+> **Progress**: 2/20 tasks (10%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -46,7 +46,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Objective**: Pin the removed runtime and packaging before anything is deleted.
 
 - [x] 1.1.1 [spec-author] Write ST-1 and ST-2 with the isolated Discovery-enabled fixture — `plugin/tool-surface.spec.test.mjs` ✅ (completed: 2026-12-02 18:05; ST-1/ST-2 written; red shows the three Discovery tools)
-- [~] 1.1.2 [spec-author] Write ST-4 and ST-5 and re-pin ST-7 — `scripts/page-removal-content.spec.test.mjs`, `scripts/test-selection-docs.impl.test.mjs` ⏳ (implemented: 2026-12-02 18:05)
+- [x] 1.1.2 [spec-author] Write ST-4 and ST-5 and re-pin ST-7 — `scripts/page-removal-content.spec.test.mjs`, `scripts/test-selection-docs.impl.test.mjs` ✅ (completed: 2026-12-02 18:05; ST-4/ST-5 written; ST-7 re-pinned)
 - [ ] 1.1.3 Run the spec cases and record the red result — expected failures only (ST-1 shows the three Discovery tools)
 
 > Mark spec-test tasks `[spec-author]`; the session writes them inline.
