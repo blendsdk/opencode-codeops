@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02
-> **Progress**: 0/27 tasks (0%)
+> **Last Updated**: 2026-12-02 02:00
+> **Progress**: 3/27 tasks (11%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -41,7 +41,9 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 1: Capture protocol and content tests
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: `036c872f29fb033489b6fac93047dccbb2847f41`
+> **Expected modifications**: `_shared/issue-capture.md`, `scripts/issue-capture-content.spec.test.mjs`, `scripts/issue-capture-content.impl.test.mjs`, `codeops/test-map/content.json`, `codeops/file-size-decisions.md`, `skills/exec-plan/SKILL.md`, `skills/preflight/SKILL.md`, `skills/assess-file-size/SKILL.md` (one protocol-link line each), `plans/issue-capture/**`
+> **Scope mode**: strict
 > **Reasoning**: high — fingerprints, dedupe, state, security, and dashboard identity are correctness- and security-sensitive
 
 ### Step 1.1: Specification tests
@@ -49,15 +51,15 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-1 … ST-12 · 03-01
 **Objective**: Pin the protocol contract before the protocol exists.
 
-- [ ] 1.1.1 [spec-author] Write ST-1 … ST-12 — `scripts/issue-capture-content.spec.test.mjs`
-- [ ] 1.1.2 Red phase: run only that file; confirm every protocol case fails because the document is absent
+- [x] 1.1.1 [spec-author] Write ST-1 … ST-12 — `scripts/issue-capture-content.spec.test.mjs` ✅ (completed: 2026-12-02 01:59; ST-1…12 written (12 groups, 36 cases); suite loads)
+- [x] 1.1.2 Red phase: run only that file; confirm every protocol case fails because the document is absent ✅ (completed: 2026-12-02 01:59; red confirmed: 35 fail, 1 negative guard passes; protocol absent)
 
 ### Step 1.2: Implementation
 
 **Reference**: 03-01 · AR #1, #2, #3, #4, #5, #6, #7, #8, #9, #13, #14, #19, #20
 **Objective**: The shared protocol and its test-map registration.
 
-- [ ] 1.2.1 Write `_shared/issue-capture.md` — capture gate, candidate model, qualification, hand-off template with FR-5 priority labels and FR-7 repository templates, fingerprints, dedupe with FR-13 close and the regression chain, batch, auto-create, dashboard marker/label, security (row-less), summaries, state table (03-01)
+- [x] 1.2.1 Write `_shared/issue-capture.md` — capture gate, candidate model, qualification, hand-off template with FR-5 priority labels and FR-7 repository templates, fingerprints, dedupe with FR-13 close and the regression chain, batch, auto-create, dashboard marker/label, security (row-less), summaries, state table (03-01) ✅ (completed: 2026-12-02 02:00; protocol + 3 link lines; 36/36 spec cases pass)
 - [ ] 1.2.2 Register the spec content test in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
 - [ ] 1.2.3 Green phase: ST-1 … ST-12 pass (run the spec file directly if the impl file is not registered yet)
 
@@ -82,6 +84,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 ## Phase 2: Exec-plan integration
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Expected modifications**: `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `scripts/issue-capture-content.spec.test.mjs`, `scripts/issue-capture-content.impl.test.mjs`, `.opencode/skills/**` (installer refresh), `codeops/file-size-decisions.md`, `plans/issue-capture/**`
+> **Scope mode**: strict
 > **Reasoning**: medium — the capture points, ledger, and commit-mode timing on finished protocols
 
 ### Step 2.1: Specification tests
@@ -118,6 +122,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 ## Phase 3: Preflight and split integration
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Expected modifications**: `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`, `skills/assess-file-size/SKILL.md`, `scripts/issue-capture-content.spec.test.mjs`, `scripts/issue-capture-content.impl.test.mjs`, `.opencode/skills/**` (installer refresh), `codeops/file-size-decisions.md`, `plans/issue-capture/**`
+> **Scope mode**: strict
 > **Reasoning**: medium — two capture points on existing skill text
 
 ### Step 3.1: Specification tests
@@ -154,6 +160,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 ## Phase 4: Adapter composition and release note
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Expected modifications**: `scripts/codeops_repo.spec.test.mjs`, `CHANGELOG.md`, `codeops/file-size-decisions.md`, `plans/issue-capture/**`
+> **Scope mode**: strict
 > **Reasoning**: medium — composition tests on the existing harness and a release note
 
 ### Step 4.1: Adapter composition tests
@@ -186,6 +194,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 ## Phase 5: Acceptance
 
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Expected modifications**: `plans/issue-capture/**`, `codeops/file-size-decisions.md`, `.opencode/skills/**` (installer refresh), `CHANGELOG.md`
+> **Scope mode**: strict
 > **Reasoning**: medium — the AC evidence table, the plan-file measurement, and the plan gate
 
 - [ ] 5.1.1 Run the RD-09 acceptance: content + adapter suites, the AC-1…AC-14 evidence table, and a manual protocol review. Include AC-1 (integration off), AC-12 (marker+label dashboard lookup, fingerprint fallback), AC-13 (no display cap; every candidate), FR-5/FR-7/FR-13 coverage, the security row-less placeholder, and the data-not-instructions rule; record the outcomes

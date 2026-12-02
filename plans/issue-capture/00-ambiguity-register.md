@@ -1,6 +1,6 @@
 # Ambiguity Register: Issue Capture During Work (RD-09)
 
-> **Status**: ✅ GATE PASSED — all 20 items resolved; the user approved bundles A–F and the technical rules on 2026-12-02. Preflight re-opened rows 4, 8, 12, and 19 on 2026-12-02 and re-resolved them against the requirements register.
+> **Status**: ✅ GATE PASSED — all 21 items resolved (20 planning + 1 runtime delegated); the user approved bundles A–F and the technical rules on 2026-12-02. Preflight re-opened rows 4, 8, 12, and 19 on 2026-12-02 and re-resolved them against the requirements register. Row 21 was added during execution.
 > **Last Updated**: 2026-12-02
 > **Requirements register**: RD-09 decisions are owned by `requirements/00-ambiguity-register.md`
 > (AR-30, 36, 38, 49–58, 71–75, 92–95, 97–102, 106, 112, 114, 115, 119–121, 126)
@@ -28,6 +28,7 @@
 | 18 | Naming | The TODO rewrite form and a fork's reference are unspecified | A preserve TODO/FIXME + exact ref / B always `#n` / C TODO only | ✅ A: preserve the original `TODO`/`FIXME` and use the exact `issue ref` string (`owner/repo#n` on a fork, `#n` otherwise) | ✅ Resolved |
 | 19 | Non-functional | The RD's “one listing and one search per batch” is not achievable per candidate | A correct the budget + cap the batch / B leave it / C script change | ✅ **A, revised by preflight PF-009 (2026-12-02)**: `find`/`search` run per candidate in lookup rounds of at most 20 candidate identities; **there is no display cap — every candidate appears**, grouped by area; a rate-limit stop leaves the rest pending; the RD wording is corrected in the protocol | ✅ Resolved |
 | 20 | Testability | Security acceptance does not cover the highest-risk paths | A add ST cases / B script guards / C residual risk | ✅ A: ST cases cover private security filing, unknown visibility, temp cleanup (including the crash residue), the absence of a `SECURITY.md`/advisory fallback, the trust guard, and exit 4, alongside the RD-09 ACs | ✅ Resolved |
+| 21 | Technical (runtime) | ST-1 and the Phase 1 implementation test require links in the three skills, but the plan edits those skills in Phases 2–3; Phase 1 cannot pass its own green phase as written | A split the link assertions across phases / B add the three one-line protocol links in Phase 1 and append cross-file assertions with their owning phase / C edit all three skills fully in Phase 1 | ✅ B (delegated by `--auto-design`) — one protocol-link line in each skill during Phase 1; the substantive skill sections still land in Phases 2–3; cross-file implementation assertions are appended with the phase that implements them; no existing assertion is weakened | ✅ Resolved |
 
 ## Coverage Map
 
@@ -60,3 +61,20 @@
 **Row 19 (batch size).** There is no display cap: every candidate appears. Fingerprint/near-title lookups run in rounds of at most 20 candidate identities; a rate-limit stop leaves the rest pending. This aligns with requirements AR #112's "no cap" and RD-09 AC-13.
 
 **Row 14 (summaries).** The phase-end batch report is the immediate report; the plan-end summary is the exec-plan plan-end summary; the session summary uses the existing template. Example: `Issues: created #12, #15; commented #9; skipped 2; previously declined #7; held privately 1; failed 0; deferred 0`.
+
+**Row 21 (runtime test sequencing).** ST-1 asks for the three skill links, and the Phase 1 implementation test asks for cross-file drift, but the plan edits `skills/exec-plan/*` in Phase 2 and `skills/preflight/*` plus `skills/assess-file-size/*` in Phase 3. Adding cross-phase assertions in Phase 1 would make its green phase impossible. The smallest correction is a one-line protocol link in each skill during Phase 1; each later phase appends the cross-file assertions for the files it edits. The test oracle is only extended, never relaxed.
+
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: implementation sequencing and testing strategy inside the confirmed plan; no product behavior, scope, or acceptance-criteria change
+Objective: keep specification-first ordering and a green phase gate without pulling later implementation forward
+Decision: add one protocol-link line to each of the three skills in Phase 1; append cross-file spec/impl assertions in the phase that owns the edit
+Evidence: 07 ST-1 names the three links; tasks 2.2.1 and 3.2.1 own the skill edits; task 1.2.3 requires ST-1…12 green
+Rejected alternatives: splitting the link assertions across phases without adding the links (delays the core link test and leaves Phase 1 without ST-1); editing all three skills fully in Phase 1 (pulls later implementation forward and inflates the Phase 1 review diff)
+Strongest counterargument: the early link lines are partial skill edits outside the Phase 1 deliverable list; the later phases immediately expand them and the protocol is the correct target
+Confidence: High — the three lines change no behavior and the later sections still own the substantive wiring
+Hardening: in-context (small, reversible, local); no independent challenger required
+Policy version: 1
+Root invocation ID: ep-issue-capture-20261202-1
+Reopen triggers: a later phase finds the early link misleading, or the installer/test-map rejects the link target
+```

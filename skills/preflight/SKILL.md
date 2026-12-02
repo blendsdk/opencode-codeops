@@ -78,6 +78,10 @@ shown the hint yet, print once:
 Do not show it when the section exists with `enabled: false`; integration is then deliberately
 off, and no provider mutation runs without `repo.enabled: true`.
 
+## Issue capture
+
+The shared capture rules live in [`_shared/issue-capture.md`](../../_shared/issue-capture.md).
+
 ## Artifact reference formats
 
 | User types | What gets reviewed |

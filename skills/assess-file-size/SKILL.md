@@ -14,6 +14,10 @@ the helper measures with a reading of the file and its history, then returns `ke
 with evidence. It never splits a file, never writes a plan, and writes the verdict registry only
 through the helper's `record` command.
 
+## Issue capture
+
+The shared capture rules live in [`_shared/issue-capture.md`](../../_shared/issue-capture.md).
+
 ## Invocation modes
 
 | Mode | Started by | Records? | Next step |
