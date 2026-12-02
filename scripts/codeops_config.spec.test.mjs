@@ -382,6 +382,14 @@ describe("codeops_config.py schema contract", () => {
     assert.deepEqual(envelope(result).errors, [])
   })
 
+  it("RD-12 ST-3 — rejects the removed discovery key and leaves the file unchanged", () => {
+    const repo = gitRepo({ config: configSection({ discovery: { enabled: true } }) })
+    const before = configText(repo)
+    const value = invalid(repo)
+    assert.ok(value.errors.includes("/discovery: unknown property"), String(value.errors))
+    assert.equal(configText(repo), before)
+  })
+
   it("ST-4 — requires every label kind and enforces the length boundary", () => {
     const missing = invalidWith((config) => {
       delete config.repo.labels.bug
@@ -475,7 +483,6 @@ describe("codeops_config.py write-repo", () => {
       artifacts: { layout: "flat", root: "." },
       quality: { independentReview: true },
       routing: { maxConcurrentAgents: 2 },
-      discovery: { enabled: false },
       metrics: { enabled: false },
       repo: repoSection({ pinDashboard: false }),
     }
@@ -622,7 +629,7 @@ describe("codeops_config.py write-config", () => {
     const repo = gitRepo({ config: configSection(), marker: true })
     chmodSync(join(repo, "codeops", "codeops.json"), 0o640)
     const next = configSection({
-      discovery: { enabled: true },
+      metrics: { enabled: true },
       repo: repoSection({ enabled: false }),
     })
     const result = run(repo, ["write-config", "--root", ".", "--payload", payloadFile(next)])
@@ -645,7 +652,7 @@ describe("codeops_config.py write-config", () => {
   it("ST-15 — --create refuses an existing config and an invalid existing file is preserved", () => {
     const repo = gitRepo({ config: configSection(), marker: true })
     const original = configText(repo)
-    const fresh = payloadFile(configSection({ discovery: { enabled: true } }))
+    const fresh = payloadFile(configSection({ metrics: { enabled: true } }))
     const create = run(repo, ["write-config", "--root", ".", "--payload", fresh, "--create"])
     assert.equal(create.status, 1)
     assert.match(envelope(create).errors.join(" "), /exists/)
