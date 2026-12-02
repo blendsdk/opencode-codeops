@@ -590,6 +590,35 @@ export function commentFixture(overrides = {}) {
   }
 }
 
+/** Build the repository metadata that carries a readable default branch. */
+export function repositoryFixture(overrides = {}) {
+  return {
+    default_branch: "main",
+    visibility: "private",
+    permissions: { pull: true, push: true, triage: true },
+    ...overrides,
+  }
+}
+
+/** Build one merged pull request that targets the issue repository. */
+export function pullRequestFixture(overrides = {}) {
+  return {
+    number: 42,
+    state: "closed",
+    merged: true,
+    merged_at: "2026-11-20T10:00:00Z",
+    merge_commit_sha: "9a2b3c4",
+    base: { ref: "main", repo: { full_name: "org/proj" } },
+    head: { sha: "4f1c2a9", ref: "feat/cache", repo: { full_name: "org/proj" } },
+    ...overrides,
+  }
+}
+
+/** Build a successful compare response for one commit and default branch. */
+export function compareFixture(status, behindBy) {
+  return ok({ status, behind_by: behindBy })
+}
+
 /** Build one workflow-run object. */
 export function runFixture({
   id,

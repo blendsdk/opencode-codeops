@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 11:15
-> **Progress**: 0/55 tasks (0%)
+> **Last Updated**: 2026-12-02 13:17
+> **Progress**: 13/56 tasks (23%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -59,9 +59,9 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-01](03-01-adapter-read-extensions.md) §Implementation Details · AR-6, AR-7, AR-8, AR-25, AR-28, AR-29
 **Objective**: Pin the overview fields/filters, relations, unlink, and close-check before code.
 
-- [ ] 1.1.1 [spec-author] Create `scripts/codeops_repo_overview.spec.test.mjs` from ST-1…ST-5 — `scripts/codeops_repo_overview.spec.test.mjs`
-- [ ] 1.1.2 [spec-author] Create `scripts/codeops_repo_close.spec.test.mjs` from ST-6…ST-14 — `scripts/codeops_repo_close.spec.test.mjs`
-- [ ] 1.1.3 Run both spec files and record the expected red failures — no implementation yet
+- [x] 1.1.1 [spec-author] Create `scripts/codeops_repo_overview.spec.test.mjs` from ST-1…ST-5 — `scripts/codeops_repo_overview.spec.test.mjs` ✅ (completed: 2026-12-02 12:19; 8 tests, 4 red)
+- [x] 1.1.2 [spec-author] Create `scripts/codeops_repo_close.spec.test.mjs` from ST-6…ST-14 — `scripts/codeops_repo_close.spec.test.mjs` ✅ (completed: 2026-12-02 12:19; 17 tests, 16 red)
+- [x] 1.1.3 Run both spec files and record the expected red failures — no implementation yet ✅ (completed: 2026-12-02 12:32)
 
 **Deliverables**:
 - Spec cases for the adapter read/close extensions
@@ -77,12 +77,12 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-01](03-01-adapter-read-extensions.md) §New Functions
 **Objective**: Implement the adapter extensions and close proof.
 
-- [ ] 1.2.1 Extend `map_issue` and `issue list` with assignee/milestone/type/sub-issues and the assignee/author/milestone/search filters — `scripts/codeops_repo.py`
-- [ ] 1.2.2 Extend `issue get` with parent/sub-issue and native dependency relations — `scripts/codeops_repo.py`
-- [ ] 1.2.3 Add `issue unlink` and the DELETE/`--remove-sub-issue` allowlist — `scripts/codeops_repo.py`
-- [ ] 1.2.4 Add `close-check` with PR resolution, containment, and issue-repository checks — `scripts/codeops_repo.py`
-- [ ] 1.2.5 Preserve the actual reason for an already-closed issue — `scripts/codeops_repo.py`
-- [ ] 1.2.6 Run the spec files and verify green — no test editing
+- [x] 1.2.1 Extend `map_issue` and `issue list` with assignee/milestone/type/sub-issues and the assignee/author/milestone/search filters — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.2.2 Extend `issue get` with parent/sub-issue and native dependency relations — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.2.3 Add `issue unlink` and the DELETE/`--remove-sub-issue` allowlist — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.2.4 Add `close-check` with PR resolution, containment, and issue-repository checks — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.2.5 Preserve the actual reason for an already-closed issue — `scripts/codeops_repo.py` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.2.6 Run the spec files and verify green — no test editing ✅ (completed: 2026-12-02 12:32)
 
 **Deliverables**:
 - Adapter commands and allowlist entries
@@ -94,9 +94,10 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ### Step 1.3: Implementation Tests and Hardening
 
-- [ ] 1.3.1 Create `scripts/codeops_repo_overview.impl.test.mjs` and `scripts/codeops_repo_close.impl.test.mjs` for edges/allowlist/fallbacks — both impl files
-- [ ] 1.3.2 Update `scripts/codeops_repo_fixtures.mjs` and the existing exact-shape issue cases — `scripts/codeops_repo_fixtures.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`
-- [ ] 1.3.3 Run the phase gate and record the result — no code changes
+- [x] 1.3.1 Create `scripts/codeops_repo_overview.impl.test.mjs` and `scripts/codeops_repo_close.impl.test.mjs` for edges/allowlist/fallbacks — both impl files ✅ (completed: 2026-12-02 12:32; impl suites 13 green)
+- [x] 1.3.2 Update `scripts/codeops_repo_fixtures.mjs` and the existing exact-shape issue cases — `scripts/codeops_repo_fixtures.mjs`, `scripts/codeops_repo_issues.spec.test.mjs` ✅ (completed: 2026-12-02 12:32)
+- [x] 1.3.4 Resolve file-size verdict for scripts/codeops_repo.py — reserved user decision ✅ (completed: 2026-12-02 13:17; declined; keep-whole recorded)
+- [x] 1.3.3 Run the phase gate and record the result — no code changes ✅ (completed: 2026-12-02 13:17; phase gate PASS)
 
 **Deliverables**:
 - Impl tests and fixture coverage

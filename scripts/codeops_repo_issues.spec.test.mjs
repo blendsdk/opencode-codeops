@@ -528,7 +528,8 @@ describe("issue mutations", () => {
     const result = run(fixture, bin, [
       "issue", "close", "7", "--reason", "duplicate", "--duplicate-of", "3",
     ]).json().result
-    assert.equal(result.changed, true)
+    assert.equal(result.changed, false)
+    assert.equal(result.comment.posted, true)
     assert.equal(bin.ghLog().some((entry) => entry.key === "issue close"), false)
     const comment = bin.ghLog().find((entry) => entry.key === "issue comment")
     assert.match(comment.bodyFile, /Duplicate of #3/)

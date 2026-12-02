@@ -138,6 +138,9 @@ API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/comments$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/labels$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/sub_issues$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/parent$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/dependencies/(?:blocked_by|blocking)$")),
+    ("DELETE", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+/sub_issue$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/labels$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/rules/branches/[^/]+$")),
@@ -151,6 +154,9 @@ API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/status$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/pulls$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/commits/[^/]+/branches-where-head$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/compare/[A-Za-z0-9._/-]+\.\.\.[A-Za-z0-9._/-]+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/pulls$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/pulls/\d+$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/security-advisories$")),
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/security-advisories$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/contents/(?:\.github\/)?SECURITY\.md$")),
@@ -1272,8 +1278,93 @@ def require_capture(context: Context) -> None:
         )
 
 
+def _map_milestone(raw: Any) -> Optional[Dict[str, Any]]:
+    """Map a provider milestone object into the neutral shape, or ``None``.
+
+    The provider sends either an object with a numeric id and a title or
+    ``null``. A partial object is treated as unavailable rather than producing
+    a half-filled milestone the caller cannot reason about.
+    """
+    if not isinstance(raw, dict):
+        return None
+    number = raw.get("number")
+    title = raw.get("title")
+    if isinstance(number, bool) or not isinstance(number, int):
+        return None
+    if not isinstance(title, str):
+        return None
+    return {"number": number, "title": title}
+
+
+def _map_issue_type(raw: Any) -> Optional[str]:
+    """Return the provider's native issue type name, or ``None``.
+
+    GitHub reports the native type as an object with a ``name`` field. A plain
+    string is accepted too so a provider that flattens the field still maps
+    cleanly.
+    """
+    if isinstance(raw, dict):
+        name = raw.get("name")
+        return name if isinstance(name, str) and name else None
+    if isinstance(raw, str) and raw:
+        return raw
+    return None
+
+
+def _map_sub_issues(raw: Any) -> Optional[Dict[str, int]]:
+    """Map the provider's sub-issue summary, or ``None`` when it is absent.
+
+    A missing summary means the provider did not expose the relation; it does
+    not mean the issue has no children.
+    """
+    if not isinstance(raw, dict):
+        return None
+    total = raw.get("total")
+    completed = raw.get("completed")
+    if isinstance(total, bool) or not isinstance(total, int):
+        return None
+    if isinstance(completed, bool) or not isinstance(completed, int):
+        return None
+    return {"total": total, "completed": completed}
+
+
+def _map_relation_items(
+    context: Context, name: str, number: int, raw: Any
+) -> Optional[List[Dict[str, Any]]]:
+    """Map one relation listing to ``[{number, title}]``, or ``None``.
+
+    ``None`` is reserved for "the provider did not expose this relation" so the
+    caller never confuses unavailable data with an empty relation. A listing
+    that contains an entry the adapter cannot read is treated as unavailable,
+    with a warning, rather than silently dropping part of the relation.
+    """
+    if not isinstance(raw, list):
+        return None
+    items: List[Dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            context.warnings.append(
+                f"the {name} relation for issue {number} contains a malformed entry"
+            )
+            return None
+        item_number = item.get("number")
+        if isinstance(item_number, bool) or not isinstance(item_number, int):
+            context.warnings.append(
+                f"the {name} relation for issue {number} contains a malformed entry"
+            )
+            return None
+        items.append({"number": item_number, "title": item.get("title") or ""})
+    return items
+
+
 def map_issue(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Map a provider issue object to the neutral issue shape."""
+    """Map a provider issue object to the neutral issue shape.
+
+    The projection is additive: every key that consumers already rely on keeps
+    its meaning, and the newer overview fields are present on every issue. The
+    relation fields default to ``None`` because a list response does not carry
+    them; a detail read fills them from the dedicated endpoints.
+    """
     body = raw.get("body") or ""
     association = raw.get("author_association") or "NONE"
     labels = []
@@ -1282,6 +1373,11 @@ def map_issue(raw: Dict[str, Any]) -> Dict[str, Any]:
             labels.append(label.get("name", ""))
         elif isinstance(label, str):
             labels.append(label)
+    assignees = [
+        item.get("login", "")
+        for item in raw.get("assignees") or []
+        if isinstance(item, dict) and item.get("login")
+    ]
     return {
         "number": raw.get("number"),
         "state": raw.get("state"),
@@ -1295,6 +1391,13 @@ def map_issue(raw: Dict[str, Any]) -> Dict[str, Any]:
         "url": raw.get("html_url") or "",
         "createdAt": raw.get("created_at") or "",
         "updatedAt": raw.get("updated_at") or "",
+        "assignees": assignees,
+        "milestone": _map_milestone(raw.get("milestone")),
+        "type": _map_issue_type(raw.get("type")),
+        "subIssues": _map_sub_issues(raw.get("sub_issues_summary")),
+        "parent": None,
+        "blockedBy": None,
+        "blocking": None,
     }
 
 
@@ -1379,10 +1482,15 @@ def list_issues(
     page: Optional[int] = None,
     cap: int = DEFAULT_LIST_CAP,
     scan_all: bool = False,
+    assignee: Optional[str] = None,
+    author: Optional[str] = None,
+    milestone: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     """Read issues through the REST listing, filtering pull requests.
 
-    Returns the neutral issue objects and whether the result was clipped.
+    Assignee, author, and milestone are provider query parameters; they narrow
+    the listing before the local cap is applied. Returns the neutral issue
+    objects and whether the result was clipped.
     """
     runner = Runner(context.settings, context)
     collected: List[Dict[str, Any]] = []
@@ -1399,6 +1507,12 @@ def list_issues(
         }
         if labels:
             params["labels"] = ",".join(labels)
+        if assignee:
+            params["assignee"] = assignee
+        if author:
+            params["creator"] = author
+        if milestone:
+            params["milestone"] = milestone
         raw = runner.api("GET", f"/repos/{context.issue_repository}/issues", params=params)
         if not isinstance(raw, list):
             raise RepoError("cli-error", "malformed issue listing")
@@ -1776,14 +1890,79 @@ def command_issue_ref(context: Context, number: int) -> Dict[str, Any]:
     return {"ref": f"#{number}"}
 
 
-def command_issue_get(context: Context, number: int, full: bool) -> Dict[str, Any]:
-    """Read one issue and its comments."""
+def _read_relation(
+    context: Context, number: int, name: str, *, absent_means_none: bool = False
+) -> Optional[Any]:
+    """Read one native relation endpoint, reporting an unavailable relation.
+
+    A provider that does not implement the relation endpoints answers 403/404;
+    the caller receives ``None`` plus a warning and falls back to the other
+    relation sources instead of treating the relation as empty.
+
+    ``absent_means_none`` marks a relation where a 404 is the provider's normal
+    "there is no such relation" answer, such as a missing parent issue. That
+    case returns ``None`` without a warning so an ordinary issue does not look
+    degraded.
+    """
     runner = Runner(context.settings, context)
+    try:
+        return runner.api(
+            "GET", f"/repos/{context.issue_repository}/issues/{number}/{name}"
+        )
+    except RepoError as error:
+        if absent_means_none and error.code == "not-found":
+            return None
+        context.warnings.append(
+            f"the {name} relation is not available for issue {number} ({error.code})"
+        )
+        return None
+
+
+def command_issue_get(context: Context, number: int, full: bool) -> Dict[str, Any]:
+    """Read one issue with its comments and native relations.
+
+    The issue body stays complete here; only the listing slices bodies. The
+    parent, blocked-by, and blocking relations come from their dedicated
+    endpoints so an absent relation is distinguishable from an unreadable one.
+    """
     raw = _issue_by_number(context, number)
     issue = map_issue(raw)
+    parent_raw = _read_relation(context, number, "parent", absent_means_none=True)
+    if isinstance(parent_raw, dict):
+        parent_number = parent_raw.get("number")
+        if isinstance(parent_number, int) and not isinstance(parent_number, bool):
+            issue["parent"] = {
+                "number": parent_number,
+                "title": parent_raw.get("title") or "",
+            }
+        else:
+            context.warnings.append(
+                f"the parent relation for issue {number} contains a malformed entry"
+            )
+    elif parent_raw is not None:
+        context.warnings.append(
+            f"the parent relation for issue {number} is malformed"
+        )
+    blocked_raw = _read_relation(context, number, "dependencies/blocked_by")
+    if blocked_raw is not None:
+        issue["blockedBy"] = _map_relation_items(
+            context, "blocked_by", number, blocked_raw
+        )
+    blocking_raw = _read_relation(context, number, "dependencies/blocking")
+    if blocking_raw is not None:
+        issue["blocking"] = _map_relation_items(
+            context, "blocking", number, blocking_raw
+        )
     comment_cap = FULL_COMMENT_CAP if full else DEFAULT_COMMENT_CAP
     comments = _all_comments(context, number, cap=comment_cap)
     return {"issue": issue, "comments": comments, "truncated": len(comments) >= comment_cap}
+
+
+def _matches_search(item: Dict[str, Any], needle: str, root: Path) -> bool:
+    """Tell whether one issue's normalized title or body contains the search text."""
+    title, _ = scrub_text(item.get("title") or "", root)
+    body, _ = scrub_text(item.get("body") or "", root)
+    return needle in normalize_title(title) or needle in normalize_title(body)
 
 
 def command_issue_list(
@@ -1793,13 +1972,40 @@ def command_issue_list(
     state: str,
     page: Optional[int],
     full: bool,
+    assignee: Optional[str] = None,
+    author: Optional[str] = None,
+    milestone: Optional[str] = None,
+    search_text: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """List issues with the published display caps."""
+    """List issues with the published display caps.
+
+    ``--search`` runs locally over the normalized title and body so the
+    provider-neutral behavior does not depend on a provider search syntax. The
+    result keeps the same cap and truncation disclosure as an unfiltered list.
+    """
     cap = FULL_LIST_CAP if full else DEFAULT_LIST_CAP
     body_limit = FULL_BODY_SLICE if full else DEFAULT_BODY_SLICE
     items, truncated = list_issues(
-        context, labels=labels, state=state, page=page, cap=cap, scan_all=False
+        context,
+        labels=labels,
+        state=state,
+        page=page,
+        cap=cap,
+        scan_all=False,
+        assignee=assignee,
+        author=author,
+        milestone=milestone,
     )
+    if search_text is not None:
+        scrubbed, _ = scrub_text(search_text, context.settings.root)
+        needle = normalize_title(scrubbed)
+        if len(needle) < 2:
+            raise RepoError(
+                "invalid-input", "search text must contain at least two letters or digits"
+            )
+        items = [
+            item for item in items if _matches_search(item, needle, context.settings.root)
+        ]
     for item in items:
         if len(item.get("body") or "") > body_limit:
             item["body"] = item["body"][:body_limit]
@@ -2070,10 +2276,9 @@ def _all_comments(context: Context, number: int, cap: int) -> List[Dict[str, Any
     return comments[:cap]
 
 
-def command_issue_link(context: Context, parent: int, child: int) -> Dict[str, Any]:
-    """Link a child issue under a parent and reconcile an existing link."""
+def _sub_issue_items(context: Context, parent: int) -> List[Dict[str, Any]]:
+    """Return the parent's linked sub-issues, paging up to the page ceiling."""
     runner = Runner(context.settings, context)
-    raw = _issue_by_number(context, parent)
     linked: List[Dict[str, Any]] = []
     page = 1
     while page <= 10:
@@ -2088,10 +2293,55 @@ def command_issue_link(context: Context, parent: int, child: int) -> Dict[str, A
         if len(batch) < PER_PAGE:
             break
         page += 1
-    numbers = {item.get("number") for item in linked}
+    return linked
+
+
+def command_issue_link(context: Context, parent: int, child: int) -> Dict[str, Any]:
+    """Link a child issue under a parent and reconcile an existing link."""
+    runner = Runner(context.settings, context)
+    raw = _issue_by_number(context, parent)
+    numbers = {item.get("number") for item in _sub_issue_items(context, parent)}
     if child in numbers:
         return {"issue": _issue_state(raw), "changed": False}
     runner.gh(["issue", "edit", str(parent), "--add-sub-issue", str(child)], mutation=True)
+    return {"issue": _issue_state(raw), "changed": True}
+
+
+def command_issue_unlink(context: Context, parent: int, child: int) -> Dict[str, Any]:
+    """Remove one sub-issue link, treating an absent link as a no-op.
+
+    The CLI removal is preferred because it also updates the parent's task list.
+    Older clients lack the flag, so a failure falls back to the REST endpoint
+    with the child's database id; the link is resolved from the parent's listing
+    first so the fallback needs no extra read when the id is present.
+    """
+    raw = _issue_by_number(context, parent)
+    linked = _sub_issue_items(context, parent)
+    match = next((item for item in linked if item.get("number") == child), None)
+    if match is None:
+        return {"issue": _issue_state(raw), "changed": False}
+    runner = Runner(context.settings, context)
+    try:
+        runner.gh(["issue", "edit", str(parent), "--remove-sub-issue", str(child)], mutation=True)
+    except RepoError as error:
+        # An unknown mutation outcome must be re-read, never retried with a
+        # second removal path: the first call may already have unlinked the child.
+        if error.code == "timeout-unknown":
+            raise
+        child_id = match.get("id")
+        if not isinstance(child_id, int) or isinstance(child_id, bool):
+            try:
+                child_id = _issue_by_number(context, child).get("id")
+            except RepoError:
+                child_id = None
+        if not isinstance(child_id, int) or isinstance(child_id, bool):
+            raise error
+        runner.api(
+            "DELETE",
+            f"/repos/{context.issue_repository}/issues/{parent}/sub_issue",
+            body={"sub_issue_id": child_id},
+            mutation=True,
+        )
     return {"issue": _issue_state(raw), "changed": True}
 
 
@@ -2123,21 +2373,28 @@ def command_issue_close(
         duplicate_line = f"Duplicate of #{duplicate_of}"
         comment = f"{comment}\n\n{duplicate_line}" if comment else duplicate_line
     if raw.get("state") == "closed":
-        changed = _ensure_comment(context, number, comment) if comment else False
-        closed = dict(raw)
-        closed["state_reason"] = CLOSE_STATE_REASONS[reason]
-        return {"issue": _issue_state(closed), "changed": changed}
+        # The issue is already closed: keep its actual reason. A comment is a
+        # separate outcome and must never make the issue state look changed.
+        posted = _ensure_comment(context, number, comment) if comment else False
+        return {
+            "issue": _issue_state(raw),
+            "changed": False,
+            "comment": {"posted": posted} if comment else None,
+        }
     runner = Runner(context.settings, context)
     args = ["issue", "close", str(number), "--reason", CLOSE_REASONS[reason]]
     if duplicate_of is not None:
         args.extend(["--duplicate-of", str(duplicate_of)])
     runner.gh(args, mutation=True)
-    if comment:
-        _ensure_comment(context, number, comment)
+    posted = _ensure_comment(context, number, comment) if comment else False
     closed = dict(raw)
     closed["state"] = "closed"
     closed["state_reason"] = CLOSE_STATE_REASONS[reason]
-    return {"issue": _issue_state(closed), "changed": True}
+    return {
+        "issue": _issue_state(closed),
+        "changed": True,
+        "comment": {"posted": posted} if comment else None,
+    }
 
 
 def command_issue_reopen(context: Context, number: int) -> Dict[str, Any]:
@@ -2389,6 +2646,17 @@ def _validate_ref(value: str, label: str) -> str:
     return value
 
 
+def _validate_commit(value: str) -> str:
+    """Validate a hexadecimal commit id before it reaches the close proof.
+
+    A branch name is not a commit: accepting one would let a compare of the
+    branch against itself look contained with no change at all.
+    """
+    if not re.fullmatch(r"[0-9a-fA-F]{7,64}", value or ""):
+        raise RepoError("invalid-input", "commit is not a hexadecimal commit id")
+    return value
+
+
 def _fetch_runs(
     context: Context,
     commit: Optional[str],
@@ -2489,6 +2757,16 @@ def _required_set(
         codes = ", ".join(sorted({error.code for error in failures})) or "unreadable"
         warnings.append(
             f"branch rules are not readable ({codes}); every triggered run is treated as required"
+        )
+        return "unknown", []
+    # A source that failed for any reason other than "not configured" could
+    # hide required contexts. Even a partial context list is then untrustworthy,
+    # so the required set is unknown and the proof fails closed.
+    blocking = [error for error in failures if error.code != "not-found"]
+    if blocking:
+        codes = ", ".join(sorted({error.code for error in blocking}))
+        warnings.append(
+            f"branch rules are only partly readable ({codes}); the required checks are unknown"
         )
         return "unknown", []
     contexts: List[str] = []
@@ -2680,10 +2958,25 @@ def _aggregate_state(runs: List[Dict[str, Any]]) -> str:
 
 
 def _pipeline_status(
-    context: Context, commit: str, warnings: List[str]
+    context: Context, commit: str, warnings: List[str], branch: Optional[str] = None
 ) -> Dict[str, Any]:
-    """Build the required-check status for one commit."""
-    branch = _resolve_branch(context, commit, warnings)
+    """Build the required-check status for one commit.
+
+    Args:
+        context: Detected provider context.
+        commit: The commit whose checks are aggregated.
+        warnings: Collected warnings; the function appends rather than raises.
+        branch: The branch whose required-check rules govern the commit. When
+            omitted, the branch is derived from the commit's pull requests and
+            branch heads, as the pipeline commands do.
+
+    Returns:
+        The runs, the required mode, the aggregate state, and the truncation
+        flag. The mode and state stay conservative: an unreadable rule set is
+        ``unknown`` and a missing run is ``none``.
+    """
+    if branch is None:
+        branch = _resolve_branch(context, commit, warnings)
     required, contexts = _required_set(context, branch, warnings)
     workflow_runs, truncated = _fetch_runs(context, commit, None, cap=DEFAULT_LIST_CAP)
     runs = [_map_run_status(item, warnings) for item in workflow_runs]
@@ -2798,6 +3091,292 @@ def command_pipeline_watch(context: Context, commit: str, timeout_minutes: int) 
             TEST_POLL_SECONDS if context.settings.test_clock else WATCH_POLL_SECONDS
         )
         time.sleep(min(interval, remaining))
+
+
+def _issue_default_branch(context: Context, warnings: List[str]) -> Optional[str]:
+    """Read the issue repository's default branch.
+
+    The close proof must use the repository that owns the issue, not the push
+    fork's default branch. An unreadable response is reported and never guessed.
+    """
+    runner = Runner(context.settings, context)
+    try:
+        raw = runner.api("GET", f"/repos/{context.issue_repository}")
+    except RepoError as error:
+        warnings.append(
+            f"the issue repository default branch is not readable ({error.code})"
+        )
+        return None
+    if not isinstance(raw, dict):
+        warnings.append("the issue repository response is malformed")
+        return None
+    branch = raw.get("default_branch")
+    if not isinstance(branch, str) or not branch:
+        warnings.append("the issue repository did not report a default branch")
+        return None
+    return branch
+
+
+def _pull_targets_issue_repository(context: Context, raw: Dict[str, Any]) -> bool:
+    """Tell whether a pull request's base belongs to the issue repository.
+
+    A pull request from a fork still targets the issue repository. A pull
+    request whose base names a different repository is not proof for this issue.
+    """
+    repository = ((raw.get("base") or {}).get("repo") or {}).get("full_name")
+    return repository in (None, context.issue_repository)
+
+
+def _pull_head_commit(raw: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Return the head commit of a pull request payload, or ``None``."""
+    if not isinstance(raw, dict):
+        return None
+    head = raw.get("head") or {}
+    value = head.get("sha")
+    return value if isinstance(value, str) and value else None
+
+
+def _map_pull_request(context: Context, raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Map a provider pull request into the close-proof shape.
+
+    The full pull-request resource has a ``merged`` boolean, but the smaller
+    association shape used by commit and branch listings does not. A non-null
+    ``merged_at`` is the portable merged signal, so both shapes are accepted.
+    """
+    base = raw.get("base") or {}
+    repository = (base.get("repo") or {}).get("full_name")
+    merged_at = raw.get("merged_at")
+    return {
+        "number": raw.get("number"),
+        "repository": repository or context.issue_repository,
+        "state": raw.get("state"),
+        "merged": bool(raw.get("merged")) or bool(merged_at),
+        "mergedAt": merged_at or "",
+        "mergeCommit": raw.get("merge_commit_sha") or "",
+        "baseRef": base.get("ref") or "",
+    }
+
+
+def _is_merged(raw: Dict[str, Any]) -> bool:
+    """Tell whether a pull-request payload is merged, across both provider shapes."""
+    return bool(raw.get("merged")) or bool(raw.get("merged_at"))
+
+
+def _select_pull_request(
+    context: Context, items: Iterable[Any], default_branch: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Pick the strongest usable pull request from a listing.
+
+    A merged pull request is stronger proof than an open one, so it wins
+    regardless of the provider's listing order. When a default branch is known,
+    a merged pull request that targets it outranks one that targets another
+    branch, so a release-branch merge cannot mask the valid proof.
+    """
+    usable = [
+        item
+        for item in items
+        if isinstance(item, dict) and _pull_targets_issue_repository(context, item)
+    ]
+    merged = [item for item in usable if _is_merged(item)]
+    if merged:
+        if default_branch:
+            for item in merged:
+                base = (item.get("base") or {}).get("ref")
+                if base == default_branch:
+                    return item
+        return merged[0]
+    return usable[0] if usable else None
+
+
+def _resolve_pull_request(
+    context: Context,
+    explicit: Optional[int],
+    commits: List[str],
+    branch: Optional[str],
+    default_branch: Optional[str],
+    warnings: List[str],
+) -> Optional[Dict[str, Any]]:
+    """Resolve the pull request that carries the change.
+
+    The order is explicit number, then commit association, then branch head.
+    A merged association wins over an open one because it is the stronger proof.
+    """
+    runner = Runner(context.settings, context)
+    if explicit is not None:
+        try:
+            raw = runner.api(
+                "GET", f"/repos/{context.issue_repository}/pulls/{explicit}"
+            )
+        except RepoError as error:
+            warnings.append(f"pull request {explicit} is not readable ({error.code})")
+            return None
+        if isinstance(raw, dict) and _pull_targets_issue_repository(context, raw):
+            return raw
+        warnings.append(f"pull request {explicit} does not target the issue repository")
+        return None
+    associations: List[Any] = []
+    for commit in commits:
+        try:
+            pulls = runner.api(
+                "GET", f"/repos/{context.issue_repository}/commits/{commit}/pulls"
+            )
+        except RepoError:
+            continue
+        associations.extend(pulls or [])
+    chosen = _select_pull_request(context, associations, default_branch)
+    if chosen is not None:
+        return chosen
+    if branch:
+        owner_source = context.push_repository or context.issue_repository or ""
+        owner = owner_source.split("/", 1)[0]
+        try:
+            pulls = runner.api(
+                "GET",
+                f"/repos/{context.issue_repository}/pulls",
+                params={"head": f"{owner}:{branch}", "state": "all"},
+            )
+        except RepoError:
+            pulls = []
+        return _select_pull_request(context, pulls or [], default_branch)
+    return None
+
+
+def _commit_containment(
+    context: Context, commit: str, default_branch: str, warnings: List[str]
+) -> Dict[str, Any]:
+    """Prove whether one commit is contained in the issue repository's default branch."""
+    runner = Runner(context.settings, context)
+    try:
+        raw = runner.api(
+            "GET",
+            f"/repos/{context.issue_repository}/compare/{commit}...{default_branch}",
+        )
+    except RepoError as error:
+        warnings.append(
+            f"commit {commit} containment is not readable ({error.code})"
+        )
+        return {"commit": commit, "contained": False}
+    if not isinstance(raw, dict):
+        warnings.append(f"commit {commit} containment response is malformed")
+        return {"commit": commit, "contained": False}
+    behind = raw.get("behind_by")
+    contained = (
+        raw.get("status") in ("ahead", "identical")
+        and isinstance(behind, int)
+        and not isinstance(behind, bool)
+        and behind == 0
+    )
+    return {"commit": commit, "contained": contained}
+
+
+def command_close_check(
+    context: Context,
+    number: int,
+    pull_request: Optional[int] = None,
+    commits: Optional[List[str]] = None,
+    branch: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Prove that an issue's change is merged and its required checks are green.
+
+    The proof never mutates the tracker. A squash or rebase merge is proven by
+    the merged pull request and checks on its merge commit; a direct push is
+    proven by commit containment and checks on the pushed commit. Missing proof
+    is reported as ``green: false`` with a reason, never assumed.
+    """
+    validated = [_validate_commit(item) for item in (commits or [])]
+    validated_branch = _validate_ref(branch, "branch") if branch else None
+    warnings = context.warnings
+    _issue_by_number(context, number)
+    default_branch = _issue_default_branch(context, warnings)
+    raw_pull = _resolve_pull_request(
+        context, pull_request, validated, validated_branch, default_branch, warnings
+    )
+    pull = _map_pull_request(context, raw_pull) if raw_pull else None
+    containment: List[Dict[str, Any]] = []
+    if default_branch:
+        containment = [
+            _commit_containment(context, commit, default_branch, warnings)
+            for commit in validated
+        ]
+    else:
+        containment = [{"commit": commit, "contained": False} for commit in validated]
+
+    # A merged pull request proves the change only when it merged into the
+    # issue repository's default branch; a release-branch merge is not proof.
+    merged = bool(
+        pull
+        and pull["merged"]
+        and default_branch
+        and pull["baseRef"] == default_branch
+    )
+    all_contained = bool(containment) and all(item["contained"] for item in containment)
+    proof = merged or all_contained
+
+    anchor: Optional[str] = None
+    if merged and pull is not None:
+        anchor = pull["mergeCommit"] or _pull_head_commit(raw_pull)
+    elif all_contained:
+        anchor = validated[-1]
+    elif pull is not None:
+        anchor = _pull_head_commit(raw_pull)
+
+    checks: Optional[Dict[str, Any]] = None
+    if anchor and default_branch:
+        status = _pipeline_status(context, anchor, warnings, branch=default_branch)
+        checks = {
+            "commit": anchor,
+            "required": status["required"],
+            "state": status["state"],
+            "green": status["required"] != "unknown" and status["state"] == "success",
+            "truncated": bool(status["truncated"]),
+        }
+
+    reasons: List[str] = []
+    if not default_branch:
+        reasons.append("the issue repository default branch is not readable")
+    if not proof:
+        if pull is None:
+            reasons.append("no pull request is associated with the issue or commits")
+        elif not pull["merged"]:
+            reasons.append(f"pull request {pull['number']} is not merged")
+        elif default_branch and pull["baseRef"] != default_branch:
+            reasons.append(
+                f"pull request {pull['number']} targets {pull['baseRef'] or 'an unknown branch'}, not {default_branch}"
+            )
+        if containment and not all_contained:
+            reasons.append(
+                f"the commits are not contained in {default_branch or 'the default branch'}"
+            )
+    if checks is None:
+        if anchor is None:
+            if validated:
+                reasons.append(
+                    "the required checks cannot be evaluated without a merged pull request or contained commit"
+                )
+            else:
+                reasons.append("no commit is available to evaluate the required checks")
+        elif default_branch:
+            reasons.append("the required checks could not be evaluated")
+    elif not checks["green"]:
+        if checks["required"] == "unknown":
+            reasons.append(
+                f"the required checks for {default_branch or 'the default branch'} are unknown"
+            )
+        elif checks["state"] == "none":
+            reasons.append("no required checks were reported for the commit")
+        else:
+            reasons.append(f"the required checks are {checks['state']} rather than success")
+
+    return {
+        "issue": number,
+        "repository": context.issue_repository,
+        "defaultBranch": default_branch or "",
+        "pr": pull,
+        "containment": containment,
+        "checks": checks,
+        "green": bool(default_branch) and proof and checks is not None and checks["green"],
+        "reasons": reasons,
+    }
 
 
 def _decode_log(data: bytes) -> str:
@@ -2975,6 +3554,10 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--state", choices=("open", "closed", "all"), default="all")
     listing.add_argument("--page", type=int)
     listing.add_argument("--full", action="store_true")
+    listing.add_argument("--assignee")
+    listing.add_argument("--author")
+    listing.add_argument("--milestone")
+    listing.add_argument("--search")
 
     search = issue_commands.add_parser("search", help="search issue titles")
     search.add_argument("--title", required=True)
@@ -2998,6 +3581,10 @@ def build_parser() -> argparse.ArgumentParser:
     link = issue_commands.add_parser("link", help="link a child issue to a parent")
     link.add_argument("--parent", required=True)
     link.add_argument("--child", required=True)
+
+    unlink = issue_commands.add_parser("unlink", help="remove a child issue from a parent")
+    unlink.add_argument("--parent", required=True)
+    unlink.add_argument("--child", required=True)
 
     close = issue_commands.add_parser("close", help="close an issue")
     close.add_argument("number")
@@ -3045,6 +3632,14 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline_logs.add_argument("--failed", action="store_true")
     pipeline_logs.add_argument("--full", action="store_true")
 
+    close_check = commands.add_parser(
+        "close-check", help="prove an issue can be closed after a merged, green change"
+    )
+    close_check.add_argument("--issue", required=True)
+    close_check.add_argument("--pr")
+    close_check.add_argument("--commit", action="append", default=[])
+    close_check.add_argument("--branch")
+
     scrub = commands.add_parser("scrub", help="scrub a draft payload")
     scrub.add_argument("--payload", required=True)
 
@@ -3078,7 +3673,15 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
             if page is not None and page <= 0:
                 raise RepoError("invalid-input", "--page must be a positive integer")
             return command_issue_list(
-                context, labels=args.label, state=args.state, page=page, full=args.full
+                context,
+                labels=args.label,
+                state=args.state,
+                page=page,
+                full=args.full,
+                assignee=args.assignee,
+                author=args.author,
+                milestone=args.milestone,
+                search_text=args.search,
             )
         if args.issue_command == "search":
             require_provider(context)
@@ -3109,6 +3712,13 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
                 _positive_int(args.parent, "parent issue number"),
                 _positive_int(args.child, "child issue number"),
             )
+        if args.issue_command == "unlink":
+            require_provider(context)
+            return command_issue_unlink(
+                context,
+                _positive_int(args.parent, "parent issue number"),
+                _positive_int(args.child, "child issue number"),
+            )
         if args.issue_command == "close":
             require_provider(context)
             duplicate_of = (
@@ -3134,6 +3744,15 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         if args.issue_command == "ref":
             require_provider(context)
             return command_issue_ref(context, _positive_int(args.number, "issue number"))
+    if args.command == "close-check":
+        require_provider(context)
+        return command_close_check(
+            context,
+            _positive_int(args.issue, "issue number"),
+            _positive_int(args.pr, "pull request number") if args.pr is not None else None,
+            args.commit,
+            args.branch,
+        )
     if args.command == "label":
         require_provider(context)
         if args.label_command == "list":
@@ -3170,6 +3789,12 @@ VALUE_OPTIONS = {
     "--child",
     "--reason",
     "--duplicate-of",
+    "--issue",
+    "--pr",
+    "--search",
+    "--assignee",
+    "--author",
+    "--milestone",
     "--format",
     "--host",
     "--remote",

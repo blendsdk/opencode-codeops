@@ -461,16 +461,23 @@ describe("schema subset and result shapes", () => {
     assert.equal(result.status, 0)
     const item = result.json().result.items[0]
     assert.deepEqual(Object.keys(item).sort(), [
+      "assignees",
       "author",
       "authorAssociation",
+      "blockedBy",
+      "blocking",
       "body",
       "createdAt",
       "external",
       "labels",
+      "milestone",
       "number",
+      "parent",
       "state",
       "stateReason",
+      "subIssues",
       "title",
+      "type",
       "updatedAt",
       "url",
     ])
