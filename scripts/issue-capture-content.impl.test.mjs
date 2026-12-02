@@ -406,6 +406,7 @@ describe("ST-15/ST-16 cross-file drift", () => {
         "A follow-up records `Deferred — [reason] · owner: [who] · revisit: [trigger]`",
         "A pure accepted risk records",
         "and is not a candidate",
+        "A Defer is offered as either a **Deferred** follow-up",
       ],
       REPORT,
     )

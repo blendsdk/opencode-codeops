@@ -91,7 +91,8 @@ describe("preflight adoption", () => {
       assert.ok(step.includes(needle), `the Discovery path must mention ${needle}`)
     }
     assert.match(step, /CRITICAL.*MAJOR.*MINOR.*OBSERVATION/s)
-    assert.match(step, /Defer is recorded as \*\*Accepted Risk\*\*/i)
+    assert.match(step, /A Defer is offered as either a \*\*Deferred\*\* follow-up/i)
+    assert.match(step, /or a pure \*\*Accepted Risk\*\*/i)
   })
 })
 

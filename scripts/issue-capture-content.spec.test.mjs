@@ -965,6 +965,16 @@ describe("ST-15 preflight capture", () => {
       ],
       "skills/preflight/SKILL.md",
     )
+    containsAll(
+      report(),
+      [
+        "A follow-up records `Deferred — [reason] · owner: [who] · revisit: [trigger]`",
+        "A pure accepted risk records",
+        "A Defer is offered as either a **Deferred** follow-up",
+        "or a pure **Accepted Risk**",
+      ],
+      "skills/preflight/report-format.md",
+    )
   })
 
   it("places the two sections at the report end and preserves their states on re-scan", () => {
