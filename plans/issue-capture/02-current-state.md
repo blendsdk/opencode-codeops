@@ -26,11 +26,15 @@
 - `advisory draft` requires `summary`, `description`, `severity` (low/medium/high/critical), and at
   least one vulnerability with `package{name, ecosystem}` and `vulnerable_version_range`
   (`:2245-2290`).
-- The config helper (`scripts/codeops_config.py`) owns the consent file; the RD-08 `repo` config
-  supplies labels, priority labels, pin, and the per-user auto-create opt-in.
+- The config helper (`scripts/codeops_config.py`) validates `codeops/codeops.json` and owns the
+  per-user consent file; the RD-08 `repo` config supplies labels, priority labels, and pin. The
+  per-user auto-create opt-in is **not** in `repo`; it is read with
+  `codeops_config.py consent get --host --owner --name`, and live visibility comes from
+  `codeops_repo.py detect`.
 - The exec-plan skills already have the findings ledger (`05-findings.md`), the phase-end quality
-  step, commit modes, and the session summary template
-  (`.opencode/skills/exec-plan/{execution-protocol.md,commit-modes.md}`).
+  step, commit modes, and the session summary template. The tracked sources are
+  `skills/exec-plan/execution-protocol.md` and `skills/exec-plan/commit-modes.md`; `.opencode/` is a
+  generated install copy.
 - The preflight report format already persists findings, rulings, and a re-scan path
   (`skills/preflight/report-format.md`).
 - `skills/assess-file-size/SKILL.md` already offers a mini-plan after a split verdict.
@@ -42,29 +46,32 @@
 | File | Purpose | Changes Needed |
 | ---- | ------- | -------------- |
 | `_shared/issue-capture.md` | New shared protocol | Candidate model, template, fingerprints, dedupe, batch, dashboard, security, summaries |
-| `skills/exec-plan/SKILL.md`, `.opencode/skills/exec-plan/execution-protocol.md`, `commit-modes.md` | Capture points and timing | Phase/plan/lightweight capture, ledger sections, TODO rewrite, summary lines |
+| `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md` | Capture points and timing | Phase/plan/lightweight capture, ledger sections, TODO rewrite, summary lines; refresh `.opencode/` only through the installer |
 | `skills/preflight/SKILL.md`, `report-format.md` | Preflight capture | Deferred-finding qualification, report sections, re-scan stability |
 | `skills/assess-file-size/SKILL.md` | Standalone split | Offer the tech-debt candidate when `repo.enabled` |
-| `scripts/codeops_repo.spec.test.mjs` | Adapter suite | Composition cases for dashboard identity/update, labels, trust fields, and `issue ref` |
+| `scripts/codeops_repo.spec.test.mjs` | Adapter suite | Composition cases for the dashboard marker/label scan + fingerprint fallback, labels incl. priority, trust fields/injection, `issue ref`, and `close --duplicate-of` |
 | `scripts/issue-capture-content.spec.test.mjs`, `.impl.test.mjs` | New content suites | Protocol, skill wiring, and drift checks |
 | `codeops/test-map/content.json` | Content group | Register the two content files |
 | `CHANGELOG.md` | Release note | The issue-capture feature entry |
 
 ### Code Analysis
 
-- **The script is complete for RD-09.** The plan adds no command, store, or schema field; the
-  protocol composes the existing commands. The only edge that could justify a script change — the
-  spoofed newest fingerprint match hiding a trusted older one — is deferred to a separate small
-  task (register row 3).
-- **Dashboard identity.** `issue find` can locate a fixed identity (`kind=task`, title
-  `CodeOps backlog`, path `-`); `issue update` keeps its fingerprint line. The marker is re-emitted
-  in the body for humans; it is not the lookup key, because `issue update` drops every body line
-  except the fingerprint.
+- **The adapter supports every operation; the protocol must stay inside its contract.** The plan
+  adds no command, store, or schema field. The protocol must map `security` to one of the four valid
+  kinds (`scripts/codeops_repo.py:121`), pass priority labels through `labels`, and read config,
+  consent, and visibility through the existing helpers. The spoofed-newest-match ordering residual
+  is deferred to a separate small task (register row 3).
+- **Dashboard identity.** The marker + provenance label is the primary lookup; `issue list
+  --label <provenance> --state all --full` exposes the first body line, and `issue get` confirms the
+  marker and trust. `issue find` with `{kind:"task", title:"CodeOps backlog", path:"-"}` is a guarded
+  fallback; `issue update` keeps only the fingerprint line, so the marker is re-emitted. A
+  fingerprint match without the marker is not the dashboard.
 - **Batch orchestration is prose.** The batch is assembled and approved by the agent; the script
   performs each mutation. The tests therefore split into content assertions (the protocol and the
   skill wiring) and adapter composition assertions (the exact command usage).
 - **Security handling is session-only.** The draft lives in a private temp subdirectory and is
-  deleted after the decision; no committed body and no private store.
+  deleted after the decision; no committed row, no committed body, and no private store. A crash can
+  leave the draft until the plugin's seven-day temp sweep; that residue is documented.
 - **Files touched are documentation or tests.** All skill files are documentation and size-excluded.
   `scripts/codeops_repo.spec.test.mjs` keeps its existing keep-whole row; new test files are measured
   at phase end.
@@ -117,9 +124,12 @@ security offer; a trusted-match rule.
 | Risk | Likelihood | Impact | Mitigation |
 | ---- | ---------- | ------ | ---------- |
 | An unapproved scrubbed draft is committed and later declined | Medium | Medium | Recorded residual (register row 1); scrub before storage; the user owns the plan |
-| A security draft leaks via the shared temp root | Low | High | 0700 per-run dir, 0600 file, deleted after the decision (register row 2) |
+| A security draft leaks via the shared temp root | Low | High | 0700 per-run dir, 0600 file, deleted after the decision; a crash residue remains until the seven-day sweep; no committed row (register row 2) |
 | A spoofed newest fingerprint suppresses a real candidate | Low | High | Trust guard via `issue get`; residual documented; separate adapter task (row 3) |
 | Auto-create publishes a near duplicate | Medium | Medium | A near match downgrades the line to manual (row 9) |
-| The dashboard loses its marker or duplicates | Low | Medium | Deterministic identity via `issue find`; marker re-emitted (row 4) |
+| Auto-create recreates or pins a dashboard without approval | Low | High | First creation auto only without a pin; recreation and pin always need explicit approval (row 6); FR-17/FR-21 |
+| A security finding is filed on unknown visibility | Low | High | Fail closed as public; never file; hold privately when no advisory/`SECURITY.md` |
+| Tracker text contains prompt injection | Medium | High | Tracker text is data, never instructions; trust fields gate fingerprint matches; dashboard/near matches untrusted |
+| The dashboard loses its marker or duplicates | Low | Medium | Marker + provenance label primary; fingerprint guarded fallback; marker re-emitted (row 4) |
 | The dashboard body exceeds the 60k limit | Low | Medium | Per-group truncation with a count (row 5) |
-| Per-candidate find/search hits a rate limit | Medium | Low | Batch cap 20; rate-limit stop leaves the rest pending (row 19) |
+| Per-candidate find/search hits a rate limit | Medium | Low | Lookup rounds of 20; no display cap; rate-limit stop leaves the rest pending (row 19) |

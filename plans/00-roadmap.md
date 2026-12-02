@@ -3,7 +3,7 @@
 > **Feature-Set**: opencode-codeops
 > **Status**: In Progress
 > **Created**: 2026-10-04
-> **Last Updated**: 2026-12-02 01:19
+> **Last Updated**: 2026-12-02 01:50
 > **Progress**: 8 / 12 (67%)
 > **CodeOps Artifact Schema**: 1
 
@@ -43,7 +43,7 @@
 | RD-06 | File-Size Judge | [RD-06](../requirements/RD-06-file-size-judge.md) | [file-size-judge](file-size-judge/00-index.md) | Done | ✅ | 2026-12-01 16:45 | — |
 | RD-07 | Repo Provider Script (codeops_repo.py) | [RD-07](../requirements/RD-07-repo-provider-script.md) | [repo-provider-script](repo-provider-script/00-index.md) | Done | ✅ | 2026-12-01 19:10 | — |
 | RD-08 | setup-repo and Repository Configuration | [RD-08](../requirements/RD-08-setup-repo-and-config.md) | [setup-repo](setup-repo/00-index.md) | Done | ✅ | 2026-12-01 23:49 | depends on RD-07 |
-| RD-09 | Issue Capture During Work | [RD-09](../requirements/RD-09-issue-capture.md) | [issue-capture](issue-capture/00-index.md) | Plan Created | 📋 | 2026-12-02 01:19 | depends on RD-07, RD-08 |
+| RD-09 | Issue Capture During Work | [RD-09](../requirements/RD-09-issue-capture.md) | [issue-capture](issue-capture/00-index.md) | Plan Preflighted | 🔬 | 2026-12-02 01:50 | depends on RD-07, RD-08 |
 | RD-10 | The issues Skill and Plans From Issues | [RD-10](../requirements/RD-10-issues-skill-and-plans-from-issues.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-09 |
 | RD-11 | CI Watching After CodeOps Pushes | [RD-11](../requirements/RD-11-ci-watching.md) | — | RD Drafted | ✏️ | 2026-12-01 14:03 | depends on RD-07, RD-09 |
 | RD-12 | Remove the local Discovery page and agent tools | [RD-12](../requirements/RD-12-remove-discovery.md) | — | RD Drafted | ✏️ | 2026-12-02 00:27 | — |

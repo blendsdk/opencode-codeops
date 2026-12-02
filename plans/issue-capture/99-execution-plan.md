@@ -57,16 +57,16 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 03-01 · AR #1, #2, #3, #4, #5, #6, #7, #8, #9, #13, #14, #19, #20
 **Objective**: The shared protocol and its test-map registration.
 
-- [ ] 1.2.1 Write `_shared/issue-capture.md` — candidate model, qualification, template, fingerprints, dedupe, batch, auto-create, dashboard, security, summaries, state table (03-01)
-- [ ] 1.2.2 Register both content test files in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
-- [ ] 1.2.3 Green phase: ST-1 … ST-12 pass
+- [ ] 1.2.1 Write `_shared/issue-capture.md` — capture gate, candidate model, qualification, hand-off template with FR-5 priority labels and FR-7 repository templates, fingerprints, dedupe with FR-13 close and the regression chain, batch, auto-create, dashboard marker/label, security (row-less), summaries, state table (03-01)
+- [ ] 1.2.2 Register the spec content test in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
+- [ ] 1.2.3 Green phase: ST-1 … ST-12 pass (run the spec file directly if the impl file is not registered yet)
 
 ### Step 1.3: Implementation tests and hardening
 
 **Reference**: 07 §Implementation · 03-01
 **Objective**: Cross-file drift, links, command inventory, and state vocabulary.
 
-- [ ] 1.3.1 Write implementation tests — `scripts/issue-capture-content.impl.test.mjs` (link targets, command inventory, state vocabulary, summary strings)
+- [ ] 1.3.1 Write implementation tests — `scripts/issue-capture-content.impl.test.mjs` (link targets, command inventory, state vocabulary, summary strings); register the impl file in `codeops/test-map/content.json` when it exists; run `check --strict` again
 - [ ] 1.3.2 Phase gate verification
 
 **Deliverables**:
@@ -97,12 +97,12 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 03-02 · AR #2, #12, #13, #14, #18
 **Objective**: Capture points, ledger sections, TODO rewrite, summaries, and mode timing.
 
-- [ ] 2.2.1 Edit the exec-plan skills — `skills/exec-plan/SKILL.md`, `.opencode/skills/exec-plan/execution-protocol.md`, `.opencode/skills/exec-plan/commit-modes.md` (03-02)
+- [ ] 2.2.1 Edit the exec-plan skills — `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`; refresh `.opencode/` only through the installer (03-02)
 - [ ] 2.2.2 Green phase: ST-13 and ST-14 pass
 
 ### Step 2.3: Implementation tests and hardening
 
-- [ ] 2.3.1 Append implementation tests: the phase order, the three mode timings, the summary strings, the TODO form
+- [ ] 2.3.1 Append implementation tests: the phase order, the three mode timings (no end-of-plan commit in auto), the `repo.enabled`/`--capture` gate, the summary strings, the TODO form
 - [ ] 2.3.2 Phase gate verification
 
 **Deliverables**:
@@ -138,7 +138,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ### Step 3.3: Implementation tests and hardening
 
-- [ ] 3.3.1 Append implementation tests: the kind map, the report placement, the re-scan stability, the split gate
+- [ ] 3.3.1 Append implementation tests: the kind map, the `repo.enabled` gate, the report placement, the security row-less/unknown-visibility/no-SECURITY.md rules, the re-scan stability, the split gate
 - [ ] 3.3.2 Phase gate verification
 
 **Deliverables**:
@@ -161,7 +161,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-17 … ST-21 · 03-01
 **Objective**: Prove the protocol's command usage against the fake `gh` harness.
 
-- [ ] 4.1.1 Add ST-17 … ST-21 to `scripts/codeops_repo.spec.test.mjs` (dashboard identity/update, create labels, trust fields, fork ref, full-body fingerprint)
+- [ ] 4.1.1 Add ST-17 … ST-21 to `scripts/codeops_repo.spec.test.mjs` (dashboard marker/label scan + fingerprint fallback, create labels incl. priority, trust fields/injection, fork ref, full-body fingerprint, close `--duplicate-of`)
 - [ ] 4.1.2 Run the adapter suite; record the count
 
 ### Step 4.2: Release note and map
@@ -188,7 +188,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 > **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
 > **Reasoning**: medium — the AC evidence table, the plan-file measurement, and the plan gate
 
-- [ ] 5.1.1 Run the RD-09 acceptance: content + adapter suites, the AC-1…AC-14 evidence table, and a manual protocol review; record the outcomes
+- [ ] 5.1.1 Run the RD-09 acceptance: content + adapter suites, the AC-1…AC-14 evidence table, and a manual protocol review. Include AC-1 (integration off), AC-12 (marker+label dashboard lookup, fingerprint fallback), AC-13 (no display cap; every candidate), FR-5/FR-7/FR-13 coverage, the security row-less placeholder, and the data-not-instructions rule; record the outcomes
 - [ ] 5.1.2 Measure the plan's own files against the Phase 1 baseline; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling
 - [ ] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
 
@@ -227,8 +227,9 @@ Within each phase, Step N.1 precedes N.2 precedes N.3; tasks within a step run i
 2. ✅ All verification passing (`npm run verify`)
 3. ✅ No warnings/errors
 4. ✅ No dead code
-5. ✅ Security hardened — security candidates immediate and private, no public disclosure, trusted matches only, scrubbed drafts, no secret in a persisted summary
-6. ✅ Documentation updated (protocol, skills, CHANGELOG)
-7. ✅ Code reviewed (post-phase reviews; the specialist check is recorded as None)
-8. ✅ The plan's own new files measured against the plan-start baseline
-9. ✅ Post-completion project re-analysis (handled by the exec-plan skill)
+5. ✅ Security hardened — security candidates immediate, private, row-less, no public disclosure, unknown visibility fails closed, trusted matches only, tracker text treated as data, scrubbed drafts, no secret in a persisted summary
+6. ✅ Requirement coverage — FR-5 priority labels, FR-7 repository templates, FR-13 concurrent close, the marker+label dashboard lookup, and the no-display-cap batch are implemented and tested
+7. ✅ Documentation updated (protocol, skills, CHANGELOG); only tracked `skills/` sources are edited and the `.opencode/` install is refreshed through the installer
+8. ✅ Code reviewed (post-phase reviews; the specialist check is recorded as None)
+9. ✅ The plan's own new files measured against the plan-start baseline
+10. ✅ Post-completion project re-analysis (handled by the exec-plan skill)
