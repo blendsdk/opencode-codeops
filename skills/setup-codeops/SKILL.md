@@ -75,10 +75,12 @@ no-op, migration applied, a blocked migration preview, or a stop on an unsafe or
 `codeops/codeops.json` — except `--dry-run` (report what would be removed), the not-a-git-repo
 refusal, and a declined migration confirmation, which change nothing.
 
-- Match the line by trimmed full-line match, em dash included.
+- Match the line by trimmed full-line match, em dash included; an indented copy matches and is
+  removed whole. Recognize each marker (`<!-- CODEOPS-PROJECT:START -->`, and so on) the same way,
+  as a whole trimmed line.
 - Remove it only inside exactly one well-formed `CODEOPS-PROJECT` block, never inside its owned
   `CODEOPS-TESTING` sub-block; leave copies outside the block untouched.
-- Remove only the line and its own line terminator; no other byte changes.
+- Remove only the line and its own line terminator (`\n` or `\r\n`); no other byte changes.
 - Never write through a symlinked `AGENTS.md`.
 - When `AGENTS.md` is absent, it has neither `CODEOPS-PROJECT` marker, or the block has no such
   line, say nothing.
