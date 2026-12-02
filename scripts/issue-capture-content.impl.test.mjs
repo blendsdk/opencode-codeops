@@ -115,9 +115,12 @@ describe("link and section drift", () => {
       "skills/assess-file-size/SKILL.md",
     ]) {
       const text = read(file)
-      assert.ok(text.includes("../../_shared/issue-capture.md"), `${file} must link the protocol`)
-      const target = resolve(dirname(join(ROOT, file)), "../../_shared/issue-capture.md")
-      assert.ok(existsSync(target), `${file} link must resolve`)
+      const targets = [...text.matchAll(/\]\(([^)]*issue-capture\.md)\)/g)].map((match) => match[1])
+      assert.ok(targets.length > 0, `${file} must link the protocol`)
+      for (const target of targets) {
+        const resolved = resolve(dirname(join(ROOT, file)), target)
+        assert.ok(existsSync(resolved), `${file} link ${target} must resolve`)
+      }
     }
     for (const heading of [
       "## Capture gate",
@@ -138,7 +141,7 @@ describe("link and section drift", () => {
     }
   })
 
-  it("edits the tracked skill sources, never the generated install copies", () => {
+  it("keeps the tracked skill sources present and the generated install ignored", () => {
     for (const file of [
       "skills/exec-plan/execution-protocol.md",
       "skills/exec-plan/commit-modes.md",
@@ -169,9 +172,7 @@ describe("command inventory", () => {
         .filter(Boolean),
     )
     const namedIssue = new Set(
-      [...protocol.matchAll(/\bissue (get|list|search|find|create|update|comment|link|close|reopen|pin|ref)\b/g)].map(
-        (match) => match[1],
-      ),
+      [...protocol.matchAll(/`issue ([a-z][a-z-]*)[^`]*`/g)].map((match) => match[1]),
     )
     for (const command of ["find", "get", "create", "comment", "update", "close", "list", "search", "ref"]) {
       assert.ok(namedIssue.has(command), `the protocol must name the issue ${command} command`)
@@ -242,15 +243,16 @@ describe("map registration and structural bans", () => {
     }
   })
 
-  it("keeps the security section row-less and the batch section uncapped", () => {
+  it("keeps security candidates row-less and the protocol uncapped", () => {
     const protocol = read(PROTOCOL)
-    const security = section(protocol, "## Security")
-    assert.notEqual(security, "", "the security section must exist")
-    assert.doesNotMatch(security, /\| IC-/, "a security candidate must not have a ledger row")
-    assert.match(flat(security), /no ledger row/)
-    const batch = section(protocol, "## Batch")
-    assert.notEqual(batch, "", "the batch section must exist")
-    assert.match(flat(batch), /There is no display cap/)
-    assert.doesNotMatch(flat(batch), /\b20-line cap\b|\bcap of 20\b/)
+    const rows = protocol.split("\n").filter((line) => /^\|\s*IC-\d+/.test(line))
+    assert.ok(rows.length > 0, "the normal candidate table must exist")
+    assert.ok(
+      rows.every((row) => !/security/i.test(row)),
+      "no security candidate may have a ledger row",
+    )
+    assert.match(flat(section(protocol, "## Security")), /no ledger row/)
+    assert.match(flat(protocol), /There is no display cap/)
+    assert.doesNotMatch(flat(protocol), /\b20-line cap\b|\bcap of 20\b/)
   })
 })

@@ -31,8 +31,9 @@ Three documentation edits:
 
 **Gate.** Every capture point first reads the config with
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and requires
-`repo.enabled: true`. When it is false or absent, the skill writes no candidate section and makes
-no `codeops_repo.py` call; automatic create/comment calls pass `--capture`. The explicit
+`repo.enabled: true`. When the section is absent, show the one-line hint once; when it exists with
+`enabled: false`, stay silent. In both off cases, write no candidate section and make no
+`codeops_repo.py` call; automatic create/comment calls pass `--capture`. The explicit
 `issues create` request is the only exemption.
 
 | Point | When | Storage | Batch |

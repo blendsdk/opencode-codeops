@@ -24,12 +24,15 @@ the repository configuration:
 python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .
 ```
 
-The skill requires `repo.enabled` to be `true`. When the section is absent or `enabled: false`, it
-shows the one-line hint once, writes no candidate section, and makes no `codeops_repo.py` call:
+The skill requires `repo.enabled` to be `true`. When the section is absent, it shows the one-line
+hint once and writes no candidate section:
 
 ```text
 Repo integration is off — run setup-repo to enable issue capture and CI watching.
 ```
+
+When the section exists with `enabled: false`, integration is deliberately off: the skill stays
+silent, writes no candidate section, and makes no `codeops_repo.py` call.
 
 Automatic `issue create` and `issue comment` calls pass `--capture`; the adapter repeats the gate and
 exits 3 when integration is off. An explicit `issues create` request is exempt and does not pass
@@ -82,8 +85,9 @@ a candidate is session-only and appears in the summary. Drafts are scrubbed with
 never written to the committed artifact; it lives only in the session temp directory. The drafts
 section is prose and is exempt from the ledger's no-prose rule.
 
-The four kinds are closed: `bug`, `gap`, `tech-debt`, `task`. `security` is a marker, not a fifth
-kind.
+The four kinds are closed and mean: `bug` — existing behavior is wrong (an unrelated CI failure is
+a `bug`); `gap` — a missing capability or integration; `tech-debt` — maintainability or structural
+debt; `task` — a process or format chore. `security` is a marker, not a fifth kind.
 
 ## Hand-off template
 
@@ -157,7 +161,7 @@ An identity edit recomputes the fingerprint and re-runs `find` and the near sear
 |-------------|--------|
 | open | recurrence `comment` line: “Seen again in <plan/phase or session> on <date>: <one-line evidence>” |
 | closed, reason `completed` | new `create` line titled `Possible regression of #n: <original title>`, with the old issue in **Related issues** |
-| closed, reason `not planned` | not proposed; the summary says “previously declined (#n)” |
+| closed, reason `not planned` | not proposed; the summary says “previously declined #n” |
 | closed, reason `duplicate` | follow one hop to the original and apply its state |
 | closed, reason null | treated as completed; the line says “reason unknown” |
 | untrusted / unlabeled | shown as “possible” next to the candidate; the user decides |
@@ -189,9 +193,12 @@ comment or close.
 
 ## Batch
 
-The batch is shown after the quality step and before techdocs at a phase end; once at plan end after
-the final verify in `--auto-commit`; at a mini-plan's plan end; immediately after a standalone split
-or an explicit `issues create`; and at a preflight audit end.
+The batch is shown after the quality step and before techdocs. At a phase end in `--ask-commit` or
+`--no-commit`, show the batch. In `--auto-commit`, do not prompt at a phase end: candidates wait for
+the single plan-end batch after the final verify. A mini-plan shows its batch at its plan end. A
+trivial task shows an immediate one-line batch at task end, after the verify. A standalone split or
+an explicit `issues create` shows its batch immediately; a preflight audit shows its batch at the
+audit end.
 
 ```markdown
 ## Issue candidates — batch
@@ -267,8 +274,8 @@ re-emitted on every regeneration because `issue update` keeps only the fingerpri
   batch line; auto-create never recreates it.
 - Body: open issues carrying the provenance label, excluding the dashboard itself and issues
   carrying the security marker/label. A filed private security issue carries the hidden body marker
-  `<!-- codeops:security v1 -->` as its first body line (or a configured security label) so the
-  dashboard excludes it without repeating its title.
+  `<!-- codeops:security v1 -->` as its first body line so the dashboard excludes it without repeating
+  its title. The marker is the only exclusion mechanism.
 - one table per kind (`bug`, `gap`, `tech-debt`, `task`) sorted by severity. Read severity from the
   **Kind and severity** line within the `issue list --full` 2,000-character slice. Each table is cut
   at 25 rows with `_…and N more_`. The tracking section renders `_none_` until RD-10 defines its
@@ -281,9 +288,11 @@ re-emitted on every regeneration because `issue update` keeps only the fingerpri
 ## Security
 
 A security candidate is a session event. It is offered immediately, never deferred, and has **no
-ledger row**. The committed artifact carries only the placeholder `1 security finding held
-privately`; the candidate ID, state, fingerprint, path, and draft live only in the session temp
-directory. A crash before the decision loses the finding; the summary says so.
+ledger row**. The committed artifact carries only the placeholder; the number is the count of
+findings held in the run, so `1 security finding held privately` becomes
+`2 security findings held privately` when two findings are held. The candidate ID, state,
+fingerprint, path, and draft live only in the session temp directory. A crash before the decision
+loses the finding; the summary says so.
 
 The draft lives in a per-run `0700` subdirectory under `$CODEOPS_TMPDIR/issue-capture/` (a `0600`
 file), is scrubbed, and is deleted after the decision. When `$CODEOPS_TMPDIR` is unset, use the OS
@@ -293,8 +302,8 @@ documented, and the summary does not claim cleanup.
 
 `security` is a marker, not a fifth kind. The candidate keeps one of `bug`, `gap`, `tech-debt`, or
 `task` for labels and any private filing. A filed security issue carries the hidden body marker
-`<!-- codeops:security v1 -->` as its first body line (or a configured security label) so the
-dashboard excludes it without repeating its title. Unknown visibility fails closed as public.
+`<!-- codeops:security v1 -->` as its first body line so the dashboard excludes it without repeating
+its title. The marker is the only exclusion mechanism. Unknown visibility fails closed as public.
 
 On a public or internal repository — and on unknown visibility — never file an issue. Offer a private
 draft advisory (dependency findings only) or, when the repository has one, `SECURITY.md`. On a

@@ -16,9 +16,11 @@ adapter.
 Capture is opt-in. Before any candidate is recorded, looked up, or sent, the executing skill reads
 the repository configuration with
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and requires
-`repo.enabled` to be `true`. When the section is absent or `enabled: false`, the skill shows the
-one-line `Repo integration is off — run setup-repo to enable issue capture and CI watching.` hint
-once, writes no candidate section, and makes no `codeops_repo.py` call.
+`repo.enabled` to be `true`. When the section is absent, the skill shows the one-line
+`Repo integration is off — run setup-repo to enable issue capture and CI watching.` hint once and
+writes no candidate section. When the section exists with `enabled: false`, integration is
+deliberately off: the skill stays silent, writes no candidate section, and makes no
+`codeops_repo.py` call.
 
 Automatic `issue create` and `issue comment` calls pass `--capture`; the adapter then repeats the
 gate and exits 3 when integration is off. An explicit `issues create` request is exempt (RD-10
@@ -63,7 +65,11 @@ schema, config field, or command is added.
   `skipped`, `failed`. `created #match` is the documented result variant when `issue create`
   returns `created: false`; it is recorded in the State cell and treated as a terminal created
   result, not a ninth candidate state. A security candidate has **no row**; the committed artifact
-  carries only the placeholder `1 security finding held privately` (see Security).
+  carries only the placeholder `1 security finding held privately` (see Security). The number is the
+  count of findings held in the run.
+- Four kinds: `bug` (existing behavior is wrong; an unrelated CI failure is a `bug`), `gap` (a
+  missing capability or integration), `tech-debt` (maintainability or structural debt), and `task`
+  (a process or format chore). `security` is a marker, not a fifth kind.
 - In a plan the sections live in `05-findings.md`; in preflight in the report; outside both the
   candidate is session-only and appears in the summary.
 - Drafts are scrubbed with `codeops_repo.py scrub` before they are written and again before sending.
@@ -139,7 +145,7 @@ an identity containing a redactable token is hashed after redaction.
 |-------------|--------|
 | open | recurrence `comment` line: “Seen again in <plan/phase or session> on <date>: <one-line evidence>” |
 | closed, reason `completed` | new `create` line titled `Possible regression of #n: <original title>`, with the old issue in **Related issues** |
-| closed, reason `not planned` | not proposed; summary says “previously declined (#n)” |
+| closed, reason `not planned` | not proposed; summary says “previously declined #n” |
 | closed, reason `duplicate` | follow one hop to the original and apply its state |
 | closed, reason null | treated as completed; the line says “reason unknown” |
 | untrusted / unlabeled | “possible” match shown next to the candidate; the user decides |
@@ -172,10 +178,12 @@ clipped. A near match is shown next to the candidate; it downgrades an auto-crea
 
 ### Batch (FR-14 … FR-19)
 
-Shown after the quality step and before techdocs at a phase end; once at plan end after the final
-verify in `--auto-commit` (all task commits are already done; a TODO rewrite is a separate
-follow-up commit); at a mini-plan's plan end; immediately after a standalone split or an
-`issues create`; at a preflight audit end.
+Shown after the quality step and before techdocs. At a phase end in ask-commit or no-commit mode,
+show the batch; in `--auto-commit`, do not prompt at a phase end — candidates wait for the single
+plan-end batch after the final verify (all task commits are already done; a TODO rewrite is a
+separate follow-up commit). A mini-plan shows its batch at its plan end. A trivial task shows an
+immediate one-line batch at task end, after the verify. A standalone split or an explicit
+`issues create` shows its batch immediately; a preflight audit shows its batch at the audit end.
 
 ```markdown
 ## Issue candidates — batch
@@ -238,13 +246,13 @@ only the fingerprint line. A fingerprint match without the marker is not the das
   A pin is always a separate approval. A closed dashboard is recreated only on an explicitly
   approved batch line; auto-create never recreates it.
 - Body: open issues carrying the provenance label, excluding the dashboard itself **and excluding
-  issues carrying the security marker/label**; a filed private security issue carries the hidden
-  body marker `<!-- codeops:security v1 -->` as its first body line (or a configured security
-  label) so the dashboard can exclude it without repeating its title; one table per kind (`bug`,
-  `gap`, `tech-debt`, `task`) sorted by severity; the
-  severity comes from the **Kind and severity** line within the `issue list --full` 2,000-character
-  slice; each table is cut at 25 rows with `_…and N more_`; the tracking section renders `_none_`
-  until RD-10 defines its identity; the whole body stays under the script's 60,000-character limit.
+  issues carrying the security marker**; a filed private security issue carries the hidden body
+  marker `<!-- codeops:security v1 -->` as its first body line so the dashboard can exclude it
+  without repeating its title; one table per kind (`bug`, `gap`, `tech-debt`, `task`) sorted by
+  severity; the severity comes from the **Kind and severity** line within the `issue list --full`
+  2,000-character slice; each table is cut at 25 rows with `_…and N more_`; the tracking section
+  renders `_none_` until RD-10 defines its identity; the whole body stays under the script's
+  60,000-character limit.
 - Regenerated after every approved batch and every CodeOps close (RD-10 owns its close lines; the
   FR-13 duplicate close is regenerated by the protocol too).
 - Pinned only when `repo.pinDashboard` is true, a slot is free, and the pin line is explicitly
@@ -254,9 +262,10 @@ only the fingerprint line. A fingerprint match without the marker is not the das
 ### Security (FR-10)
 
 - A security candidate is offered immediately, never deferred, and has **no ledger row**. The
-  committed artifact carries only the placeholder `1 security finding held privately`; the
-  candidate ID, state, fingerprint, path, and draft live only in the session temp dir. A crash
-  before the decision loses the finding; the summary says so.
+  committed artifact carries only the placeholder; the number is the count of findings held in the
+  run, so `1 security finding held privately` becomes `2 security findings held privately` when two
+  are held. The candidate ID, state, fingerprint, path, and draft live only in the session temp dir.
+  A crash before the decision loses the finding; the summary says so.
 - The draft lives in a per-run 0700 subdirectory under `$CODEOPS_TMPDIR/issue-capture/` (0700
   directory, 0600 file), is scrubbed, and is deleted after the decision. When `$CODEOPS_TMPDIR` is
   unset, use the OS temp directory per `_shared/workspace-hygiene.md`. No user data directory is
@@ -264,9 +273,9 @@ only the fingerprint line. A fingerprint match without the marker is not the das
   residue is documented and the summary does not claim cleanup.
 - `security` is a marker, not a fifth kind. The candidate keeps one of the four kinds (`bug`, `gap`,
   `tech-debt`, `task`) for labels and any private filing. A filed security issue carries the hidden
-  body marker `<!-- codeops:security v1 -->` as its first body line (or a configured security label)
-  so the dashboard can exclude it without repeating its title. Unknown visibility fails closed as
-  public.
+  body marker `<!-- codeops:security v1 -->` as its first body line so the dashboard can exclude it
+  without repeating its title. The marker is the only exclusion mechanism. Unknown visibility fails
+  closed as public.
 - The batch shows it in the security section; `approve all` excludes it. On a public or internal
   repository (and on unknown visibility), never file an issue: offer a private draft advisory
   (dependency findings only) or, when the repository has one, `SECURITY.md`. On a private repository,

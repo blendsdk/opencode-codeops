@@ -9,13 +9,13 @@
  *
  * This is the specification oracle: a failing case means the content is wrong,
  * never the test. Implementation assertions that compare two files live in the
- * implementation suite; cases are added here with the phase that owns the skill
- * text.
+ * implementation suite; cases are added here with the skill text they guard.
  *
  * @module issue-capture-content.spec.test
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { describe, it } from "node:test"
@@ -26,6 +26,9 @@ const PROTOCOL = "_shared/issue-capture.md"
 const EXEC_SKILL = "skills/exec-plan/SKILL.md"
 const PREFLIGHT_SKILL = "skills/preflight/SKILL.md"
 const SPLIT_SKILL = "skills/assess-file-size/SKILL.md"
+const PYTHON = spawnSync("python3", ["-c", "import sys; print(sys.executable)"], {
+  encoding: "utf8",
+}).stdout.trim()
 
 /**
  * Read a repository file as UTF-8.
@@ -89,18 +92,68 @@ function containsInOrder(text, phrases, label) {
 }
 
 /**
- * Return the text of one top-level section.
+ * Return the text of one top-level section, ignoring headings inside fenced
+ * code blocks.
  *
  * @param {string} text - Markdown text.
  * @param {string} heading - The `## ` heading that starts the section.
  * @returns {string} The section text, or an empty string when absent.
  */
 function section(text, heading) {
-  const start = text.indexOf(heading)
+  const lines = text.split("\n")
+  let start = -1
+  let inFence = false
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line.startsWith("```")) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence && line === heading) {
+      start = index
+      break
+    }
+  }
   if (start === -1) return ""
-  const rest = text.slice(start)
-  const end = rest.indexOf("\n## ", 1)
-  return end === -1 ? rest : rest.slice(0, end)
+  let end = lines.length
+  inFence = false
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line.startsWith("```")) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence && line.startsWith("## ")) {
+      end = index
+      break
+    }
+  }
+  return lines.slice(start, end).join("\n")
+}
+
+/**
+ * Compute a fingerprint through the adapter's published implementation.
+ *
+ * The protocol states the algorithm; the adapter is its executable form. Using
+ * the adapter here makes the three pinned vectors an independent oracle instead
+ * of three strings copied from the same source.
+ *
+ * @param {string} kind - Candidate kind.
+ * @param {string} title - Candidate title.
+ * @param {string} path - Repository-relative path or `-`.
+ * @returns {string} The `v1:<16 hex>` fingerprint.
+ */
+function adapterFingerprint(kind, title, path) {
+  const code =
+    "import sys; sys.path.insert(0, 'scripts'); import codeops_repo; " +
+    "print(codeops_repo.fingerprint(sys.argv[1], sys.argv[2], sys.argv[3]))"
+  const result = spawnSync(PYTHON, ["-c", code, kind, title, path], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 30000,
+  })
+  assert.equal(result.status, 0, `the adapter fingerprint call must succeed: ${result.stderr}`)
+  return result.stdout.trim()
 }
 
 describe("ST-1 protocol ownership and skill links", () => {
@@ -162,6 +215,18 @@ describe("ST-1 protocol ownership and skill links", () => {
     assert.match(flat(gate), /`repo.enabled`/)
     assert.match(flat(gate), /makes no `codeops_repo.py` call/)
   })
+
+  it("shows the hint only when the section is absent and keeps enabled:false silent", () => {
+    const gate = flat(section(protocol(), "## Capture gate"))
+    assert.match(gate, /When the section is absent, it shows the one-line hint once/)
+    assert.match(gate, /exists with `enabled: false`, integration is deliberately off/)
+    assert.match(gate, /stays silent/)
+  })
+
+  it("exempts an explicit issues create request from --capture", () => {
+    const gate = flat(section(protocol(), "## Capture gate"))
+    assert.match(gate, /explicit `issues create` request is exempt and does not pass `--capture`/)
+  })
 })
 
 describe("ST-2 qualification (FR-2, FR-3)", () => {
@@ -195,6 +260,20 @@ describe("ST-2 qualification (FR-2, FR-3)", () => {
         "exact `issue ref` string",
         "TODO(#12):",
         "TODO(owner/repo#12):",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("defines the four kinds and maps an unrelated CI failure to bug", () => {
+    containsAll(
+      protocol(),
+      [
+        "`bug` — existing behavior is wrong",
+        "an unrelated CI failure is a `bug`",
+        "`gap` — a missing capability or integration",
+        "`tech-debt` — maintainability or structural debt",
+        "`task` — a process or format chore",
       ],
       PROTOCOL,
     )
@@ -274,16 +353,17 @@ describe("ST-4 fingerprint (FR-8, AR #7)", () => {
     )
   })
 
-  it("pins the three known vectors exactly", () => {
-    containsAll(
-      protocol(),
-      [
-        "`v1:0a5e5414baabb192`",
-        "`v1:3c98063dc5783a5b`",
-        "`v1:72c7ee733638b8b9`",
-      ],
-      PROTOCOL,
-    )
+  it("pins the three known vectors from the adapter implementation", () => {
+    const vectors = [
+      ["bug", "Fails: Ä", "src/x.ts", "v1:0a5e5414baabb192"],
+      ["bug", "Fails: ß", "src/x.ts", "v1:3c98063dc5783a5b"],
+      ["task", "CodeOps backlog", "-", "v1:72c7ee733638b8b9"],
+    ]
+    const text = protocol()
+    for (const [kind, title, path, expected] of vectors) {
+      assert.equal(adapterFingerprint(kind, title, path), expected)
+      assert.ok(text.includes(`\`${expected}\``), `${PROTOCOL} must pin ${expected}`)
+    }
   })
 
   it("uses the repository-relative path without a line number for find and create", () => {
@@ -323,7 +403,7 @@ describe("ST-5 dedupe (FR-11 … FR-13, AR #3, #8, #9, #17)", () => {
         "recurrence `comment` line",
         "Possible regression of #n: <original title>",
         "**Related issues**",
-        "previously declined (#n)",
+        "previously declined #n",
         "follow one hop",
         "reason unknown",
         "chain lookup",
@@ -405,6 +485,19 @@ describe("ST-6 batch (FR-14 … FR-19, AR #2, #13, #19)", () => {
         "A batch with zero lines prints no prompt",
         "already created",
         "`link` is not a 4.0.0 action",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("places the trivial-task batch and separates the commit modes", () => {
+    containsAll(
+      protocol(),
+      [
+        "At a phase end in `--ask-commit` or `--no-commit`, show the batch",
+        "In `--auto-commit`, do not prompt at a phase end",
+        "candidates wait for the single plan-end batch after the final verify",
+        "A trivial task shows an immediate one-line batch at task end, after the verify",
       ],
       PROTOCOL,
     )
@@ -566,9 +659,42 @@ describe("ST-9 security (FR-10, AR #2, #20)", () => {
       PROTOCOL,
     )
   })
+
+  it("states the private filing confirmation, the lost-crash outcome, and the count-bearing placeholder", () => {
+    containsAll(
+      protocol(),
+      [
+        "On a private repository, file only with its own confirmation",
+        "A crash before the decision loses the finding; the summary says so",
+        "the number is the count of findings held in the run",
+        "2 security findings held privately",
+      ],
+      PROTOCOL,
+    )
+    assert.doesNotMatch(
+      flat(protocol()),
+      /configured security label/,
+      "the config schema has no security label field",
+    )
+  })
 })
 
 describe("ST-10 state table (FR-8, FR-9, FR-18)", () => {
+  it("pins the candidate table, the ID format, and the storage surfaces", () => {
+    containsAll(
+      protocol(),
+      [
+        "| ID | Kind | Severity | Fingerprint | Path | State |",
+        "one numbered sequence per plan or preflight report",
+        "IC-001",
+        "## Issue candidate drafts",
+        "`05-findings.md`",
+        "session-only",
+      ],
+      PROTOCOL,
+    )
+  })
+
   it("pins the eight base states and the created #match result variant", () => {
     containsAll(
       protocol(),
@@ -667,8 +793,3 @@ describe("ST-12 error table (FR-18, AR #19)", () => {
     )
   })
 })
-
-/**
- * Capture-protocol sections that later phases extend. Keeping the heading names
- * in the test above lets the implementation suite point at stable anchors.
- */
