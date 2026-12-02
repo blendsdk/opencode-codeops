@@ -3,9 +3,9 @@ name: setup-codeops
 description: >-
   Use when the user wants to set up, upgrade, or migrate CodeOps in the current git repository —
   "setup-codeops", "/setup-codeops", "set up codeops", "initialize codeops", "upgrade existing
-  codeops", "migrate to the nested layout", "scaffold the codeops structure". Accepts --dry-run,
-  --yes, --enable-discovery, and --disable-discovery. Not for agent routing (use setup-routing) or
-  for upgrading individual plans (use upgrade-plan).
+  codeops", "migrate to the nested layout", "scaffold the codeops structure". Accepts --dry-run and
+  --yes. Not for agent routing (use setup-routing) or for upgrading individual plans (use
+  upgrade-plan).
 ---
 
 # CodeOps Layout Setup (`setup-codeops`)
@@ -24,10 +24,6 @@ it is the single source of truth for the layout. Do not re-encode paths here.
 - **Per-repo only.** One git repo at a time; no cross-repo or portfolio-of-projects work.
 - This skill sets up the *structure*. It never authors requirements, plans, or roadmaps — that is
   `make-requirements` / `make-plan` / `roadmap`, which then resolve paths via the convention doc.
-- A fresh scaffold enables Discovery by default (`discovery.enabled: true`,
-  `chatMaxQuestions: 3`). Existing projects can toggle it with
-  `setup-codeops --enable-discovery` / `--disable-discovery`; `analyze-project --with-discovery`
-  remains available for the same config change with guidance refresh.
 
 ## Dispatch — detect repo state, then branch
 
@@ -64,36 +60,34 @@ fresh scaffold should live in version control) and suggest `git init` first.
 | *(none)* | Interactive: scaffold creates the skeleton; either migration previews then asks for one confirmation before applying. |
 | `--dry-run` | Preview only — compute and show what would happen; change **nothing**. |
 | `--yes` | Apply an unblocked migration without confirmation, then verify it. Safety refusals still apply. |
-| `--enable-discovery` | Enable Discovery in an existing project without re-scaffolding. Preserves every other config key. |
-| `--disable-discovery` | Disable Discovery, keeping `chatMaxQuestions` and every other config key. |
 
-`--enable-discovery` and `--disable-discovery` are mutually exclusive. Validate that before the
-layout branch so a usage error never changes the repository.
+## Legacy guidance cleanup
 
-## Discovery toggle
+Earlier releases rendered this managed line in `AGENTS.md`:
 
-After the layout branch (no-op, migration, or fresh scaffold), apply exactly one discovery flag
-when present:
-
-```bash
-node "${CODEOPS_PLUGIN_ROOT}/scripts/discovery-toggle.mjs" --root . --enable-discovery
-node "${CODEOPS_PLUGIN_ROOT}/scripts/discovery-toggle.mjs" --root . --disable-discovery
+```text
+- Discovery: enabled — question rounds open in the local Discovery page
 ```
 
-Add `--dry-run` to preview. The script validates the JSON, refuses symlinked `codeops/` or
-`codeops/codeops.json`, preserves unrelated policy, and adds or removes the managed line
-`- Discovery: enabled — question rounds open in the local Discovery page` when the
-`CODEOPS-PROJECT` block exists. If `AGENTS.md` is absent or has no managed block, the config still
-changes; report that guidance should be refreshed with `analyze-project`.
+After the layout branch, remove it. This step edits only `AGENTS.md`, never `codeops/`, so the
+layout branch's "change nothing" rules still hold. It runs on every layout outcome — scaffold,
+no-op, migration applied, a blocked migration preview, or a stop on an unsafe or invalid
+`codeops/codeops.json` — except `--dry-run` (report what would be removed), the not-a-git-repo
+refusal, and a declined migration confirmation, which change nothing.
 
-A fresh scaffold that writes a new config starts enabled. Passing `--disable-discovery` during
-scaffold turns it off; passing `--enable-discovery` is idempotent. Without either flag, an existing
-project keeps its current setting, and a scaffold that preserves an existing config keeps that
-file's setting.
+- Match the line by trimmed full-line match, em dash included.
+- Remove it only inside exactly one well-formed `CODEOPS-PROJECT` block, never inside its owned
+  `CODEOPS-TESTING` sub-block; leave copies outside the block untouched.
+- Remove only the line and its own line terminator; no other byte changes.
+- Never write through a symlinked `AGENTS.md`.
+- When `AGENTS.md`, the block, or the line is absent, say nothing.
+- When the `CODEOPS-PROJECT` markers are missing, duplicated, or reversed and the file contains the
+  line, change nothing and suggest `analyze-project`.
+- Report a removal in one line: `Removed the legacy Discovery line from AGENTS.md.`
 
 ## Offer the repository step
 
-After the layout branch and the Discovery toggle, on **any successful interactive run**:
+After the layout branch and the legacy guidance cleanup, on **any successful interactive run**:
 
 - **No `repo` section** → ask *"Connect the issue tracker and CI now (setup-repo)?"* (recommended:
   yes when the user asked to set up; otherwise no). On a yes, run the `setup-repo` skill.
@@ -101,7 +95,7 @@ After the layout branch and the Discovery toggle, on **any successful interactiv
   re-offer an existing section.
 - **`--yes` or `--dry-run`** → skip the offer and enable nothing.
 
-The offer runs after this skill's own work, so a no-op or a discovery toggle also reaches it.
+The offer runs after this skill's own work, so a no-op also reaches it.
 
 ## Migration engines (delegation — do not re-implement)
 
@@ -129,7 +123,6 @@ deletion, and idempotency.
 
 - [scaffold.md](scaffold.md) — the minimal fresh-repo skeleton.
 - [migration.md](migration.md) — flat-layout and legacy workflow-state migration UX.
-- `scripts/discovery-toggle.mjs` — deterministic config and managed-line toggle.
 - [_shared/layout-convention.md](../../_shared/layout-convention.md) — the layout/path/ID/marker source of truth.
 
 ## Grounded Options & Recommendations

@@ -21,14 +21,15 @@ front. Those appear lazily when the first RD, plan, or task is authored (AR #5).
 ## Steps
 
 0. **Step 0: refuse unsafe targets.** Stop before any write when `codeops/` is a symlink or is not a
-   directory, or when `codeops/codeops.json` is a symlink or not a regular file. Never write
-   through a link.
+   directory, or when `codeops/codeops.json` is a symlink or not a regular file, and change nothing
+   under `codeops/`. Never write through a link. The `AGENTS.md`-only
+   [legacy guidance cleanup](SKILL.md#legacy-guidance-cleanup) still runs afterwards.
 1. Confirm the repo is a git repo (suggest `git init` if not).
 2. **Validate the existing config.** When `codeops/codeops.json` exists, validate it first. If it
    is valid, leave it unchanged and report it; if it is invalid, stop with its errors and change
-   nothing. When it is absent, build the strict-default payload below (including Discovery enabled by default)
-   and write it through `codeops_config.py write-config --create` (validated,
-   contained, atomic). No merge is attempted.
+   nothing under `codeops/` (the `AGENTS.md`-only legacy guidance cleanup still runs). When it is
+   absent, build the strict-default payload below and write it through
+   `codeops_config.py write-config --create` (validated, contained, atomic). No merge is attempted.
 3. Create `codeops/features/` (the empty features dir).
 4. Write `codeops/00-roadmap.md` (empty portfolio — see the portfolio template in the `roadmap`
    skill; seed it with zero features and an empty Archived section).
@@ -46,7 +47,6 @@ front. Those appear lazily when the first RD, plan, or task is authored (AR #5).
   "schema": 1,
   "mode": "strict",
   "artifacts": {"layout": "nested", "root": "codeops"},
-  "discovery": {"enabled": true, "chatMaxQuestions": 3},
   "quality": {
     "independentReview": true,
     "minimumReviewers": 1,
@@ -82,7 +82,7 @@ default when it is absent — so this line is a convenience/pin, not a requireme
 - The marker is what flips the repo into nested layout — write the marker last after the
   structured config and roadmap, so a half-finished scaffold never looks "set up".
 - A fresh scaffold that finds an existing config never overwrites it: validate first, leave a
-  valid file unchanged, and stop on an invalid one. Write a fresh file only through
+  valid file unchanged, and stop on an invalid one, changing nothing under `codeops/`. Write a fresh file only through
   `write-config --create`.
 - Scaffolding is intentionally simple, so it lives in skill prose; only the *migration* path
   needs the deterministic engine. For migration, see [migration.md](migration.md).

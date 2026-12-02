@@ -835,7 +835,7 @@ def validate_config(config: Dict[str, Any]) -> List[str]:
     Besides the schema keywords, the label mapping is checked semantically:
     the five kind and provenance labels must be pairwise distinct, otherwise a
     later label lookup would be ambiguous. The rule lives here so the config
-    helper, the provider adapter, and the Discovery toggle agree.
+    helper and the provider adapter agree.
     """
     try:
         schema = json.loads(_schema_path().read_text(encoding="utf-8"))

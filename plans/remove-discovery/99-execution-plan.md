@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 18:16
-> **Progress**: 10/20 tasks (50%)
+> **Last Updated**: 2026-12-02 18:33
+> **Progress**: 11/20 tasks (55%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -120,9 +120,9 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Reference**: [03-01](03-01-runtime-and-packaging.md) §Config schema · [03-02](03-02-skills-and-docs.md) §Flags, §Chat-only question rounds, §Setup defaults, §Legacy managed-line removal, §README, §AGENTS.md, §CHANGELOG
 **Objective**: Remove the key and the page from every shipped instruction while keeping the methodology.
 
-- [ ] 2.2.1 In one task: remove the `discovery` schema property and the validator docstring mention; delete the toggle script and its test; drop the scaffold key; remove the setup-codeops flags and toggle and add `## Legacy guidance cleanup`; remove the analyze-project `## Discovery switch` and state that the line is never rendered — `schemas/codeops-config.schema.json`, `scripts/codeops_repo.py`, `scripts/discovery-toggle.mjs`, `scripts/discovery-toggle.spec.test.mjs`, `skills/setup-codeops/SKILL.md`, `scaffold.md`, `skills/analyze-project/SKILL.md`
-- [ ] 2.2.2 Make question rounds chat-only and drop `DQ-*`; delete `_shared/discovery.md` — `skills/make-plan/`, `skills/make-requirements/`, `skills/preflight/`, `_shared/zero-ambiguity-gate.md`, `_shared/coverage-hunt.md`
-- [ ] 2.2.3 Update README, CHANGELOG, and the AGENTS.md managed facts and testing block — `README.md`, `CHANGELOG.md`, `AGENTS.md`
+- [x] 2.2.1 In one task: remove the `discovery` schema property and the validator docstring mention; delete the toggle script and its test; drop the scaffold key; remove the setup-codeops flags and toggle and add `## Legacy guidance cleanup`; remove the analyze-project `## Discovery switch` and state that the line is never rendered — `schemas/codeops-config.schema.json`, `scripts/codeops_repo.py`, `scripts/discovery-toggle.mjs`, `scripts/discovery-toggle.spec.test.mjs`, `skills/setup-codeops/SKILL.md`, `scaffold.md`, `skills/analyze-project/SKILL.md` ✅ (completed: 2026-12-02 18:33; schema key, toggle, scaffold key removed; setup-codeops cleanup contract; analyze-project never renders the line)
+- [~] 2.2.2 Make question rounds chat-only and drop `DQ-*`; delete `_shared/discovery.md` — `skills/make-plan/`, `skills/make-requirements/`, `skills/preflight/`, `_shared/zero-ambiguity-gate.md`, `_shared/coverage-hunt.md` ⏳ (implemented: 2026-12-02 18:18)
+- [~] 2.2.3 Update README, CHANGELOG, and the AGENTS.md managed facts and testing block — `README.md`, `CHANGELOG.md`, `AGENTS.md` ⏳ (implemented: 2026-12-02 18:18)
 - [ ] 2.2.4 Run the spec cases green
 
 > The content oracle spans 2.2.1–2.2.3, so those tasks are marked `[~]` when implemented and are
