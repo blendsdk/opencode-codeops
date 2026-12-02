@@ -3,7 +3,7 @@
 > **Feature-Set**: opencode-codeops
 > **Status**: In Progress
 > **Created**: 2026-10-04
-> **Last Updated**: 2026-12-02 20:15
+> **Last Updated**: 2026-12-02 18:16
 > **Progress**: 11 / 12 (92%)
 > **CodeOps Artifact Schema**: 1
 
@@ -47,4 +47,4 @@
 | RD-09 | Issue Capture During Work | [RD-09](../requirements/RD-09-issue-capture.md) | [issue-capture](issue-capture/00-index.md) | Done | ✅ | 2026-12-02 03:48 | depends on RD-07, RD-08 |
 | RD-10 | The issues Skill and Plans From Issues | [RD-10](../requirements/RD-10-issues-skill-and-plans-from-issues.md) | [issues-skill-and-plans-from-issues](issues-skill-and-plans-from-issues/00-index.md) | Done | ✅ | 2026-12-02 | depends on RD-07, RD-09 |
 | RD-11 | CI Watching After CodeOps Pushes | [RD-11](../requirements/RD-11-ci-watching.md) | [ci-watching](ci-watching/00-index.md) | Done | ✅ | 2026-12-02 17:30 | depends on RD-07, RD-09 |
-| RD-12 | Remove the local Discovery page and agent tools | [RD-12](../requirements/RD-12-remove-discovery.md) | [remove-discovery](remove-discovery/00-index.md) | Plan Preflighted | 🔬 | 2026-12-02 20:15 | — |
+| RD-12 | Remove the local Discovery page and agent tools | [RD-12](../requirements/RD-12-remove-discovery.md) | [remove-discovery](remove-discovery/00-index.md) | Executing | 🔄 | 2026-12-02 18:16 | — |

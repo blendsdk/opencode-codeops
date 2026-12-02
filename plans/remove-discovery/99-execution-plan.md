@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 18:10
-> **Progress**: 4/20 tasks (20%)
+> **Last Updated**: 2026-12-02 18:16
+> **Progress**: 7/20 tasks (35%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -65,7 +65,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Objective**: Make the red cases green by deleting, never by adding.
 
 - [x] 1.2.1 Delete the runtime modules, the UI, the build script, the Discovery runtime/UI tests, and the `discovery.ui` map group; unwire `plugin/index.ts`; remove `build:discovery`, `prepack`, the `discovery-ui` typecheck project, the `files` entries, and the `.gitignore` entry; remove the on-disk `discovery-ui/`; `npm uninstall` exactly the eight UI-only packages — one commit with the subject `feat(discovery)!: remove the local Discovery page and its agent tools` (AR-24) ✅ (completed: 2026-12-02 18:10; page, runtime, build callers, map group, UI deps removed; full gate PASS)
-- [ ] 1.2.2 Run the spec cases green
+- [x] 1.2.2 Run the spec cases green ✅ (completed: 2026-12-02 18:10; green: ST-1, ST-2, ST-4, ST-5, ST-7 14/14)
 
 **Deliverables**:
 - [ ] ST-1, ST-2, ST-4, ST-5, ST-7 pass; `git status --porcelain` shows no `discovery-ui` path.
@@ -81,8 +81,8 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Reference**: [07](07-testing-strategy.md) §Implementation Tests · AR-10
 **Objective**: Prove the lockfile and type-check on the modified tree.
 
-- [ ] 1.3.1 Run IT-1 and IT-2 (`npm ci --ignore-scripts`, `npm pack --dry-run --ignore-scripts`, `npm ls react esbuild`, `npx tsc --noEmit`) and record the results
-- [ ] 1.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts
+- [x] 1.3.1 Run IT-1 and IT-2 (`npm ci --ignore-scripts`, `npm pack --dry-run --ignore-scripts`, `npm ls react esbuild`, `npx tsc --noEmit`) and record the results ✅ (completed: 2026-12-02 18:11; npm ci OK; pack 162 files, 0 discovery-ui; npm ls (empty); tsc OK)
+- [x] 1.3.2 Run the phase gate, full `npm run verify`, and the file-size check — record the verdicts ✅ (completed: 2026-12-02 18:16; full verify PASS 1442/0; map ok; touched sources under the size signal; review clean)
 
 **Deliverables**:
 - [ ] Phase gate and full verify pass.
