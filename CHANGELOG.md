@@ -16,27 +16,133 @@ All notable changes to CodeOps are recorded here.
   under `$CODEOPS_DATA_DIR/discovery` (default `~/.local/share/opencode/codeops/discovery`) may hold
   answer text; they are no longer used and may be removed by hand. CodeOps never deletes them.
 
-## Unreleased
+## 4.0.0 — 2026-12-02
 
 ### Breaking Changes
 
-- discovery: remove the local Discovery page, its agent tools, its flags, and the `discovery` config
-  key; question rounds are asked in chat (see Compatibility).
+- discovery: ask every question round in chat
+- discovery: remove the discovery config key and the setup and analyze flags
+- discovery: remove the local Discovery page and its agent tools
+- restore the 2.8.1 skills, protocols, agents, scripts, and plugin
+
+### Fixes
+
+- repo: read CI job logs that gh refuses for terminal escape sequences
+- discovery: close the Phase 2 review findings
+- ci-watch: close the RD-11 acceptance gaps
+- issue-capture: close the Phase 4 review findings
+- preflight: close the Discovery-path deferral residual
+- preflight: close the Phase 3 review findings
+- exec-plan: close the Phase 2 review findings
+- issue-capture: close the Phase 1 re-review residuals
+- issue-capture: close the Phase 1 review findings
+- setup: close the Phase 4 review findings
+- skill: close the Phase 3 review findings
+- repo: close the Phase 2 review findings
+- config: close the Phase 1 review findings
+- file-size: close the remaining re-review findings
+- file-size: run the helper with python3 and make the CI guard portable
+- file-size: apply the phase review findings and record the plan verdicts
+- restore-2x: close the Gate A review findings
+- release: ignore the layout schema version in the version-parity guard
+
+### Documentation
+
+- roadmap: mark RD-12 done
+- remove-discovery: record the RD-12 acceptance evidence
+- setup-codeops: pin the legacy-line terminator and marker matching
+- discovery: document the Discovery removal and refresh the project facts
+- remove-discovery: preflight the plan
+- remove-discovery: add the RD-12 implementation plan
+- ci-watching: add the RD-11 implementation plan
+- agents: refresh the managed project facts for the issues skill
+- acceptance: complete RD-10 and record acceptance evidence
+- capture: extend the issue-capture protocol for tracking and closing
+- issues-skill-and-plans-from-issues: preflight the plan
+- requirements: resolve RD-10 preflight findings
+- issue-capture: record acceptance and complete RD-09
+- plan: label the findings-ledger notes by phase
+- issue-capture: tighten the batch and regression wording
+- plan: resolve the issue-capture preflight findings
+- plan: add the issue-capture plan for RD-09
+- requirements: add RD-12 to remove Discovery
+- agents: refresh the project guidance after setup-repo
+- roadmap: mark RD-08 done
+- plan: record the setup-repo acceptance
+- plan: align the scaffold order and record the accepted note
+- config: document the consent host normalization
+- plan: pass the setup-repo preflight and mark it ready
+- plan: close the preflight iteration 3 findings
+- plan: close the preflight iteration 2 findings
+- plan: revise the setup-repo plan after preflight iteration 1
+- plan: add the setup-repo plan for RD-08
+- roadmap: count the merged repo provider work
+- plan: record the acceptance phase baseline and scope
+- plan: mark the file-size judge plan and roadmap done
+- plan: preflight the file-size judge plan
+- plan: add the file-size judge plan for RD-06
+- requirements: add the 4.0.0 file-size judge and GitHub repo integration RDs
+- restore-2x: close 4.0.0 part A
+- restore-2x: record the 2.x restore and withdraw lean delivery
+- enhance: list /enhance in the README commands table with an example and the install note
+
+### Chores
+
+- file-size: record the Phase 2 keep-whole verdict
+- remove-discovery: record the Phase 2 green result
+- remove-discovery: record the Phase 2 red result
+- remove-discovery: complete Phase 1 and record its review
+- remove-discovery: record the Phase 1 red result
+- file-size: record the coverage-hunt suite keep-whole verdict
+- split-adapter-spec: mark the task done
+- file-size: record the Phase 3 keep-whole verdict
+- file-size: record the Phase 2 keep-whole verdict
+- plan: mark the Phase 1 gate verified
+- file-size: record the Phase 1 keep-whole verdict
+- file-size: record the Phase 4 keep-whole verdict
+- file-size: record the Phase 1 keep-whole verdicts
+
+### Tests
+
+- remove-discovery: re-pin the coverage and setup suites to chat-only rounds
+- remove-discovery: pin the config key, guidance, and docs removal
+- remove-discovery: pin the removed page, runtime, packaging, and map group
+- remove-discovery: pin the plugin tool surface without Discovery tools
+- split-adapter-spec: split the adapter specification suite
+- preflight: add the Phase 3 cross-file checks
+- exec-plan: add the ST-13/ST-14 specification cases
+- exec-plan: add the Phase 2 cross-file drift checks
+- issue-capture: add the protocol implementation checks
+- issue-capture: register the content suite in the test map
+- issue-capture: pin the capture protocol specification
+- file-size: cover helper internals and fix same-day rename history
+- file-size: add the helper specification suite
 
 ### Features
 
-- issues: replace the GitHub-only `github-issues` skill with the provider-neutral `issues` skill —
-  overview and triage, explicit create, cluster-to-plan hand-off with a tracking parent, pending
-  closes, and guarded close/reopen through `scripts/codeops_repo.py`. Existing installs remove the
-  marker-owned `github-issues` directory on upgrade.
-- issue-capture: capture out-of-scope defects found during work with evidence, dedupe and scrub
-  them, approve one batch, and keep a per-repository "CodeOps backlog" dashboard. No new command or
-  schema; the existing repository adapter performs every tracker operation.
-- ci-watching: after an exec-plan push, watch the pushed HEAD's required CI runs, attribute red
-  runs (infrastructure → unrelated → ours), fix our failures once, capture unrelated failures as
-  `bug` candidates, and record `## CI watches` in the plan ledger. The adapter now targets the push
-  repository, exposes the workflow probe, supports a zero-run grace and `--lines`, and validates
-  full commit SHAs.
+- ci-watch: own the CI watch protocol and wire exec-plan
+- repo: read CI runs from the push repository
+- capture: add the pending-close ledger reader
+- plans: add issue references to plans, commits, and the roadmap
+- issues: replace github-issues with the provider-neutral issues skill
+- adapter: add issue relations, unlink, close-check, and overview reads
+- issue-capture: add adapter composition cases and release note
+- preflight: wire issue capture into preflight and the split offer
+- exec-plan: wire issue capture into the execution flow
+- issue-capture: add the shared capture protocol
+- setup: integrate the repo step into the workflows
+- skill: add the setup-repo connection skill
+- repo: validate the repo config and add read-only discovery flags
+- config: add the repo config helper, schema, and validator
+- repo: add the provider-neutral repository adapter (#6)
+- file-size: measure files at phase end and honor verdicts in review
+- file-size: wire planning and preflight to the size judge
+- file-size: add the assess-file-size judge skill
+- file-size: add the measurement helper
+- enhance: add the /enhance command to improve a question or research prompt before running it
+- plan: record each task transition with one codeops_plan.py mark call
+- plugin: keep an executing run's place across compaction
+- skills: make every skill description a trigger, not a summary
 
 ## 3.1.0 — 2026-11-28
 
