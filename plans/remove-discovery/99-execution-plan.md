@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-02 18:42
-> **Progress**: 17/20 tasks (85%)
+> **Progress**: 18/20 tasks (90%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -166,7 +166,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Objective**: Prove the RD is delivered and leave durable evidence.
 
 - [x] 3.1.1 Run the AC-8 smoke on a temp fixture with a fresh agent reading only the setup-codeops cleanup text; record the byte diff — `plans/remove-discovery/05-findings.md` ✅ (completed: 2026-12-02 18:42; smoke byte-exact (557→480); wording clarified)
-- [ ] 3.1.2 Record the AC-1…AC-11 evidence map — `plans/remove-discovery/05-findings.md`
+- [x] 3.1.2 Record the AC-1…AC-11 evidence map — `plans/remove-discovery/05-findings.md` ✅ (completed: 2026-12-02 18:42; AC-1…AC-11 mapped)
 - [ ] 3.1.3 Run one independent acceptance review on the full plan diff; fix or record every material finding
 - [ ] 3.1.4 Run the final full verify and `check --strict`, mark RD-12 Done on the roadmap, and complete the plan — `plans/00-roadmap.md`
 
