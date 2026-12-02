@@ -199,6 +199,8 @@ describe("ST-29 pending closes", () => {
   it("scans live and archived plans explicitly and caps the run", () => {
     containsAll([
       "`issues pending closes` is an explicit mode",
+      "Read the rows with `python3 \"${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py\" closes --root . --json --pending`",
+      "the JSON carries each row's PR, commits, and branch",
       "flat `plans/` and `plans/_archive/**`, nested `codeops/features/*/plans/` and `codeops/_archive/**/plans/`",
       "`awaiting merge`, `blocked`, or `stale`",
       "close-check",

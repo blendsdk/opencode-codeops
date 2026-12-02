@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 15:22
-> **Progress**: 43/56 tasks (77%)
+> **Last Updated**: 2026-12-02 15:43
+> **Progress**: 51/56 tasks (91%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -284,7 +284,7 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ## Phase 5: Pending-Close Loop
 
-> **Phase baseline tree**: recorded by exec-plan from the phase-start snapshot.
+> **Phase baseline tree**: 06756cf64422f88ff4f3fb25067021030a8b84a9
 > **Reasoning**: xhigh — irreversible tracker closes and consent boundaries.
 
 ### Step 5.1: Specification Tests
@@ -292,8 +292,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-02](03-02-issue-capture-dashboard-and-batch.md), [03-03](03-03-issues-skill.md), [03-04](03-04-plan-references-and-roadmap.md) · AR-24, AR-25, AR-29, AR-30
 **Objective**: Pin the live/archive reader, ledger transitions, pending-close mode, and parent-last end-to-end.
 
-- [ ] 5.1.1 [spec-author] Add the ST-37/ST-38 end-to-end cases to the content/state suites — `scripts/issues-skill-content.spec.test.mjs`, `scripts/issues-plan-content.spec.test.mjs`, `scripts/issue-capture-state.impl.test.mjs`
-- [ ] 5.1.2 Run the suites and record the expected red failures — no close-loop implementation yet
+- [x] 5.1.1 [spec-author] Add the ST-37/ST-38 end-to-end cases to the content/state suites — `scripts/issues-skill-content.spec.test.mjs`, `scripts/issues-plan-content.spec.test.mjs`, `scripts/issue-capture-state.impl.test.mjs` ✅ (completed: 2026-12-02 15:37)
+- [x] 5.1.2 Run the suites and record the expected red failures — no close-loop implementation yet ✅ (completed: 2026-12-02 15:37)
 
 **Deliverables**:
 - End-to-end close-loop oracles
@@ -308,10 +308,10 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-04](03-04-plan-references-and-roadmap.md) §Ledger
 **Objective**: Complete the pending-close loop.
 
-- [ ] 5.2.1 Add the recursive live/archive plan discovery, the `stale`/`blocked` scan set, the 25-check cap, and the `## Issue closes` reader — `scripts/codeops_plan.py`
-- [ ] 5.2.2 Implement `issues pending closes`, close-check calls, states (including `stale` recovery), and parent-last — `skills/issues/SKILL.md`
-- [ ] 5.2.3 Write the ledger before the plan-end batch; add the end-of-plan commit when the mode has one, the `--auto-commit` outcomes follow-up when it does not, or leave it uncommitted in `--no-commit`; run the FR-7 guards, and close the parent last — `skills/exec-plan/**`
-- [ ] 5.2.4 Run the suites and verify green — no test editing
+- [x] 5.2.1 Add the recursive live/archive plan discovery, the `stale`/`blocked` scan set, the 25-check cap, and the `## Issue closes` reader — `scripts/codeops_plan.py` ✅ (completed: 2026-12-02 15:37)
+- [x] 5.2.2 Implement `issues pending closes`, close-check calls, states (including `stale` recovery), and parent-last — `skills/issues/SKILL.md` ✅ (completed: 2026-12-02 15:37)
+- [x] 5.2.3 Write the ledger before the plan-end batch; add the end-of-plan commit when the mode has one, the `--auto-commit` outcomes follow-up when it does not, or leave it uncommitted in `--no-commit`; run the FR-7 guards, and close the parent last — `skills/exec-plan/**` ✅ (completed: 2026-12-02 15:37)
+- [x] 5.2.4 Run the suites and verify green — no test editing ✅ (completed: 2026-12-02 15:37)
 
 **Deliverables**:
 - Bounded live/archive reader
@@ -324,8 +324,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ### Step 5.3: Implementation Tests and Hardening
 
-- [ ] 5.3.1 Add end-to-end fake-`gh`/`git` cases: second run no re-propose, stale/blocked, parent-last failure — `scripts/issues-plan-content.impl.test.mjs`
-- [ ] 5.3.2 Run the phase gate and record the result — no code changes
+- [x] 5.3.1 Add end-to-end fake-`gh`/`git` cases: second run no re-propose, stale/blocked, parent-last failure — `scripts/issues-plan-content.impl.test.mjs` ✅ (completed: 2026-12-02 15:37; reader + terminal/retry cases)
+- [x] 5.3.2 Run the phase gate and record the result — no code changes ✅ (completed: 2026-12-02 15:43; phase gate + full verify PASS)
 
 **Deliverables**:
 - End-to-end close-loop tests

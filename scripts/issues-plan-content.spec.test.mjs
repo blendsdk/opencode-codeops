@@ -81,6 +81,11 @@ describe("ST-35 exec-plan references and ledger", () => {
   it("writes the close ledger and the plan-end order", () => {
     contains("skills/exec-plan/SKILL.md", [
       "`## Issue closes`",
+      "Write the ledger before the plan-end batch",
+      "the end-of-plan commit carries it",
+      "the outcome follow-up commit carries it",
+      "it stays uncommitted",
+      "run the FR-7 guards",
       "awaiting merge",
       "close the parent last",
     ])

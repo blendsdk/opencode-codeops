@@ -54,6 +54,10 @@ In `--auto-commit` there is **no end-of-plan commit**. The batch never blocks ex
 `TODO`/`FIXME` rewrite is a follow-up commit under the active mode: ask in ask-commit, commit and
 push in auto-commit, and no git operation in no-commit.
 
+The close ledger is written before the plan-end batch. Its outcomes follow the same commit mode:
+the end-of-plan commit in ask-commit, the outcome follow-up in auto-commit, and an uncommitted
+ledger in no-commit.
+
 ## Ask-commit mode (default) — prompt protocol
 
 After each task completes and verification passes, ask the user:

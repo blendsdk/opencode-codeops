@@ -111,7 +111,10 @@ and is not commented on again.
 
 1. Scan `05-findings.md` recursively in flat `plans/` and `plans/_archive/**`, nested
    `codeops/features/*/plans/` and `codeops/_archive/**/plans/` for `## Issue closes` rows in
-   `awaiting merge`, `blocked`, or `stale`.
+   `awaiting merge`, `blocked`, or `stale`. Read the rows with
+   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" closes --root . --json --pending`;
+   the JSON carries each row's PR, commits, and branch, and the terminal `declined` and
+   `closed #n` rows are already filtered.
 2. For each row, call `close-check` with the ledger's PR and commits. Cap the run at 25 `close-check`
    calls and process `awaiting merge` and `blocked` rows before `stale`, so a stale row cannot
    starve an active one. `required: "unknown"` and `state: "none"` are not green.

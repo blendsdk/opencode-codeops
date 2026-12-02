@@ -10,6 +10,7 @@ transition instead of several bookkeeping steps.
 Usage:
   python3 codeops_plan.py [--root ROOT] [--plan PLAN] [--json | --progress-bar]
   python3 codeops_plan.py mark [--root ROOT] --plan PLAN --task ID --state implemented|done|blocked [--note TEXT]
+  python3 codeops_plan.py closes [--root ROOT] [--json] [--pending]
 """
 
 from __future__ import annotations
@@ -462,11 +463,122 @@ def mark_main(argv: list[str]) -> int:
     return 0
 
 
-def discover_plans(root: Path) -> tuple[Path, ...]:
-    """Discover flat and nested plan directories by their execution plan."""
+def discover_plans(root: Path, *, include_archived: bool = False) -> tuple[Path, ...]:
+    """Discover live plan directories by their execution plan.
+
+    Live reports exclude the archive trees by default; the close-ledger reader
+    passes ``include_archived=True`` because an issue can still be awaiting a
+    merge after its plan was archived.
+    """
     paths = set((root / "plans").glob("*/99-execution-plan.md"))
     paths.update((root / "codeops" / "features").glob("*/plans/*/99-execution-plan.md"))
+    if include_archived:
+        paths.update((root / "plans" / "_archive").glob("**/99-execution-plan.md"))
+        paths.update((root / "codeops" / "_archive").glob("**/99-execution-plan.md"))
     return tuple(sorted(path.parent for path in paths))
+
+
+#: The close-ledger heading. The section ends at the next level-two heading.
+CLOSES_HEADING_RE = re.compile(r"^##\s+Issue closes\s*$")
+
+
+def parse_issue_closes(findings_text: str) -> tuple[dict[str, str], ...]:
+    """Return the close-ledger rows from one `05-findings.md` text.
+
+    Fenced examples are ignored, as are the header, the separator, and any row
+    that does not carry the five published columns. The values are returned as
+    written; the state keeps its full text, including a `blocked (<reason>)`.
+    """
+    rows: list[dict[str, str]] = []
+    in_section = False
+    in_fence = False
+    for line in findings_text.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if not in_section:
+            if CLOSES_HEADING_RE.match(line):
+                in_section = True
+            continue
+        if line.startswith("## "):
+            break
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip().strip("`") for cell in stripped.strip("|").split("|")]
+        if len(cells) != 5:
+            continue
+        if cells[0].lower() == "issue":
+            continue
+        if set(cells[0]) <= set("-: "):
+            continue
+        issue, pr, commits, branch, state = cells
+        if not issue:
+            continue
+        rows.append(
+            {
+                "issue": issue,
+                "pr": pr,
+                "commits": commits,
+                "branch": branch,
+                "state": state,
+            }
+        )
+    return tuple(rows)
+
+
+def collect_issue_closes(root: Path, *, pending_only: bool = False) -> tuple[dict[str, str], ...]:
+    """Collect close-ledger rows from every discovered live and archived plan.
+
+    ``pending_only`` keeps the scan set the pending-close mode acts on:
+    `awaiting merge`, `blocked`, and `stale`. Terminal `declined` and
+    `closed #n` rows are dropped so a second run cannot re-propose them.
+    """
+    entries: list[dict[str, str]] = []
+    for plan_dir in discover_plans(root, include_archived=True):
+        ledger = plan_dir / "05-findings.md"
+        if not ledger.is_file():
+            continue
+        try:
+            text = ledger.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        try:
+            plan = plan_dir.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            plan = str(plan_dir)
+        for row in parse_issue_closes(text):
+            if pending_only and not row["state"].startswith(
+                ("awaiting merge", "blocked", "stale")
+            ):
+                continue
+            entries.append({"plan": plan, **row})
+    return tuple(entries)
+
+
+def closes_main(argv: list[str]) -> int:
+    """Print the close-ledger rows from live and archived plans."""
+    parser = argparse.ArgumentParser(
+        prog="codeops_plan.py closes", description="List the issue-close ledger rows."
+    )
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--pending",
+        action="store_true",
+        help="keep only awaiting merge, blocked, and stale rows",
+    )
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    entries = collect_issue_closes(root, pending_only=args.pending)
+    if args.json:
+        print(json.dumps({"closes": list(entries)}, indent=2))
+    else:
+        for entry in entries:
+            print(f"{entry['plan']}: {entry['issue']} ({entry['state']})")
+    return 0
 
 
 def rd_delivery(statuses: tuple[PlanStatus, ...]) -> dict[str, str]:
@@ -506,10 +618,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Inspect selected plans (read-only), or record one task transition with ``mark``."""
+    """Inspect selected plans (read-only), record a task transition, or list close rows."""
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["mark"]:
         return mark_main(argv[1:])
+    if argv[:1] == ["closes"]:
+        return closes_main(argv[1:])
     args = build_parser().parse_args(argv)
     root = args.root.resolve()
     plan_dirs = (args.plan if args.plan.is_absolute() else root / args.plan,) if args.plan else discover_plans(root)

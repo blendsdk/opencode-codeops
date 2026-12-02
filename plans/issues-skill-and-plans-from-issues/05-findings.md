@@ -56,6 +56,12 @@
 | RV-307 | 4 | MINOR | issue-map | fixed |
 | RV-308 | 4 | MINOR | coverage | fixed |
 | RV-309 | 4 | MINOR | test-specificity | fixed |
+| RV-401 | 5 | HIGH | archive-live-leak | fixed |
+| RV-402 | 5 | MEDIUM | ledger-decoding | fixed |
+| RV-403 | 5 | MEDIUM | reader-contract | fixed |
+| RV-404 | 5 | MEDIUM | ledger-timing | fixed |
+| RV-405 | 5 | LOW | e2e-coverage | fixed |
+| RV-406 | 5 | LOW | usage | fixed |
 
 **Notes**
 

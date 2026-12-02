@@ -132,8 +132,11 @@ one, its parent on `> **Tracking issue**: gh:<n>`. Execution follows these rules
   and a task without a token references every member issue, never the parent. A
   `> **Issue map**: <task-id> → <ref>` entry overrides that for the named task.
 - The plan-end summary prints `Refs <issue ref>` for the PR description and never `Closes`.
-- The plan ledger gains `## Issue closes`. Write `awaiting merge` before the plan-end batch, run
-  `close-check`, and close the parent last.
+- The plan ledger gains `## Issue closes`. Write the ledger before the plan-end batch with
+  `awaiting merge` rows, run the FR-7 guards before offering a close, and close the parent last.
+  The outcome follows the active commit mode: in `--ask-commit` the end-of-plan commit carries it;
+  in `--auto-commit` the outcome follow-up commit carries it, using a ledger-only commit when no
+  TODO rewrite exists; in `--no-commit` it stays uncommitted until the user commits.
 
 ## Resolve the plan path first (layout-aware)
 

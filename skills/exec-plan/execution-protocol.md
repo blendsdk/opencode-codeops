@@ -607,8 +607,9 @@ the tool never blocks, delays, or changes any step.
 1. Complete the current task before stopping.
 2. **🚨 First: update `99-execution-plan.md`** with ALL completed tasks (before anything else).
 3. Run the verify command (output captured per the Verify-output capture rule).
-4. Show the plan-end issue batch after the final verify when the plan is complete (see
-   §Issue capture points); it is independent of the commit step.
+4. Write any `## Issue closes` ledger rows before the plan-end batch, then show the plan-end issue
+   batch after the final verify when the plan is complete (see §Issue capture points); it is
+   independent of the commit step.
 5. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
 6. If this run set a session level through `--auto-effort`, clear it before the summary:
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --dir "$CODEOPS_TMPDIR"`.
