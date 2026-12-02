@@ -23,4 +23,5 @@
 | scripts/coverage-hunt-content.spec.test.mjs | keep-whole | One oracle for one shared protocol; every describe reads the same document through shared section helpers; a split would duplicate them | 414 | 2026-12-02 |
 | scripts/issue-capture-content.impl.test.mjs | keep-whole | One protocol concern inside the 200–500 aim band; the drift block shares private helpers, so a split would duplicate or export them. | 366 | 2026-12-02 |
 | scripts/issue-capture-content.spec.test.mjs | keep-whole | One oracle for one protocol contract; the integration groups guard the same phrases and change together. The only seam duplicates helpers and adds a third map registration. | 1041 | 2026-12-02 |
+| scripts/page-removal-content.spec.test.mjs | keep-whole | One oracle for one RD's removal contract; every case shares the read, section, payload, and fixture helpers, so a split would duplicate or export them | 372 | 2026-12-02 |
 | scripts/setup-repo-content.spec.test.mjs | keep-whole | One feature oracle; any split duplicates the 97-line text-helper block or adds a shared module no sibling content spec uses. | 414 | 2026-12-01 |

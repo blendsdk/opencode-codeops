@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-02 18:41
-> **Progress**: 15/20 tasks (75%)
+> **Progress**: 16/20 tasks (80%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -144,7 +144,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Objective**: Prove the user-facing error and get the required specialist review.
 
 - [x] 2.3.1 Run IT-3 (a strict adapter command on a `discovery` config in a temp git repo); dispatch `agent-pipeline-reviewer` on the Phase 2 diff, including a `git diff` check that the `CODEOPS-SPECIALISTS` block is unchanged; fix or record every material finding ✅ (completed: 2026-12-02 18:41; IT-3 PASS; pipeline review 1 MAJOR + 1 MINOR fixed; correctness review clean (1 MINOR fixed))
-- [ ] 2.3.2 Run the phase gate, full `npm run verify`, `check --strict`, and the file-size check — record the verdicts
+- [x] 2.3.2 Run the phase gate, full `npm run verify`, `check --strict`, and the file-size check — record the verdicts ✅ (completed: 2026-12-02 18:41; full verify PASS 1436/0; map ok; page-removal oracle keep-whole recorded)
 
 **Deliverables**:
 - [ ] IT-3 fails with `invalid-input` naming `/discovery`; specialist review recorded; phase gate, full verify, and `map ok` pass.
