@@ -20,5 +20,3 @@ skills/blendsdk
 # keep it out of git so it never blocks the release clean-tree check.
 .opencode/
 
-# Discovery UI build output (built by the release and the prepack step).
-discovery-ui/dist/

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 18:05
-> **Progress**: 3/20 tasks (15%)
+> **Last Updated**: 2026-12-02 18:10
+> **Progress**: 4/20 tasks (20%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -64,7 +64,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Reference**: [03-01](03-01-runtime-and-packaging.md) §Plugin entry, §Packaging, §Deleted files, §Test map
 **Objective**: Make the red cases green by deleting, never by adding.
 
-- [ ] 1.2.1 Delete the runtime modules, the UI, the build script, the Discovery runtime/UI tests, and the `discovery.ui` map group; unwire `plugin/index.ts`; remove `build:discovery`, `prepack`, the `discovery-ui` typecheck project, the `files` entries, and the `.gitignore` entry; remove the on-disk `discovery-ui/`; `npm uninstall` exactly the eight UI-only packages — one commit with the subject `feat(discovery)!: remove the local Discovery page and its agent tools` (AR-24)
+- [x] 1.2.1 Delete the runtime modules, the UI, the build script, the Discovery runtime/UI tests, and the `discovery.ui` map group; unwire `plugin/index.ts`; remove `build:discovery`, `prepack`, the `discovery-ui` typecheck project, the `files` entries, and the `.gitignore` entry; remove the on-disk `discovery-ui/`; `npm uninstall` exactly the eight UI-only packages — one commit with the subject `feat(discovery)!: remove the local Discovery page and its agent tools` (AR-24) ✅ (completed: 2026-12-02 18:10; page, runtime, build callers, map group, UI deps removed; full gate PASS)
 - [ ] 1.2.2 Run the spec cases green
 
 **Deliverables**:
