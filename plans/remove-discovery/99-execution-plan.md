@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 18:33
-> **Progress**: 14/20 tasks (70%)
+> **Last Updated**: 2026-12-02 18:41
+> **Progress**: 15/20 tasks (75%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -143,7 +143,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Reference**: [07](07-testing-strategy.md) IT-3 · [00-index](00-index.md) §Specialist Agents · AR-4, 11
 **Objective**: Prove the user-facing error and get the required specialist review.
 
-- [ ] 2.3.1 Run IT-3 (a strict adapter command on a `discovery` config in a temp git repo); dispatch `agent-pipeline-reviewer` on the Phase 2 diff, including a `git diff` check that the `CODEOPS-SPECIALISTS` block is unchanged; fix or record every material finding
+- [x] 2.3.1 Run IT-3 (a strict adapter command on a `discovery` config in a temp git repo); dispatch `agent-pipeline-reviewer` on the Phase 2 diff, including a `git diff` check that the `CODEOPS-SPECIALISTS` block is unchanged; fix or record every material finding ✅ (completed: 2026-12-02 18:41; IT-3 PASS; pipeline review 1 MAJOR + 1 MINOR fixed; correctness review clean (1 MINOR fixed))
 - [ ] 2.3.2 Run the phase gate, full `npm run verify`, `check --strict`, and the file-size check — record the verdicts
 
 **Deliverables**:

@@ -74,13 +74,15 @@ Owners:
   migration applied, a blocked migration preview, or a stop on an unsafe or invalid
   `codeops/codeops.json` — except: `--dry-run` (reports what it would remove), the not-a-git-repo
   refusal, and a declined migration confirmation (nothing changes). A symlinked `AGENTS.md` is never
-  written. When `AGENTS.md`, the block, or the line is absent, it is silent. When the markers are
-  malformed and the file contains the legacy line, it changes nothing and suggests
+  written. When `AGENTS.md` is absent, it has neither `CODEOPS-PROJECT` marker, or the block has no
+  such line, it is silent. When the markers are malformed — only one present, either duplicated, or
+  reversed — and the file contains the legacy line, it changes nothing and suggests
   `analyze-project`. A removal is reported in one line.
 - `skills/analyze-project/SKILL.md`, managed-section steps: the legacy line is never rendered; a
   refresh drops any copy from the generated managed content through the existing managed-section
-  replacement (owned sub-blocks stay byte-for-byte; malformed markers keep the existing
-  stop-and-name-the-fix rule). No symlink rule is added here.
+  replacement (owned sub-blocks stay byte-for-byte). With neither marker, step 4 creates the
+  section; malformed markers (only one, duplicated, reversed) stop without writing and name the
+  manual fix. No symlink rule is added here.
 
 ## README (FR-7)
 

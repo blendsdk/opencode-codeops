@@ -17,10 +17,11 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { after, describe, it } from "node:test"
 
 /** Repository root: this file lives in `<root>/scripts/`. */
-const ROOT = new URL("..", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL("..", import.meta.url))
 
 /** Fixture directories created by this suite; removed on exit. */
 const fixtures = []
@@ -93,6 +94,16 @@ function section(text, heading) {
     (line, index) => index > start && /^#+ /.test(line) && line.match(/^#+/)[0].length <= level
   )
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n")
+}
+
+/**
+ * Assert that a Markdown document has no heading line starting with a text.
+ *
+ * @param {string} path - Repository-relative path, for the message.
+ * @param {RegExp} heading - Pattern for the heading line, anchored per line.
+ */
+function assertNoHeading(path, heading) {
+  assert.doesNotMatch(read(path), heading, `${path} must not keep ${heading}`)
 }
 
 /**
@@ -228,7 +239,7 @@ describe("chat-only question rounds (ST-11)", () => {
       assert.match(rounds, /`CV-NNN`/)
       assert.match(rounds, /STOP packets stay in chat/)
       assert.match(rounds, /exact text/)
-      assert.equal(section(text, "### Discovery integration"), "")
+      assertNoHeading(skill, /^#+ Discovery integration/m)
     })
   }
 
@@ -250,8 +261,8 @@ describe("chat-only question rounds (ST-11)", () => {
       for (const term of terms) if (term.test(flat(text))) hits.push(`${path}: ${term}`)
     }
     assert.deepEqual(hits, [])
-    assert.equal(section(read("_shared/zero-ambiguity-gate.md"), "## Discovery (optional answer surface)"), "")
-    assert.equal(section(read("skills/preflight/report-format.md"), "### Discovery path"), "")
+    assertNoHeading("_shared/zero-ambiguity-gate.md", /^#+ Discovery \(optional answer surface\)/m)
+    assertNoHeading("skills/preflight/report-format.md", /^#+ Discovery path/m)
   })
 })
 
@@ -292,7 +303,7 @@ describe("legacy managed line (ST-13)", () => {
     const analyze = flat(read("skills/analyze-project/SKILL.md"))
     assert.ok(analyze.includes(LEGACY_LINE), "analyze-project must name the legacy line")
     assert.match(analyze, /never rendered/)
-    assert.equal(section(read("skills/analyze-project/SKILL.md"), "## Discovery switch"), "")
+    assertNoHeading("skills/analyze-project/SKILL.md", /^#+ Discovery switch/m)
     const scaffold = flat(read("skills/setup-codeops/scaffold.md"))
     assert.match(scaffold, /change nothing under `codeops\/`/)
   })
@@ -320,7 +331,7 @@ describe("scaffold payload (ST-14)", () => {
 describe("README (ST-15)", () => {
   it("has no Discovery section and still documents the data directory", () => {
     const readme = read("README.md")
-    assert.equal(section(readme, "## Discovery"), "")
+    assertNoHeading("README.md", /^#+ Discovery\s*$/m)
     for (const term of ["localhost:4747", "CODEOPS_DISCOVERY_PORT", "build:discovery"]) {
       assert.ok(!readme.includes(term), term)
     }

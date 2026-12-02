@@ -19,10 +19,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { after, describe, it } from "node:test"
 
 /** Repository root: this file lives in `<root>/plugin/`. */
-const ROOT = new URL("..", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL("..", import.meta.url))
 
 /** Fixture directories created by this suite; removed on exit. */
 const fixtures = []

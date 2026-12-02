@@ -80,9 +80,10 @@ refusal, and a declined migration confirmation, which change nothing.
   `CODEOPS-TESTING` sub-block; leave copies outside the block untouched.
 - Remove only the line and its own line terminator; no other byte changes.
 - Never write through a symlinked `AGENTS.md`.
-- When `AGENTS.md`, the block, or the line is absent, say nothing.
-- When the `CODEOPS-PROJECT` markers are missing, duplicated, or reversed and the file contains the
-  line, change nothing and suggest `analyze-project`.
+- When `AGENTS.md` is absent, it has neither `CODEOPS-PROJECT` marker, or the block has no such
+  line, say nothing.
+- When the markers are malformed — only one present, either duplicated, or reversed — and the file
+  contains the line, change nothing and suggest `analyze-project`.
 - Report a removal in one line: `Removed the legacy Discovery line from AGENTS.md.`
 
 ## Offer the repository step
