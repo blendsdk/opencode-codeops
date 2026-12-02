@@ -23,7 +23,10 @@
 | RV-008 | 2 | MINOR | scripts/issue-capture-content.impl.test.mjs | fixed |
 | RV-009 | 2 | MINOR | skills/exec-plan/execution-protocol.md | fixed |
 | RV-010 | 2 | MINOR | scripts/issue-capture-content.spec.test.mjs | fixed |
+| RR-001 | 2 | MINOR | plans/issue-capture/05-findings.md | fixed |
 
-RV-001 and RV-002 were resolved under `--auto-design` (root invocation `ep-issue-capture-20261202-1`): RV-001 aligns the protocol with RD-08 AC-1, and RV-002 restores the trivial-task point and the commit-mode split. No finding was waived.
+Phase 1: RV-001 and RV-002 were resolved under `--auto-design` (root invocation `ep-issue-capture-20261202-1`): RV-001 aligns the protocol with RD-08 AC-1, and RV-002 restores the trivial-task point and the commit-mode split. No finding was waived.
 
-The scoped re-review of the fix diff kept RV-001 and RV-004 open and raised RR-001…RR-003. The residuals were closed in the follow-up fix and verified by the full gate; per the one-re-review cap, no third review was run.
+Phase 1: The scoped re-review of the fix diff kept RV-001 and RV-004 open and raised RR-001…RR-003. The residuals were closed in the follow-up fix and verified by the full gate; per the one-re-review cap, no third review was run.
+
+Phase 2: RV-001, RV-002, and RR-001 were resolved under `--auto-design` (same root invocation); the scoped re-review resolved all ten findings. No finding was waived.
