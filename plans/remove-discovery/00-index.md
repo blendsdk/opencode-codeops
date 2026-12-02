@@ -36,14 +36,14 @@ workflows.
 
 ## Planning Coverage
 
-> **Coverage**: 4/4 clusters · 12/12 categories · 23 candidates (17 merged material root causes) · 9 residual limits · Effort: high→unavailable · Independence: uniform-effort
+> **Coverage**: 4/4 clusters · 12/12 categories · 22 candidates (15 merged material root causes) · 9 residual limits · Effort: high→unavailable · Independence: uniform-effort
 > **Freshness**: Coverage as of 2026-12-02; artifacts: RD-12, register rows 129–131, the plugin entry and Discovery modules, the schema/validator, the stage/preflight/setup/analyze skills, `_shared/`, README/AGENTS/CHANGELOG, `scripts/release.mjs`, the test map, and the dependent suites.
 
 | Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
 |---------|------|----------|----------------------|------------|---------------|------------|
 | C1 | Product and scope | RD-12, AR-129…131, every Discovery hit outside records, `plugin/index.ts`, `package.json`, the map, CHANGELOG headers | No test run; unknown-token handling per skill | 6 → AR-2, 4, 7, 12, 13, 18 | No scope creep found | high |
 | C2 | Behavior and edges | Validation path, plugin config reads, scaffold/toggle/managed line, fallback wording, `CODEOPS_DATA_DIR` users | Downstream `invalid-input` rendering; real user configs | 4 → AR-2, 4, 12 | The plugin keeps loading on old configs | high |
-| C3 | Technical and data | Plugin compile surface, dependency graph, CI workflows, map dependencies, validator text, importers | No `tsc`/`npm ci` on a modified tree | 6 → AR-9, 10, 13, 14, 15, 16 | CI never builds the page | high |
+| C3 | Technical and data | Plugin compile surface, dependency graph, CI workflows, map dependencies, validator text, importers | No `tsc`/`npm ci` on a modified tree | 6 → AR-8, 9, 10, 13, 14, 15, 16 | CI never builds the page | high |
 | C4 | Risk and stakeholders | `release.mjs`, CHANGELOG, validator, setup/analyze skills, README data notes, specialist brief, coverage wording | Release workflow steps; caller error rendering | 6 → AR-2, 4, 6, 11, 12, 17 | `!` bumps 3.1.0 → 4.0.0 | high |
 
 **Source note:** merged `CV-*` IDs per register row — see [the register](00-ambiguity-register.md) §Coverage Map.
@@ -53,6 +53,7 @@ workflows.
 | # | Document | Description |
 |---|----------|-------------|
 | AR | [Ambiguity Register](00-ambiguity-register.md) | Zero-Ambiguity Gate decisions (audit trail) |
+| PF | [Preflight Report](00-preflight-report.md) | Independent audit; PF-001…PF-015 resolved |
 | 00 | [Index](00-index.md) | This document — overview and navigation |
 | 01 | [Requirements](01-requirements.md) | Thin delta over RD-12 and plan-local decisions |
 | 02 | [Current State](02-current-state.md) | The Discovery surface, removal sites, and file-size verdicts |
@@ -70,12 +71,12 @@ workflows.
 | Scope | RD-12 FR-1…FR-9 and AC-1…AC-11; release separate | AR-1 |
 | Legacy line | One contract in analyze-project and setup-codeops | AR-2 |
 | Old config | Exact `/discovery: unknown property`; remedy in CHANGELOG | AR-4, AR-129 |
-| Phases | Runtime/config/packaging, then guidance/docs, then acceptance | AR-5 |
+| Phases | Runtime/packaging, then config key + guidance/docs, then acceptance | AR-5 |
 | Rounds | `### Question rounds`, chat-only, `CV-NNN`, no `DQ-*` | AR-6, AR-7 |
 | Lockfile | `npm uninstall` of exactly eight packages | AR-10 |
 | Guard | `npm pack` payload minus `CHANGELOG.md`, plus `AGENTS.md` | AR-13 |
 | Release note | Durable `## Compatibility` bullet | AR-12 |
-| Breaking commit | Phase 1 implementation commit `feat(discovery)!: …` | AR-24 |
+| Breaking commit | Task 1.2.1's commit `feat(discovery)!: …` | AR-24 |
 
 ## Specialist Agents
 

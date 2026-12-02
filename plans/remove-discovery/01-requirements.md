@@ -40,10 +40,10 @@
 
 | Decision | Chosen | AR Ref |
 | -------- | ------ | ------ |
-| Legacy line removal | One contract in analyze-project and setup-codeops; setup-codeops applies it after the layout branch even when the config is invalid | AR-2 |
-| Plugin unwiring | Module deletion and `plugin/index.ts` edit in one task/commit | AR-3 |
+| Legacy line removal | One contract; setup-codeops edits only `AGENTS.md` after every layout outcome except `--dry-run`, a non-git refusal, or a declined migration; analyze-project never renders the line | AR-2 |
+| Plugin unwiring | Module deletion, `plugin/index.ts` edit, and every build caller in task 1.2.1 | AR-3 |
 | Old config error | The exact FR-4 error; the remedy is in the CHANGELOG | AR-4 |
-| Phase split | Runtime/config/packaging, then guidance/docs | AR-5 |
+| Phase split | Runtime/packaging, then the schema key with the toggle and scaffold, guidance, and docs | AR-5 |
 | `DQ-*` keys | Removed from all shipped source notes | AR-6 |
 | Question rounds | `### Question rounds` replaces `### Discovery integration`; positive assertions | AR-7 |
 | Lockfile | `npm uninstall` of exactly eight packages | AR-10 |
@@ -51,7 +51,7 @@
 | Release note | Full note in `## Compatibility`; one-line Unreleased bullet | AR-12 |
 | Guard scope | The `npm pack` payload minus `CHANGELOG.md`, plus `AGENTS.md` | AR-13 |
 | Tool-surface test | Discovery-enabled config, isolated data dir and port, cleanup awaited | AR-15 |
-| Breaking commit | Phase 1 implementation commit `feat(discovery)!: …` | AR-24 |
+| Breaking commit | Task 1.2.1's commit `feat(discovery)!: …` | AR-24 |
 
 ## Acceptance Criteria
 
@@ -59,6 +59,6 @@ RD-12 owns AC-1…AC-11. The plan adds these execution criteria:
 
 1. [ ] `npm run verify` passes, and `node bin/codeops-test.mjs check --strict` reports `map ok`.
 2. [ ] `git status --porcelain` shows no `discovery-ui` path after Phase 1.
-3. [ ] No test binds a fixed port or writes the real data directory.
+3. [ ] No test binds a fixed port or writes the real home, temp, or data directory.
 4. [ ] The AC-8 smoke diff is exactly the removed in-block line and is recorded in
        `05-findings.md`.

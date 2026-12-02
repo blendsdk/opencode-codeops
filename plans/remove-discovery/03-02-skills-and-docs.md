@@ -2,7 +2,7 @@
 
 > **Document**: 03-02-skills-and-docs.md
 > **Parent**: [Index](00-index.md)
-> **Implements**: RD-12 FR-2 (instructions), FR-3, FR-4 (managed line, scaffold), FR-6 (content map, AGENTS testing block), FR-7, FR-8 (release note), FR-9
+> **Implements**: RD-12 FR-2 (instructions), FR-3, FR-4 (schema, managed line, scaffold), FR-6 (content map, AGENTS testing block), FR-7, FR-8 (release note), FR-9
 
 ## Overview
 
@@ -20,7 +20,8 @@ methodology (Full Discovery mode, `discovery-phases.md`, the coverage hunt) is u
 | `skills/preflight/SKILL.md` | `## Discovery option` (`--no-discovery`) |
 | `skills/setup-codeops/SKILL.md` | Description tokens `--enable-discovery`, `--disable-discovery`; the Scope bullet; both flag-table rows and the exclusivity sentence; `## Discovery toggle`; the toggle mentions in `## Offer the repository step`; the toggle reference-file bullet |
 | `skills/analyze-project/SKILL.md` | `## Discovery switch` (`--with-discovery`, `--without-discovery`, the `write-config --create` minimal payload, the managed-line rendering) |
-| `scripts/discovery-toggle.mjs`, `scripts/discovery-toggle.spec.test.mjs`, `scripts/discovery-content.spec.test.mjs` | Deleted |
+| `scripts/discovery-toggle.mjs`, `scripts/discovery-toggle.spec.test.mjs` | Deleted in task 2.2.1 with the schema property |
+| `scripts/discovery-content.spec.test.mjs` | Deleted in task 2.1.2 with the re-pinned suites (it pins the text this phase removes) |
 
 No skill accepts, documents, or forwards a Discovery flag afterwards (AC-3). A removed token gets no
 special handling; each skill's existing argument rules apply (AR-18).
@@ -50,28 +51,36 @@ special handling; each skill's existing argument rules apply (AR-18).
 
 `skills/setup-codeops/scaffold.md`: the strict-default payload drops the `discovery` line and the
 "(including Discovery enabled by default)" phrase, so a fresh scaffold writes a config that
-validates against the closed schema (AR-22).
+validates against the closed schema (AR-22). Its step 0 and step 2 stop rules read "change nothing
+under `codeops/`" and point to §Legacy guidance cleanup, which edits only `AGENTS.md` (AR-2).
 
 ## Legacy managed-line removal (FR-4, AC-8)
 
 Exact legacy line: `- Discovery: enabled — question rounds open in the local Discovery page`.
-One contract, carried over from the deleted toggle (AR-2):
+One contract, carried over from the deleted toggle and tightened (AR-2):
 
 - Match: trimmed full-line match, em dash included.
-- Scope: only inside exactly one well-formed `CODEOPS-PROJECT` block; every copy inside is
-  removed; copies outside the block are untouched; every other byte is preserved.
-- Line endings: the file's dominant line ending is kept.
+- Scope: only inside exactly one well-formed `CODEOPS-PROJECT` block and never inside its owned
+  sub-blocks (`CODEOPS-TESTING`); copies outside the block are untouched.
+- Bytes: the line and its own terminator are removed; no other byte changes (mixed line endings
+  stay as they are).
 - Malformed markers (missing, duplicated, reversed): no write.
-- Never write through a symlinked `AGENTS.md`.
 
 Owners:
 
-- `skills/analyze-project/SKILL.md`, managed-section steps: on every refresh, apply the contract;
-  the line is never rendered again. Malformed markers keep the existing stop-and-name-the-fix rule.
-- `skills/setup-codeops/SKILL.md`, a short `## Legacy guidance cleanup` section: after the layout
-  branch — whether it succeeded, was a no-op, or stopped on an invalid `codeops/codeops.json` —
-  apply the contract and report the removal; `--dry-run` reports only; absent or malformed markers
-  → change nothing and suggest `analyze-project`.
+- `skills/setup-codeops/SKILL.md`, a short `## Legacy guidance cleanup` section. It edits only
+  `AGENTS.md`, never `codeops/`, so the layout branch's "change nothing" rules (which govern
+  `codeops/`) still hold. It runs after the layout branch on every outcome — scaffold, no-op,
+  migration applied, a blocked migration preview, or a stop on an unsafe or invalid
+  `codeops/codeops.json` — except: `--dry-run` (reports what it would remove), the not-a-git-repo
+  refusal, and a declined migration confirmation (nothing changes). A symlinked `AGENTS.md` is never
+  written. When `AGENTS.md`, the block, or the line is absent, it is silent. When the markers are
+  malformed and the file contains the legacy line, it changes nothing and suggests
+  `analyze-project`. A removal is reported in one line.
+- `skills/analyze-project/SKILL.md`, managed-section steps: the legacy line is never rendered; a
+  refresh drops any copy from the generated managed content through the existing managed-section
+  replacement (owned sub-blocks stay byte-for-byte; malformed markers keep the existing
+  stop-and-name-the-fix rule). No symlink rule is added here.
 
 ## README (FR-7)
 
@@ -91,7 +100,7 @@ unchanged. This phase changes the managed blocks, so `agent-pipeline-reviewer` r
 
 ## Content test map
 
-`codeops/test-map/content.json` replaces `scripts/discovery-content.spec.test.mjs` with
+Task 2.1.2: `codeops/test-map/content.json` replaces `scripts/discovery-content.spec.test.mjs` with
 `scripts/page-removal-content.spec.test.mjs` (AR-16).
 
 ## CHANGELOG (FR-8, AC-9, AC-10)
@@ -115,7 +124,7 @@ replaces that section at release, so the Compatibility note is the durable recor
 
 | Error Case | Behavior | AR |
 |------------|----------|----|
-| `AGENTS.md` markers missing/duplicated/reversed | analyze-project stops and names the fix (existing rule); setup-codeops changes nothing and suggests analyze-project | AR-2 |
-| Legacy line outside the managed block | Not touched (only the managed block is owned) | AR-2 |
-| `AGENTS.md` is a symlink | No write | AR-2 |
+| `AGENTS.md` markers missing/duplicated/reversed | analyze-project stops and names the fix (existing rule); setup-codeops changes nothing and suggests analyze-project only when the legacy line is present | AR-2 |
+| Legacy line outside the managed block or inside `CODEOPS-TESTING` | Not touched | AR-2 |
+| `AGENTS.md` is a symlink | setup-codeops does not write it | AR-2 |
 | A user passes a removed flag | The skill's existing argument handling applies; no special message | AR-18 |

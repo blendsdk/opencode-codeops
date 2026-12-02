@@ -80,15 +80,15 @@
 | `skills/make-plan/SKILL.md`, `templates.md` | Planning | Remove the option and integration; chat-only question rounds; no `DQ-*` |
 | `skills/make-requirements/SKILL.md`, `review-and-add.md` | Requirements | Same |
 | `skills/preflight/SKILL.md`, `report-format.md` | Preflight | Remove the option and §Discovery path |
-| `skills/analyze-project/SKILL.md` | Guidance refresh | Remove §Discovery switch; add the legacy-line removal rule |
-| `skills/setup-codeops/SKILL.md`, `scaffold.md` | Setup | Remove flags, toggle, and default key; add the legacy-line removal rule |
+| `skills/analyze-project/SKILL.md` | Guidance refresh | Remove §Discovery switch; state the legacy line is never rendered and a refresh drops it (AR-2) |
+| `skills/setup-codeops/SKILL.md`, `scaffold.md` | Setup | Remove flags, toggle, and default key; add `## Legacy guidance cleanup` with the full-line contract (AR-2) |
 | `_shared/zero-ambiguity-gate.md`, `_shared/coverage-hunt.md` | Shared protocols | Remove §Discovery answer surface; drop `DQ-*` |
 | `README.md`, `AGENTS.md`, `CHANGELOG.md` | Docs | Remove the section and facts; five groups; Compatibility note |
-| `scripts/codeops_config.spec.test.mjs` | Config oracle | Replace the `discovery` fixture key; add the rejection case |
+| `scripts/codeops_config.spec.test.mjs` | Config oracle | Drop/replace the `discovery` fixture key; add the rejection case (Phase 2) |
 | `scripts/plan-coverage-content.spec.test.mjs`, `scripts/requirements-coverage-content.spec.test.mjs`, `scripts/coverage-hunt-content.spec.test.mjs`, `scripts/setup-repo-content.spec.test.mjs`, `scripts/test-selection-docs.impl.test.mjs` | Dependent suites | Re-pin to chat-only rounds and the five-group map |
 | `plugin/tool-surface.spec.test.mjs` | New | Full plugin setup registers no `codeops_discovery_*` tool |
 | `scripts/page-removal-content.spec.test.mjs` | New | File absence, grep guard, flags, schema, manifest, legacy-line rule, methodology, release note |
-| `codeops/test-map/content.json`, `plugin.json` | Test map | Register the new suites; drop the deleted one |
+| `codeops/test-map/content.json` | Test map | Swap the deleted content suite for the new one (`plugin.json`'s glob already covers the plugin test) |
 
 ### Code Analysis
 
@@ -96,8 +96,8 @@ The removal is mechanical except for three seams. First, the plugin's setup bloc
 `try`/`catch` and the controller handle is read by the event loop and the dispose function; all
 three references go together, and nothing else in `plugin/index.ts` reads them. Second, the
 managed `AGENTS.md` line was written by two owners (`analyze-project` and the toggle script); after
-the toggle is deleted, both remaining refresh paths need an explicit rule to remove the legacy line
-or it would linger forever (RD-12 FR-4, AC-8). Third, the closed schema already gives the required
+the toggle is deleted, setup-codeops needs the full-line removal contract and analyze-project must
+never render the line again (its refresh then drops it), or the line would linger (RD-12 FR-4, AC-8; AR-2). Third, the closed schema already gives the required
 error for an old config, so no validator change is needed — only the schema property goes.
 
 ## File-size verdicts
@@ -118,7 +118,7 @@ error for an old config, so no validator change is needed — only the schema pr
 
 **Current:** only `analyze-project --without-discovery` and the toggle script remove it.
 **Required:** the next `analyze-project` or `setup-codeops` run removes it, bytes outside preserved.
-**Fix:** a full-line-match removal rule in both skills (AR-2).
+**Fix:** setup-codeops: the full-line removal contract; analyze-project: never renders the line, so a refresh drops it (AR-2).
 
 ### Gap 2: Shared coverage wording assumes a page
 
