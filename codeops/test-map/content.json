@@ -26,7 +26,7 @@
           "--test",
           "scripts/hygiene-content.spec.test.mjs",
           "scripts/specialist-content.spec.test.mjs",
-          "scripts/discovery-content.spec.test.mjs",
+          "scripts/page-removal-content.spec.test.mjs",
           "scripts/test-selection-content.spec.test.mjs",
           "scripts/test-selection-content.impl.test.mjs",
           "scripts/organize-tests-content.spec.test.mjs",

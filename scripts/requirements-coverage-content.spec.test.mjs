@@ -113,11 +113,11 @@ describe("flags", () => {
     assert.match(options, /more than one is an argument error/i)
   })
 
-  it("parses Discovery and scope flags and lists the supported workflow", () => {
+  it("parses the scope flag, has no Discovery flag, and lists the supported workflow", () => {
     const skill = read(SKILL)
     const scope = read(SCOPE)
 
-    assert.match(skill, /--no-discovery/)
+    assert.doesNotMatch(skill, /--no-discovery/)
     assert.match(skill, /--explore-scope/)
     assert.match(scope, /`make-requirements`/)
   })
@@ -176,7 +176,7 @@ describe("coverage map", () => {
     assert.match(section, /Freshness/)
     assert.match(section, /Source note/)
     assert.match(section, /CV-\*/)
-    assert.match(section, /DQ-\*/)
+    assert.doesNotMatch(section, /DQ-/)
     assert.match(section, /after the register table|before the resolution notes/i)
   })
 

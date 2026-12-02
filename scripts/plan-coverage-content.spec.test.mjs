@@ -183,7 +183,7 @@ describe("coverage map placement", () => {
     assert.match(placement, /Freshness/)
     assert.match(placement, /Source note/)
     assert.match(placement, /CV-\*/)
-    assert.match(placement, /DQ-\*/)
+    assert.doesNotMatch(placement, /DQ-/)
   })
 
   it("updates the index template and checklist", () => {
@@ -237,20 +237,20 @@ describe("effort, summary, and compatibility", () => {
     }
   })
 
-  it("states the discovery, fallback, metric, preflight, and specialist boundaries", () => {
+  it("states the question-round, fallback, metric, preflight, and specialist boundaries", () => {
     const phase = headingSection(read(SKILL), "##", "Phase 1A: Coverage Hunt (before Phase 1B and 1C)")
-    const discovery = headingSection(phase, "###", "Discovery integration")
+    const rounds = headingSection(phase, "###", "Question rounds")
     const fallback = headingSection(phase, "###", "Fallback")
     const metrics = headingSection(phase, "###", "Metrics")
     const boundaries = headingSection(phase, "###", "Boundaries and summary")
 
-    assert.match(discovery, /discovery\.enabled: true/)
-    assert.match(discovery, /three Discovery tools/)
-    assert.match(discovery, /chatMaxQuestions/)
-    assert.match(discovery, /kind=plan/)
-    assert.match(discovery, /artifact=<plan dir>/)
-    assert.match(discovery, /DQ-<n>/)
-    assert.match(discovery, /(?:no new|do not add a) page, endpoint, or\s+question-key scheme/i)
+    assert.match(rounds, /asked in\s+chat/)
+    assert.match(rounds, /CV-NNN/)
+    assert.match(rounds, /STOP packets stay in chat/)
+    assert.match(rounds, /exact text/)
+    assert.match(rounds, /no page, endpoint, or\s+question-key scheme/i)
+    assert.doesNotMatch(phase, /Discovery integration|chatMaxQuestions|DQ-<n>/)
+    assert.doesNotMatch(fallback, /Discovery is unavailable/)
     assert.match(fallback, /inline fallback/i)
     assert.match(fallback, /incomplete/i)
     assert.match(fallback, /effort unavailable/i)
@@ -271,6 +271,7 @@ describe("effort, summary, and compatibility", () => {
     assert.match(security, /canonicaliz/i)
     assert.match(security, /no secrets/i)
     assert.match(security, /no shell interpolation|never[\s\S]{0,80}interpolat/i)
-    assert.match(security, /Discovery keeps its\s+existing local-only binding/i)
+    assert.match(security, /adds no endpoint/i)
+    assert.doesNotMatch(security, /local-only binding/i)
   })
 })

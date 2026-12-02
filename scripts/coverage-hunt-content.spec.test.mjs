@@ -278,7 +278,7 @@ describe("coverage map", () => {
     )
     assert.match(content, /\*\*Freshness\*\*: Coverage as of <date>; artifacts <list>/)
     assert.match(content, /CV-\*/)
-    assert.match(content, /DQ-\*/)
+    assert.doesNotMatch(content, /DQ[-/]/)
     assert.match(content, /incomplete/i)
     assert.match(content, /never\s+reported\s+as\s+complete/i)
   })

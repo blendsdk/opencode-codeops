@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-02 18:16
-> **Progress**: 8/20 tasks (40%)
+> **Progress**: 9/20 tasks (45%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -104,7 +104,7 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 **Objective**: Pin the config break and the shipped guidance before they change.
 
 - [x] 2.1.1 [spec-author] Write ST-3 and adjust the three `discovery` fixtures (delete at `:478`, `metrics` at `:625`/`:648`) — `scripts/codeops_config.spec.test.mjs`; add ST-6 and ST-8…ST-17 — `scripts/page-removal-content.spec.test.mjs` ✅ (completed: 2026-12-02 18:16; ST-3 + fixtures; ST-6, ST-8…ST-17 written)
-- [ ] 2.1.2 [spec-author] Re-pin the dependent content suites; delete `scripts/discovery-content.spec.test.mjs` and swap its `content.json` entry for `scripts/page-removal-content.spec.test.mjs` — `scripts/plan-coverage-content.spec.test.mjs`, `scripts/requirements-coverage-content.spec.test.mjs`, `scripts/coverage-hunt-content.spec.test.mjs`, `scripts/setup-repo-content.spec.test.mjs`, `codeops/test-map/content.json`
+- [x] 2.1.2 [spec-author] Re-pin the dependent content suites; delete `scripts/discovery-content.spec.test.mjs` and swap its `content.json` entry for `scripts/page-removal-content.spec.test.mjs` — `scripts/plan-coverage-content.spec.test.mjs`, `scripts/requirements-coverage-content.spec.test.mjs`, `scripts/coverage-hunt-content.spec.test.mjs`, `scripts/setup-repo-content.spec.test.mjs`, `codeops/test-map/content.json` ✅ (completed: 2026-12-02 18:16; 4 suites re-pinned; old content suite deleted (rode along in 97e8ca5); content.json swapped)
 - [ ] 2.1.3 Run the spec cases and record the red result — expected failures only
 
 **Deliverables**:

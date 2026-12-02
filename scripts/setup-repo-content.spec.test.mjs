@@ -340,23 +340,6 @@ describe("ST-27 workflow integration", () => {
     assert.ok(skill.includes("migration.md"))
     containsAll(migration, ["write-config", "`artifacts`", "nested"], "migration.md")
   })
-
-  it("analyze-project routes both discovery flags through write-config", () => {
-    const text = flat(read("skills/analyze-project/SKILL.md"))
-    containsAll(
-      text,
-      [
-        "When a config exists",
-        "write-config",
-        "`--dry-run`",
-        "`--create`",
-        "`--without-discovery`",
-        "write no config at all",
-        "do not invoke `write-config`",
-      ],
-      "skills/analyze-project/SKILL.md",
-    )
-  })
 })
 
 describe("ST-28 session hints", () => {
