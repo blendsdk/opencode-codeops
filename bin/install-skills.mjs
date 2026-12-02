@@ -26,7 +26,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -285,6 +285,10 @@ export function installSkills({
 }) {
   const names = listSkills(sourceDir)
   const marker = readSkillsMarker(targetDir)
+  if (marker) {
+    assertSafeMarkerNames(marker.skills ?? [], `${MARKER_FILE} skills`)
+    assertSafeMarkerNames(marker.shared ?? [], `${MARKER_FILE} shared`)
+  }
   const managed = marker ? new Set(marker.skills ?? []) : null
   const ownedShared = new Set(marker?.shared ?? [])
   const counts = { skills: names.length, installed: 0, replaced: 0, skipped: 0, shared: 0 }
@@ -295,6 +299,37 @@ export function installSkills({
     ensureDir(targetDir)
     cleanStaleArtifacts(targetDir)
     cleanStaleArtifacts(dirname(targetDir))
+  }
+
+  // A skill that the previous marker owned but this package no longer ships is
+  // stale. The marker is the ownership proof: a same-named directory that the
+  // marker does not list may be user-made and is never touched. Removal runs
+  // before any new skill is installed, so a failed removal aborts with the old
+  // marker and the old installation still consistent.
+  const packaged = new Set(names)
+  const staleNames = (marker?.skills ?? []).filter((name) => !packaged.has(name))
+  for (const name of staleNames) {
+    const dest = join(targetDir, name)
+    if (!entryExists(dest)) continue
+    if (!dryRun) {
+      try {
+        rmSync(dest, { recursive: true, force: true })
+      } catch (error) {
+        console.error(`error: could not remove stale managed skill ${dest}: ${error.message}`)
+        throw error
+      }
+    }
+    console.log(`${prefix}remove: ${dest}`)
+  }
+
+  // A retired skill directory that the marker does not own may be user-made or
+  // installed by another tool. It is left intact and reported, so an upgrade
+  // that leaves both the old and the new skill does not do so silently.
+  for (const name of RETIRED_SKILLS) {
+    if (packaged.has(name) || staleNames.includes(name)) continue
+    const dest = join(targetDir, name)
+    if (!entryExists(dest)) continue
+    console.log(`skipped (not managed by opencode-codeops): ${dest}`)
   }
 
   for (const name of names) {
@@ -325,6 +360,50 @@ export function installSkills({
 }
 
 /**
+ * Names of skills this package no longer ships but may have installed earlier.
+ * A leftover directory is reported when the marker does not prove ownership.
+ */
+const RETIRED_SKILLS = ["github-issues"]
+
+/**
+ * Validate one marker entry before it is joined into a removal path.
+ *
+ * The marker is a file in the target directory and can be edited or committed
+ * by a repository. Only a single plain path segment is ever accepted, so an
+ * entry such as `..`, `../x`, or a nested path cannot escape the skills
+ * directory and delete unrelated data.
+ *
+ * @param name - Candidate marker entry
+ * @returns True when the entry is one safe path segment
+ */
+function isSafeMarkerName(name) {
+  return (
+    typeof name === "string" &&
+    name.length > 0 &&
+    name !== "." &&
+    name !== ".." &&
+    !name.includes("/") &&
+    !name.includes("\\") &&
+    basename(name) === name
+  )
+}
+
+/**
+ * Reject a marker list that contains anything but safe single-segment names.
+ *
+ * @param names - Marker entries for skills or shared directories
+ * @param source - Human-readable marker field name for the error
+ */
+function assertSafeMarkerNames(names, source) {
+  if (!Array.isArray(names)) throw new Error(`${source} must be an array`)
+  for (const name of names) {
+    if (!isSafeMarkerName(name)) {
+      throw new Error(`refusing unsafe entry in ${source}: ${JSON.stringify(name)}`)
+    }
+  }
+}
+
+/**
  * Removes only the skills recorded as owned by this package.
  *
  * The marker is the ownership record, so an unmanaged install is left intact.
@@ -344,6 +423,9 @@ export function uninstallSkills({ targetDir, dryRun = false }) {
   if (!marker) {
     return { removed: [], shared: [], markerRemoved: false, error: "no opencode-codeops marker found" }
   }
+
+  assertSafeMarkerNames(marker.skills ?? [], `${MARKER_FILE} skills`)
+  assertSafeMarkerNames(marker.shared ?? [], `${MARKER_FILE} shared`)
 
   const removed = []
 

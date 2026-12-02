@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict"
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -165,6 +166,126 @@ describe("installSkills", () => {
     assert.equal(counts.installed, 2)
     assert.ok(!existsSync(join(target, "make-plan")))
     assert.ok(!existsSync(join(target, MARKER_FILE)))
+  })
+})
+
+describe("stale skill removal", () => {
+  it("removes a marker-owned skill the package no longer ships", () => {
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    makeSkill(target, "github-issues")
+    writeMarker(target, { version: "1.0.0", skills: ["github-issues"] })
+
+    silence(() => installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" }))
+
+    assert.equal(existsSync(join(target, "github-issues")), false)
+    assert.deepEqual(readMarker(target).skills, ["issues"])
+  })
+
+  it("never touches a same-named directory the marker does not own", () => {
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    makeSkill(target, "github-issues")
+    writeMarker(target, { version: "1.0.0", skills: ["make-plan"] })
+
+    silence(() => installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" }))
+
+    assert.ok(existsSync(join(target, "github-issues", "SKILL.md")))
+  })
+
+  it("reports the stale removal in a dry run and changes nothing", () => {
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    makeSkill(target, "github-issues")
+    writeMarker(target, { version: "1.0.0", skills: ["github-issues"] })
+
+    const lines = []
+    const log = console.log
+    console.log = (...args) => lines.push(args.join(" "))
+    try {
+      installSkills({ sourceDir: source, targetDir: target, version: "2.0.0", dryRun: true })
+    } finally {
+      console.log = log
+    }
+
+    assert.ok(lines.some((line) => line.includes("would remove") && line.includes("github-issues")))
+    assert.ok(existsSync(join(target, "github-issues", "SKILL.md")))
+    assert.deepEqual(readMarker(target).skills, ["github-issues"])
+    assert.equal(readMarker(target).version, "1.0.0")
+  })
+
+  it("removes a stale symlink itself and keeps its target", () => {
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    const outside = tempDir("codeops-outside-")
+    makeSkill(outside, "github-issues")
+    symlinkSync(join(outside, "github-issues"), join(target, "github-issues"))
+    writeMarker(target, { version: "1.0.0", skills: ["github-issues"] })
+
+    silence(() => installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" }))
+
+    assert.equal(existsSync(join(target, "github-issues")), false)
+    assert.ok(existsSync(join(outside, "github-issues", "SKILL.md")))
+  })
+
+  it("refuses a marker entry that escapes the skills directory", () => {
+    const source = makeSource(["issues"])
+    const sandbox = tempDir("codeops-sandbox-")
+    const target = join(sandbox, "skills")
+    mkdirSync(target)
+    writeFileSync(join(sandbox, "sentinel.txt"), "keep\n", "utf-8")
+    mkdirSync(join(sandbox, "escape"))
+    writeFileSync(join(sandbox, "escape", "sentinel.txt"), "keep\n", "utf-8")
+
+    for (const entry of ["..", "../escape", "a/b", ""]) {
+      writeMarker(target, { version: "1.0.0", skills: [entry] })
+      assert.throws(
+        () => silence(() => installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" })),
+        /unsafe entry/,
+      )
+      assert.ok(existsSync(join(sandbox, "sentinel.txt")), `${entry} must not delete the parent`)
+      assert.ok(existsSync(join(sandbox, "escape", "sentinel.txt")), `${entry} must not delete a sibling`)
+    }
+  })
+
+  it("reports a retired directory the marker does not own", () => {
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    makeSkill(target, "github-issues")
+    writeMarker(target, { version: "1.0.0", skills: ["make-plan"] })
+
+    const lines = []
+    const log = console.log
+    console.log = (...args) => lines.push(args.join(" "))
+    try {
+      installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" })
+    } finally {
+      console.log = log
+    }
+
+    assert.ok(
+      lines.some(
+        (line) =>
+          line.includes("skipped (not managed by opencode-codeops)") && line.includes("github-issues"),
+      ),
+      "an unowned retired directory must be reported",
+    )
+  })
+
+  it("keeps the marker and installs nothing when a stale removal fails", () => {
+    if (typeof process.getuid === "function" && process.getuid() === 0) return
+    const source = makeSource(["issues"])
+    const target = tempDir("codeops-target-")
+    makeSkill(target, "github-issues")
+    writeMarker(target, { version: "1.0.0", skills: ["github-issues"] })
+    chmodSync(target, 0o500)
+    try {
+      assert.throws(() => silence(() => installSkills({ sourceDir: source, targetDir: target, version: "2.0.0" })))
+    } finally {
+      chmodSync(target, 0o700)
+    }
+    assert.deepEqual(readMarker(target).skills, ["github-issues"])
+    assert.equal(existsSync(join(target, "issues")), false)
   })
 })
 

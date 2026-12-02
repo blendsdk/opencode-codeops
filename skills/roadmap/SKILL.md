@@ -4,8 +4,7 @@ description: >-
   Use when the user wants to create, update, review, show, archive, or compact the per-repo roadmap
   of RDs, plans, and tasks and their lifecycle stages — "roadmap", "make_roadmap", "update_roadmap",
   "review_roadmap", "show_roadmap", "archive_roadmap", "compact_roadmap", "show the roadmap", "where
-  do things stand". Not for planning a feature (use make-plan) or for GitHub issues (use
-  github-issues).
+  do things stand". Not for planning a feature (use make-plan) or for GitHub issues (use issues).
 ---
 
 # roadmap — Live Feature-Set Roadmap Keeper

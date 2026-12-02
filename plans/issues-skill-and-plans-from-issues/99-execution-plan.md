@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 13:43
-> **Progress**: 21/56 tasks (38%)
+> **Last Updated**: 2026-12-02 15:13
+> **Progress**: 32/56 tasks (57%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -165,7 +165,7 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ## Phase 3: `issues` Skill and Installer/Release
 
-> **Phase baseline tree**: recorded by exec-plan from the phase-start snapshot.
+> **Phase baseline tree**: 706b28f0345823580400fe02e3b063da6d21c870
 > **Reasoning**: high — the skill changes destructive tracker paths and the installer ownership boundary.
 > **Specialist**: `agent-pipeline-reviewer` reviews the installer/skill-generation change.
 
@@ -174,9 +174,9 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-03](03-03-issues-skill.md), [03-05](03-05-installer-and-release.md) · AR-1…AR-4, AR-22, AR-23, AR-25, AR-30, AR-31
 **Objective**: Pin the skill modes and the installer/release rules.
 
-- [ ] 3.1.1 [spec-author] Create `scripts/issues-skill-content.spec.test.mjs` from ST-21…ST-30 and the ST-40 shipped-reference scan — `scripts/issues-skill-content.spec.test.mjs`
-- [ ] 3.1.2 [spec-author] Update the README assertion (negative `github-issues` plus positive `issues`) and add the installer removal/symlink cases (ST-39, ST-40) — `scripts/codeops_repo.spec.test.mjs`, `bin/install-skills.spec.test.mjs`
-- [ ] 3.1.3 Run the content/installer suites and record the expected red failures — no skill/installer edits yet
+- [x] 3.1.1 [spec-author] Create `scripts/issues-skill-content.spec.test.mjs` from ST-21…ST-30 and the ST-40 shipped-reference scan — `scripts/issues-skill-content.spec.test.mjs` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.1.2 [spec-author] Update the README assertion (negative `github-issues` plus positive `issues`) and add the installer removal/symlink cases (ST-39, ST-40) — `scripts/codeops_repo.spec.test.mjs`, `bin/install-skills.spec.test.mjs` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.1.3 Run the content/installer suites and record the expected red failures — no skill/installer edits yet ✅ (completed: 2026-12-02 14:48)
 
 **Deliverables**:
 - Skill content oracle
@@ -192,12 +192,12 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-03](03-03-issues-skill.md) §Implementation Details, [03-05](03-05-installer-and-release.md)
 **Objective**: Create the skill and complete the rename/release surface.
 
-- [ ] 3.2.1 Create `skills/issues/SKILL.md` with the description, overview, and create modes — `skills/issues/SKILL.md`
-- [ ] 3.2.2 Add cluster, tracking, and the `--issues` hand-off sections — `skills/issues/SKILL.md`
-- [ ] 3.2.3 Add close/reopen, pending closes, security, and error sections — `skills/issues/SKILL.md`
-- [ ] 3.2.4 Add marker-owned `github-issues` removal and delete `skills/github-issues/` — `bin/install-skills.mjs`, `skills/github-issues/SKILL.md`
-- [ ] 3.2.5 Update README, `skills/git-commit`, `skills/roadmap`, `_shared/reasoning-effort.md`, and CHANGELOG — five release-surface files
-- [ ] 3.2.6 Run the content/installer/README suites and verify green — no test editing
+- [x] 3.2.1 Create `skills/issues/SKILL.md` with the description, overview, and create modes — `skills/issues/SKILL.md` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.2.2 Add cluster, tracking, and the `--issues` hand-off sections — `skills/issues/SKILL.md` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.2.3 Add close/reopen, pending closes, security, and error sections — `skills/issues/SKILL.md` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.2.4 Add marker-owned `github-issues` removal and delete `skills/github-issues/` — `bin/install-skills.mjs`, `skills/github-issues/SKILL.md` ✅ (completed: 2026-12-02 14:48)
+- [x] 3.2.5 Update README, `skills/git-commit`, `skills/roadmap`, `_shared/reasoning-effort.md`, and CHANGELOG — five release-surface files ✅ (completed: 2026-12-02 14:48)
+- [x] 3.2.6 Run the content/installer/README suites and verify green — no test editing ✅ (completed: 2026-12-02 14:48; 94 tests green)
 
 **Deliverables**:
 - New `issues` skill
@@ -210,8 +210,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ### Step 3.3: Implementation Tests and Hardening
 
-- [ ] 3.3.1 Run `agent-pipeline-reviewer` on the installer/skill-generation diff and apply accepted fixes — review only
-- [ ] 3.3.2 Run the phase gate, the skill-description guard, and record the result — no code changes
+- [x] 3.3.1 Run `agent-pipeline-reviewer` on the installer/skill-generation diff and apply accepted fixes — review only ✅ (completed: 2026-12-02 15:13; specialist review; findings fixed)
+- [x] 3.3.2 Run the phase gate, the skill-description guard, and record the result — no code changes ✅ (completed: 2026-12-02 15:13; phase gate PASS (full mode))
 
 **Deliverables**:
 - Specialist review evidence

@@ -3,7 +3,7 @@ name: git-commit
 description: >-
   Use when the user wants repository changes verified and committed with a Conventional Commit
   message, optionally pushed — commit my changes, git commit, commit and push, prepare a CodeOps
-  checkpoint. Not for GitHub issues (use github-issues).
+  checkpoint. Not for GitHub issues (use issues).
 ---
 
 # Guarded Git commit

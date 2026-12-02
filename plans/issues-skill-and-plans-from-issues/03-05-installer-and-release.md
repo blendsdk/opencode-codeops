@@ -45,8 +45,11 @@ marker-owned skills. README lists `github-issues`; the adapter spec asserts that
 ### Installer flow
 
 ```text
-read marker → install packaged skills → remove marker-owned stale github-issues → write marker
+read marker → remove marker-owned stale github-issues → install packaged skills → write marker
 ```
+
+Removal runs before the new skills are installed so a failed removal aborts with the old marker and
+the old installation still consistent; installing first would leave unrecorded new skills behind.
 
 The removal reuses the same `rmSync` removal pattern as `uninstallSkills` (there is no dedicated
 safe-removal helper today; add a small shared helper only if the guard needs to be reused). Guard

@@ -11,6 +11,10 @@ All notable changes to CodeOps are recorded here.
 
 ### Features
 
+- issues: replace the GitHub-only `github-issues` skill with the provider-neutral `issues` skill —
+  overview and triage, explicit create, cluster-to-plan hand-off with a tracking parent, pending
+  closes, and guarded close/reopen through `scripts/codeops_repo.py`. Existing installs remove the
+  marker-owned `github-issues` directory on upgrade.
 - issue-capture: capture out-of-scope defects found during work with evidence, dedupe and scrub
   them, approve one batch, and keep a per-repository "CodeOps backlog" dashboard. No new command or
   schema; the existing repository adapter performs every tracker operation.

@@ -34,6 +34,19 @@
 | RV-114 | 2 | MINOR | test-maintainability | fixed |
 | RV-115 | 2 | MINOR | test-map | fixed |
 | RV-116 | 2 | MINOR | style | fixed |
+| SR-001 | 3 | CRITICAL | installer-traversal | fixed |
+| SR-002 | 3 | MINOR | skill-list | fixed |
+| SR-003 | 3 | MINOR | installer-reporting | fixed |
+| SR-004 | 3 | MINOR | installer-test | fixed |
+| RV-201 | 3 | MAJOR | installer-order | fixed |
+| RV-202 | 3 | MAJOR | relation-reads | fixed |
+| RV-203 | 3 | MAJOR | untrusted-text | fixed |
+| RV-204 | 3 | MINOR | close-flags | fixed |
+| RV-205 | 3 | MINOR | cluster-paging | fixed |
+| RV-206 | 3 | MINOR | create-authority | fixed |
+| RV-207 | 3 | MINOR | close-transitions | fixed |
+| RV-208 | 3 | MINOR | test-specificity | fixed |
+| RV-209 | 3 | MINOR | make-plan-flags | deferred (Phase 4) |
 
 **Notes**
 

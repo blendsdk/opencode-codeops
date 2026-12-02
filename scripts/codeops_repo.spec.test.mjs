@@ -985,6 +985,7 @@ describe("documentation", () => {
     const readme = readFileSync(join(ROOT, "README.md"), "utf8")
     assert.match(readme, /scripts\/codeops_repo\.py/)
     assert.match(readme, /`gh` CLI[^\n]*repository integration/i)
-    assert.match(readme, /github-issues/)
+    assert.doesNotMatch(readme, /github-issues/)
+    assert.match(readme, /\|\s*`issues`\s*\|/)
   })
 })

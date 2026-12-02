@@ -5,6 +5,7 @@
 
 | Path | Verdict | Reason | Lines | Date |
 |------|---------|--------|-------|------|
+| bin/install-skills.spec.test.mjs | keep-whole | One installer-contract oracle; every group shares the temp-dir lifecycle and helpers, so a split would export test internals. | 322 | 2026-12-02 |
 | scripts/codeops_config.impl.test.mjs | keep-whole | One helper's implementation coverage; the four suites share one fixture registry and cleanup; 5 lines over the signal is not a seam. | 305 | 2026-12-01 |
 | scripts/codeops_config.py | keep-whole | One CLI contract with one JSON envelope and one error type; the consent seam would export four internals for 126 lines and make the write flow span files. | 765 | 2026-12-01 |
 | scripts/codeops_config.spec.test.mjs | keep-whole | One oracle for one helper; every case shares the same 276-line fixture harness; a split would export private fixtures and make every case cross-file. | 749 | 2026-12-01 |

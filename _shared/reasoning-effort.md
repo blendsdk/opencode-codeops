@@ -112,7 +112,7 @@ Used for suggestions and for a bare `--auto-effort`:
 | `upgrade-plan` | `high` | Content gate plus structural migration |
 | `setup-codeops`, `setup-routing` | `high` (reference only) | Structure and policy authoring |
 | `techdocs`, `analyze-project`, `clean-comments`, `outcome-review` | `medium` (reference only) | Structured but bounded |
-| `roadmap`, `git-commit`, `github-issues` | `low` (reference only) | Mechanical bookkeeping |
+| `roadmap`, `git-commit`, `issues` | `low` (reference only) | Mechanical bookkeeping |
 
 Skills that accept `--auto-effort` are `make-requirements`, `make-plan`, `preflight`,
 `grill-me`, `exec-plan`, `retro-requirements`, and `upgrade-plan`. Other skills document their

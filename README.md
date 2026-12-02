@@ -24,7 +24,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `setup-routing` | Configure per-role subagent model and policy routing |
 | `upgrade-plan` | Upgrade legacy CodeOps artifacts to current schema |
 | `techdocs` | VitePress-compatible architecture docs and ADRs |
-| `github-issues` | Read and manage GitHub issues via `gh` CLI |
+| `issues` | Provider-neutral issue overview and triage, create, cluster, tracking issue, pending closes, and guarded close/reopen |
 | `clean-comments` | Audit and clean source comments without changing behavior |
 | `git-commit` | Guarded commit — verify, stage deliberately, Conventional Commit message |
 | `outcome-review` | Review local opt-in outcome metrics (requires `metrics.enabled: true`) |
@@ -414,7 +414,7 @@ planned for CodeOps 4.1.0.
 - Git
 - Node.js 18+ (for the `npx` installer; Bun is used by OpenCode to load the plugin)
 - `gh` CLI — required for repository integration through `scripts/codeops_repo.py`, not only for
-  the `github-issues` skill
+  the `issues` skill
 
 ## License
 
