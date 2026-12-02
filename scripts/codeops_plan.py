@@ -27,9 +27,24 @@ from typing import Iterator
 
 IMPLEMENTS_RE = re.compile(r"^>[ \t]*\*\*Implements\*\*:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 TARGET_RE = re.compile(
-    r"(?<![A-Za-z0-9_-])(?:[A-Za-z0-9_][A-Za-z0-9_-]*/)?"
+    r"(?<![A-Za-z0-9_/-])(?:"
+    r"(?:[A-Za-z0-9_][A-Za-z0-9_-]*/)?"
     r"(?:RD-(?:[A-Za-z0-9]+-)*\d+|T-\d+|REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)"
-    r"(?![A-Za-z0-9_-])"
+    r"|gh:[0-9]+(?![A-Za-z0-9_.#/-])"
+    r"|gh:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+(?![A-Za-z0-9_.#/-])"
+    r")(?![A-Za-z0-9_-])"
+)
+#: A bare `#<n>` issue input. It is canonicalized to `gh:<n>` on read; the
+#: character class before `#` keeps it from matching the tail of `owner/repo#12`.
+ISSUE_INPUT_RE = re.compile(r"(?<![A-Za-z0-9_/#-])#([0-9]+)(?![0-9A-Za-z_./#-])")
+#: Issue-shaped text that is not a valid target: a feature-qualified issue, a
+#: cross-repository ref without the `gh:` prefix, or a truncated `gh:<n>`.
+INVALID_ISSUE_RE = re.compile(
+    r"(?<![A-Za-z0-9_/:-])(?:"
+    r"[A-Za-z0-9_][A-Za-z0-9_-]*/gh:[0-9]+"
+    r"|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+"
+    r"|gh:[0-9]+[.#/][0-9A-Za-z_./-]*"
+    r")"
 )
 TASK_RE = re.compile(r"^-\s*\[([ xX~!])\]\s+(.+?)\s*$")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -86,14 +101,48 @@ class PlanStatus:
     blocked: int
     next_task: str | None
     problems: tuple[str, ...]
+    warnings: tuple[str, ...] = ()
 
 
 def parse_implements(index_text: str) -> tuple[str, ...]:
-    """Return ordered, de-duplicated requirement or tracker targets for a plan."""
+    """Return ordered, de-duplicated requirement, tracker, or issue targets for a plan.
+
+    A bare ``#<n>`` is canonicalized to ``gh:<n>`` on read so plans written
+    before the issue-reference convention still resolve. The tuple keeps the
+    input order, which keeps a plan's own target list stable in diagnostics.
+    """
     match = IMPLEMENTS_RE.search(index_text)
     if not match:
         return ()
-    return tuple(dict.fromkeys(TARGET_RE.findall(match.group(1))))
+    value = match.group(1)
+    found = [(item.start(), item.group(0)) for item in TARGET_RE.finditer(value)]
+    found.extend(
+        (item.start(), f"gh:{item.group(1)}") for item in ISSUE_INPUT_RE.finditer(value)
+    )
+    found.sort(key=lambda item: item[0])
+    return tuple(dict.fromkeys(target for _, target in found))
+
+
+def canonicalization_warnings(index_text: str) -> tuple[str, ...]:
+    """Return non-fatal warnings for bare issue inputs that will be canonicalized.
+
+    The warning does not change the command's exit code: the plan remains
+    readable, and the next write of the target line uses the canonical form.
+    """
+    match = IMPLEMENTS_RE.search(index_text)
+    if not match:
+        return ()
+    value = match.group(1)
+    warnings = [
+        f"canonicalize #{item.group(1)} to gh:{item.group(1)}"
+        for item in ISSUE_INPUT_RE.finditer(value)
+    ]
+    warnings.extend(
+        f"issue-shaped target is not valid: {item.group(0)}; "
+        "use gh:<n> or gh:<owner>/<repo>#<n>"
+        for item in INVALID_ISSUE_RE.finditer(value)
+    )
+    return tuple(warnings)
 
 
 def _task_line_numbers(execution_text: str) -> Iterator[tuple[int, str]]:
@@ -259,6 +308,7 @@ def inspect_plan(plan_dir: Path, root: Path | None = None) -> PlanStatus:
     implements = parse_implements(index_text)
     if not implements:
         problems.append("00-index.md must declare one or more requirement or tracker targets in **Implements**")
+    warnings = canonicalization_warnings(index_text)
     tasks = parse_tasks(execution_text)
     if not tasks:
         problems.append("99-execution-plan.md contains no execution tasks")
@@ -284,6 +334,7 @@ def inspect_plan(plan_dir: Path, root: Path | None = None) -> PlanStatus:
         blocked=counts["!"],
         next_task=candidate.text if candidate else None,
         problems=tuple(problems),
+        warnings=warnings,
     )
 
 
@@ -477,6 +528,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  next: {status.next_task}")
             for problem in status.problems:
                 print(f"  ERROR: {problem}")
+            for warning in status.warnings:
+                print(f"  WARNING: {warning}")
     return 1 if any(status.problems for status in statuses) else 0
 
 

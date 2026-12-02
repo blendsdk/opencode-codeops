@@ -35,7 +35,8 @@ except ModuleNotFoundError:  # Direct execution adds scripts/, not the repositor
 
 
 TARGET_ID_RE = re.compile(
-    r"^(?:RD-(?:[A-Za-z0-9]+-)*\d+|T-\d+|REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)$"
+    r"^(?:RD-(?:[A-Za-z0-9]+-)*\d+|T-\d+|REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+    r"|gh:\d+|gh:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+)$"
 )
 RD_FILE_RE = re.compile(r"^(RD-(?:[A-Za-z0-9]+-)*\d+)(?:[-.].*)?$", re.IGNORECASE)
 MARKDOWN_LINK_RE = re.compile(r"\[[^]]*\]\(([^)]+)\)")
@@ -60,6 +61,9 @@ class Migration:
 
 
 def _qualify(feature: str, rd_id: str) -> str:
+    """Feature-qualify an RD or task target; issue refs are never qualified."""
+    if rd_id.startswith("gh:"):
+        return rd_id
     return rd_id if "/" in rd_id else f"{feature}/{rd_id}"
 
 
@@ -155,14 +159,24 @@ def _graph_links(feature_dir: Path) -> tuple[dict[Path, tuple[str, ...]], str | 
 
 
 def _metadata_targets(feature_dir: Path, index_text: str) -> tuple[str, ...]:
-    """Read explicit targets from the title and index metadata block only."""
+    """Read explicit targets from the title and index metadata block only.
+
+    The tracking line is excluded: it names the parent issue, which is never a
+    member of `Implements`. Issue refs in a title are accepted and kept
+    unqualified, like the parser's canonical targets.
+    """
     leading = index_text.splitlines()[:20]
-    metadata = "\n".join(line for line in leading if line.startswith(("# ", ">")))
+    metadata = "\n".join(
+        line
+        for line in leading
+        if line.startswith(("# ", ">")) and "**Tracking issue**" not in line
+    )
     return tuple(
         dict.fromkeys(
             _qualify(feature_dir.name, match.group(0))
             for match in re.finditer(
-                r"RD-(?:[A-Za-z0-9]+-)*\d+|T-\d+|REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*",
+                r"RD-(?:[A-Za-z0-9]+-)*\d+|T-\d+|REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+                r"|gh:[0-9]+|gh:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+",
                 metadata,
             )
         )

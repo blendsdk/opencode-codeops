@@ -34,9 +34,14 @@ type(scope): imperative summary
 - concrete behavior or artifact changed
 - important invariant or compatibility note
 - verification performed
+
+Ref: plans/<plan>/99-execution-plan.md   (when a plan owns the change)
+Refs: #12                                (issue references, when any)
 ```
 
 Use `feat`, `fix`, `refactor`, `test`, `docs`, or `chore` unless repository guidance defines another convention.
+Use the adapter's `issue ref` output in `Refs` (`Refs: #12`, or `Refs: owner/repo#12` on a fork),
+never a closing keyword; a closing keyword would bypass the merge/close gate.
 
 ---
 

@@ -182,20 +182,30 @@ Is this a new cohesive capability with real requirements?
   ├─ yes → FEATURE: make-requirements (RD) → make-plan → exec-plan
   └─ no  → TASK (T-NN):
             ├─ trivial     → a roadmap row + the commit; NO plan document
-            └─ non-trivial → a single mini-plan, then exec-plan runs it
+            └─ non-trivial → a single mini-plan (or the full-plan variant when built from issues),
+                             then exec-plan runs it
 ```
 If it is genuinely unclear, ask — never silently default to the heavy pipeline.
 
 **Where a task lives**
 
 - *Flat layout* → a mini-plan at `plans/<task-slug>/99-execution-plan.md` (plus a roadmap row if
-  `plans/00-roadmap.md` exists; a trivial task with a roadmap is just the row + commit).
+  `plans/00-roadmap.md` exists; a trivial task with a roadmap is just the row + commit). A full
+  plan built from issues uses the flat `T-NN` sequence and the full-plan variant.
 - *Nested, belongs to a feature* (e.g. a bug in billing) → a `T-NN` row in
-  `codeops/features/billing/00-roadmap.md`.
+  `codeops/features/billing/00-roadmap.md`, using the next per-feature `T-NN`. An issue-built full
+  plan uses the full-plan variant.
 - *Nested, standalone / cross-cutting* → a `T-NN` row in `codeops/features/_maintenance/00-roadmap.md`.
   `_maintenance/` is a **normal feature folder** (same `00-roadmap.md` + `plans/`, rolls up into
   the portfolio), created **lazily** on the first standalone task. It simply tends to hold tasks
   rather than RDs.
+
+**Full-plan variant**
+
+A full plan built from issues keeps the full plan stages
+`Plan Created → Plan Preflighted → Executing → Done`, in the flat layout and the nested layout. Its
+title is `T-NN — <plan name> (gh:12, gh:15)`, and the row links the plan through the Plan column,
+not through `Implements`.
 
 **Ceremony by size**
 
@@ -204,8 +214,10 @@ If it is genuinely unclear, ask — never silently default to the heavy pipeline
   `plans/<task-slug>/99-execution-plan.md`; nested:
   `codeops/features/<f>/plans/<task-slug>/99-execution-plan.md`) — execution doc only: objective,
   a short task checklist, and a verify line. **No RD, no 00–07 doc set, no Zero-Ambiguity Gate.**
+  This rule covers ordinary tasks; an issue-built full plan uses the full-plan variant above.
 
 **Task lifecycle** — a compact subset of the stage machine: `⬜ Backlog → 🔄 Executing → ✅ Done`
-(plus `⛔ Blocked` / `⏸️ Deferred` overlays). Tasks never use the RD/Plan-Preflight stages.
+(plus `⛔ Blocked` / `⏸️ Deferred` overlays). Tasks never use the RD/Plan-Preflight stages, except
+the issue-built full-plan variant above.
 Specification-first ordering still applies *when a task warrants tests* (e.g. a bugfix gets a
 regression test); a trivial doc/config tweak may not.

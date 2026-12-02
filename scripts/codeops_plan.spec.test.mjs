@@ -99,6 +99,92 @@ function status(result) {
   return JSON.parse(result.stdout).plans[0]
 }
 
+/**
+ * Write a plan whose index declares the given Implements line.
+ *
+ * @param {string} base - Fixture root (passed to the parser as `--root`).
+ * @param {string} implementsLine - Value after `**Implements**:`.
+ * @returns {string} Absolute path to the plan directory.
+ */
+function makeIssuePlan(base, implementsLine) {
+  const planDir = join(base, "plans", "issue-plan")
+  mkdirSync(planDir, { recursive: true })
+  writeFileSync(
+    join(planDir, "00-index.md"),
+    `# Issue Plan\n\n> **Implements**: ${implementsLine}\n`,
+    "utf8",
+  )
+  writeFileSync(join(planDir, "99-execution-plan.md"), "# Issue Plan\n\n- [ ] 1.1.1 Do it\n", "utf8")
+  return planDir
+}
+
+describe("issue targets", () => {
+  it("parses issue refs in input order and canonicalizes #n with a warning", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "gh:12, #15, RD-10")
+    const result = runPlan(base, planDir, "--json")
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    const plan = status(result)
+    assert.deepEqual(plan.implements, ["gh:12", "gh:15", "RD-10"])
+    assert.ok(
+      plan.warnings.some((warning) => warning.includes("#15") && warning.includes("gh:15")),
+      `expected a canonicalization warning, got ${JSON.stringify(plan.warnings)}`,
+    )
+  })
+
+  it("accepts an issue-only plan and excludes it from RD delivery", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "gh:12")
+    const result = runPlan(base, planDir, "--json")
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    const payload = JSON.parse(result.stdout)
+    assert.deepEqual(payload.plans[0].implements, ["gh:12"])
+    assert.deepEqual(payload.plans[0].problems, [])
+    assert.equal("gh:12" in payload.requirements, false)
+  })
+
+  it("rejects a feature-qualified issue ref", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "feature/gh:12")
+    const result = runPlan(base, planDir, "--json")
+    const plan = status(result)
+    assert.equal(result.status, 1)
+    assert.deepEqual(plan.implements, [])
+    assert.ok(plan.problems.some((problem) => problem.includes("**Implements**")))
+  })
+
+  it("preserves a cross-repository issue ref without feature qualification", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "gh:owner/repo#12, RD-10")
+    const plan = status(runPlan(base, planDir, "--json"))
+    assert.deepEqual(plan.implements, ["gh:owner/repo#12", "RD-10"])
+    assert.deepEqual(plan.warnings, [])
+  })
+
+  it("warns about a feature-qualified issue target instead of dropping it silently", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "billing/gh:12, RD-10")
+    const result = runPlan(base, planDir, "--json")
+    const plan = status(result)
+    assert.equal(result.status, 0)
+    assert.deepEqual(plan.implements, ["RD-10"])
+    assert.ok(
+      plan.warnings.some((warning) => warning.includes("billing/gh:12") && warning.includes("not valid")),
+      `expected an invalid-target warning, got ${JSON.stringify(plan.warnings)}`,
+    )
+  })
+
+  it("does not truncate a malformed issue ref to a valid one", () => {
+    const base = makeBase()
+    const planDir = makeIssuePlan(base, "gh:12.3")
+    const result = runPlan(base, planDir, "--json")
+    const plan = status(result)
+    assert.equal(result.status, 1)
+    assert.deepEqual(plan.implements, [])
+    assert.ok(plan.warnings.some((warning) => warning.includes("gh:12.3")))
+  })
+})
+
 describe("codeops_plan.py counting rule", () => {
   it("should count only id-prefixed tasks when deliverables and fenced examples are present (ST-1)", () => {
     const base = makeBase()

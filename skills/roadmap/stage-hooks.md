@@ -24,11 +24,16 @@ Other skills fire these transitions on the roadmap. Each hook follows the
 | RD created (the requirements skill, `make-requirements` / `add_requirement`) | Row → `RD Drafted` (✏️) |
 | Preflight passes on an RD (the preflight skill) | Row → `RD Preflighted` (🔎) |
 | A plan is produced (the make-plan skill) | Row → `Plan Created` (📋); link the plan |
+| A full plan is built from issues (make-plan with `--issues`) | `T-NN` row → `Plan Created` (📋), title `T-NN — <plan name> (gh:12, gh:15)`, linked through the Plan column |
 | Preflight passes on a plan (the preflight skill) | Row → `Plan Preflighted` (🔬) |
 | Execution starts (the exec-plan skill) | Row → `Executing` (🔄) |
 | Execution completes (the exec-plan skill) | Row → `Done` (✅) |
 | Dependency discovered mid-preflight / mid-exec | Add a nested `↳ DEF-n` sub-row; parent → `Blocked` (⛔) |
 | `DEF-n` reaches `Done` | Parent leaves `Blocked`, resumes its prior stage |
+
+The issue-built `T-NN` row then follows the full plan stages
+`Plan Created → Plan Preflighted → Executing → Done`; the later hooks advance the same row and match
+it by its Plan-column link.
 
 ## The portfolio cascade hook (nested layout only — AR #8)
 

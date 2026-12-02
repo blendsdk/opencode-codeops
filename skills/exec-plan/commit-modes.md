@@ -123,7 +123,12 @@ plumbing — never a hardcoded `feat` for everything:
 
 Ref: plans/[feature-name]/99-execution-plan.md
 Task: [X.X.X]
+Refs: #12
 ```
+
+`Refs: #12` lists the issues the change references (one line, comma-separated). Use the adapter's
+`issue ref` output, so a fork uses `Refs: owner/repo#12`. Use `Refs`, never a closing keyword; a
+closing keyword would bypass the merge/close gate.
 
 the `git-commit` skill handles staging, the message file, and the commit/push for you. If you
 commit with a plain `git commit` instead, write the message above to a file and pass it with

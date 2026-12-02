@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 15:13
-> **Progress**: 32/56 tasks (57%)
+> **Last Updated**: 2026-12-02 15:22
+> **Progress**: 43/56 tasks (77%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -225,7 +225,7 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ## Phase 4: Plan References and Roadmap
 
-> **Phase baseline tree**: recorded by exec-plan from the phase-start snapshot.
+> **Phase baseline tree**: d54e651e05022584259a130b8e0342c2791d03c8
 > **Reasoning**: high — parser/migration compatibility and the roadmap convention change.
 
 ### Step 4.1: Specification Tests
@@ -233,9 +233,9 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-04](03-04-plan-references-and-roadmap.md) · AR-22, AR-25, AR-26, AR-27, AR-28, AR-30
 **Objective**: Pin issue targets, normalization, migration, make-plan, exec-plan, and the T-NN row.
 
-- [ ] 4.1.1 [spec-author] Add ST-31…ST-33 to the parser/migrate suites — `scripts/codeops_plan.spec.test.mjs`, `scripts/codeops_plan_migrate.spec.test.mjs`
-- [ ] 4.1.2 [spec-author] Create `scripts/issues-plan-content.spec.test.mjs` from ST-34…ST-36 — `scripts/issues-plan-content.spec.test.mjs`
-- [ ] 4.1.3 Run the parser/migrate/content suites and record the expected red failures — no implementation yet
+- [x] 4.1.1 [spec-author] Add ST-31…ST-33 to the parser/migrate suites — `scripts/codeops_plan.spec.test.mjs`, `scripts/codeops_plan_migrate.spec.test.mjs` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.1.2 [spec-author] Create `scripts/issues-plan-content.spec.test.mjs` from ST-34…ST-36 — `scripts/issues-plan-content.spec.test.mjs` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.1.3 Run the parser/migrate/content suites and record the expected red failures — no implementation yet ✅ (completed: 2026-12-02 15:16)
 
 **Deliverables**:
 - Parser/migrate oracles
@@ -251,12 +251,12 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 **Reference**: [03-04](03-04-plan-references-and-roadmap.md) §Implementation Details
 **Objective**: Implement issue targets, plan authoring/execution, and the roadmap variant.
 
-- [ ] 4.2.1 Extend `TARGET_RE`, canonicalize `#n` on read, and add the `warnings` channel — `scripts/codeops_plan.py`
-- [ ] 4.2.2 Update `TARGET_ID_RE`, `_qualify`, `_metadata_targets`, and the migration write path — `scripts/codeops_plan_migrate.py`
-- [ ] 4.2.3 Add make-plan `--issues`, `--tracking`, issue-only readiness, `## Issue sources`, Tracking line, Phase 5 `T-NN` row hook, and the token rule — `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md`
-- [ ] 4.2.4 Add the exec-plan `Refs:` trailer, the `Refs` PR-ready summary, and the git-commit message shape — `skills/exec-plan/SKILL.md`, `skills/exec-plan/commit-modes.md`, `skills/git-commit/SKILL.md`
-- [ ] 4.2.5 Add the roadmap T-NN full-plan variant, layout-convention update, stage hooks, and template — `skills/roadmap/SKILL.md`, `skills/roadmap/template.md`, `skills/roadmap/stage-hooks.md`, `_shared/layout-convention.md`
-- [ ] 4.2.6 Run the parser/migrate/content suites and verify green — no test editing
+- [x] 4.2.1 Extend `TARGET_RE`, canonicalize `#n` on read, and add the `warnings` channel — `scripts/codeops_plan.py` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.2.2 Update `TARGET_ID_RE`, `_qualify`, `_metadata_targets`, and the migration write path — `scripts/codeops_plan_migrate.py` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.2.3 Add make-plan `--issues`, `--tracking`, issue-only readiness, `## Issue sources`, Tracking line, Phase 5 `T-NN` row hook, and the token rule — `skills/make-plan/SKILL.md`, `skills/make-plan/templates.md` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.2.4 Add the exec-plan `Refs:` trailer, the `Refs` PR-ready summary, and the git-commit message shape — `skills/exec-plan/SKILL.md`, `skills/exec-plan/commit-modes.md`, `skills/git-commit/SKILL.md` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.2.5 Add the roadmap T-NN full-plan variant, layout-convention update, stage hooks, and template — `skills/roadmap/SKILL.md`, `skills/roadmap/template.md`, `skills/roadmap/stage-hooks.md`, `_shared/layout-convention.md` ✅ (completed: 2026-12-02 15:16)
+- [x] 4.2.6 Run the parser/migrate/content suites and verify green — no test editing ✅ (completed: 2026-12-02 15:16)
 
 **Deliverables**:
 - Issue targets and migration preservation
@@ -269,8 +269,8 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ### Step 4.3: Implementation Tests and Hardening
 
-- [ ] 4.3.1 Add `scripts/issues-plan-content.impl.test.mjs` for token validation, T-NN numbering, and source-table edges — `scripts/issues-plan-content.impl.test.mjs`
-- [ ] 4.3.2 Run the phase gate and record the result — no code changes
+- [x] 4.3.1 Add `scripts/issues-plan-content.impl.test.mjs` for token validation, T-NN numbering, and source-table edges — `scripts/issues-plan-content.impl.test.mjs` ✅ (completed: 2026-12-02 15:16; 5 impl tests green)
+- [x] 4.3.2 Run the phase gate and record the result — no code changes ✅ (completed: 2026-12-02 15:22; phase gate + full verify PASS)
 
 **Deliverables**:
 - Impl test coverage

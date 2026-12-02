@@ -83,12 +83,22 @@ The full stage-transition map (which lifecycle events advance which rows, and wh
 skill fires each hook) is in [stage-hooks.md](stage-hooks.md) — read it when wiring
 or reasoning about transitions.
 
-## Task rows (nested layout)
+## Task rows (both layouts)
 
-A feature's roadmap also tracks **lightweight tasks** (`T-NN`) beside its RD rows. A task uses the
-compact lifecycle `⬜ Backlog → 🔄 Executing → ✅ Done` (with `⛔`/`⏸️` overlays) and never the
-RD/Plan-Preflight stages. A trivial task is a row with no RD and no plan link; a non-trivial task
-links a single mini-plan. `T-NN` and `RD-NN` are separate per-feature namespaces (no collisions).
+A roadmap also tracks **lightweight tasks** (`T-NN`) beside its RD rows. In the nested layout, a
+task uses the next per-feature `T-NN`; in the flat layout it uses the tracker's flat `T-NN`
+sequence. `T-NN` and `RD-NN` are separate namespaces (no collisions).
+
+A `T-NN` row has two variants:
+
+- **Mini-plan:** the compact lifecycle `⬜ Backlog → 🔄 Executing → ✅ Done` (with `⛔`/`⏸️`
+  overlays). A trivial task is a row with no plan link.
+- **Full plan built from issues (full-plan variant):** the full plan stages
+  `Plan Created → Plan Preflighted → Executing → Done`. The title is
+  `T-NN — <plan name> (gh:12, gh:15)`, and the row links the plan through the Plan column, not
+  through `Implements`. Unless the user asks for a separate `T-NN` row, a mixed RD+issue plan
+  keeps its RD row. T rows never count toward RD progress.
+
 Full task model + routing: [../../_shared/layout-convention.md](../../_shared/layout-convention.md).
 
 ## Two governing rules (apply to every action)

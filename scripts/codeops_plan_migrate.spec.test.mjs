@@ -70,6 +70,68 @@ function makeNestedLegacyPlan(base) {
 }
 
 describe("codeops_plan_migrate.py admission", () => {
+  it("preserves issue refs and never writes a feature-qualified one", () => {
+    const base = makeBase()
+    const planDir = join(base, "codeops", "features", "demo", "plans", "demo-plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(
+      join(planDir, "00-index.md"),
+      "# Demo Plan\n\n> **Implements**: gh:12, gh:owner/repo#12, feature/gh:12, RD-DEMO\n",
+      "utf8",
+    )
+    writeFileSync(join(planDir, "99-execution-plan.md"), "# Demo Plan\n\n- [ ] 1.1.1 Do it\n", "utf8")
+
+    const apply = spawnSync("python3", [MIGRATE_SCRIPT, join(base, "codeops")], {
+      encoding: "utf8",
+    })
+    assert.equal(apply.status, 0, apply.stdout + apply.stderr)
+    assert.match(apply.stdout, /gh:12, gh:owner\/repo#12/)
+    assert.doesNotMatch(apply.stdout, /feature\/gh:12/)
+
+    const again = spawnSync("python3", [MIGRATE_SCRIPT, join(base, "codeops")], {
+      encoding: "utf8",
+    })
+    assert.equal(again.status, 0, again.stdout + again.stderr)
+    assert.equal(again.stdout, apply.stdout)
+  })
+
+  it("canonicalizes a bare issue ref on write", () => {
+    const base = makeBase()
+    const planDir = join(base, "codeops", "features", "demo", "plans", "demo-plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(
+      join(planDir, "00-index.md"),
+      "# Demo Plan\n\n> **Implements**: #12, RD-DEMO\n",
+      "utf8",
+    )
+    writeFileSync(join(planDir, "99-execution-plan.md"), "# Demo Plan\n\n- [ ] 1.1.1 Do it\n", "utf8")
+
+    const preview = spawnSync("python3", [MIGRATE_SCRIPT, join(base, "codeops")], {
+      encoding: "utf8",
+    })
+    assert.equal(preview.status, 0, preview.stdout + preview.stderr)
+    assert.match(preview.stdout, /:\s+gh:12\b/)
+  })
+
+  it("infers an issue target from the title and never from the tracking line", () => {
+    const base = makeBase()
+    const planDir = join(base, "codeops", "features", "demo", "plans", "demo-plan")
+    mkdirSync(planDir, { recursive: true })
+    writeFileSync(
+      join(planDir, "00-index.md"),
+      "# Cache fix (gh:12)\n\n> **Tracking issue**: gh:10\n",
+      "utf8",
+    )
+    writeFileSync(join(planDir, "99-execution-plan.md"), "# Cache fix\n\n- [ ] 1.1.1 Do it\n", "utf8")
+
+    const preview = spawnSync("python3", [MIGRATE_SCRIPT, join(base, "codeops")], {
+      encoding: "utf8",
+    })
+    assert.equal(preview.status, 0, preview.stdout + preview.stderr)
+    assert.match(preview.stdout, /gh:12/)
+    assert.doesNotMatch(preview.stdout, /gh:10/)
+  })
+
   it("should keep the migration preview clean for an id-less checklist while the parser reports it (ST-13)", () => {
     const base = makeBase()
     const planDir = makeNestedLegacyPlan(base)

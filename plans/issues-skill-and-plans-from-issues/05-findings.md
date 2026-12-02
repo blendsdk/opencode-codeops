@@ -46,7 +46,16 @@
 | RV-206 | 3 | MINOR | create-authority | fixed |
 | RV-207 | 3 | MINOR | close-transitions | fixed |
 | RV-208 | 3 | MINOR | test-specificity | fixed |
-| RV-209 | 3 | MINOR | make-plan-flags | deferred (Phase 4) |
+| RV-209 | 3 | MINOR | make-plan-flags | fixed (Phase 4) |
+| RV-301 | 4 | MAJOR | metadata-targets | fixed |
+| RV-302 | 4 | MAJOR | stage-hooks | fixed |
+| RV-303 | 4 | MAJOR | task-model | fixed |
+| RV-304 | 4 | MAJOR | invalid-issue-warning | fixed |
+| RV-305 | 4 | MINOR | issue-truncation | fixed |
+| RV-306 | 4 | MINOR | refs-cross-repo | fixed |
+| RV-307 | 4 | MINOR | issue-map | fixed |
+| RV-308 | 4 | MINOR | coverage | fixed |
+| RV-309 | 4 | MINOR | test-specificity | fixed |
 
 **Notes**
 

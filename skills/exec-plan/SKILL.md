@@ -122,6 +122,19 @@ phase-end batch report, the plan-end summary, and the session summary add the fi
 from the protocol. Batch timing per mode is in [commit-modes.md](commit-modes.md); the phase order is
 in [execution-protocol.md](execution-protocol.md).
 
+## Issue references and closes
+
+A plan built from issues records its members on `> **Implements**: gh:12, gh:15` and, when it has
+one, its parent on `> **Tracking issue**: gh:<n>`. Execution follows these rules:
+
+- A task line may carry an issue token such as `(gh:12)`. The commit message gains a `Refs: #12`
+  trailer; the trailer uses the adapter's `issue ref` output, so a fork uses `Refs: owner/repo#12`,
+  and a task without a token references every member issue, never the parent. A
+  `> **Issue map**: <task-id> → <ref>` entry overrides that for the named task.
+- The plan-end summary prints `Refs <issue ref>` for the PR description and never `Closes`.
+- The plan ledger gains `## Issue closes`. Write `awaiting merge` before the plan-end batch, run
+  `close-check`, and close the parent last.
+
 ## Resolve the plan path first (layout-aware)
 
 Determine the layout via **[../../_shared/layout-convention.md](../../_shared/layout-convention.md)**:

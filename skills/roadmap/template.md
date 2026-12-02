@@ -55,7 +55,7 @@ verbatim when creating either. The portfolio is a separate, higher-altitude temp
 
 | Column | Meaning |
 |--------|---------|
-| ID | `RD-NN` for a top-level requirement; `T-NN` for a lightweight task (nested layout — separate per-feature namespace, see the task-lane spec); `↳ DEF-n` for a nested discovered dependency. |
+| ID | `RD-NN` for a top-level requirement; `T-NN` for a lightweight task (both layouts — nested uses a separate per-feature namespace, flat uses the tracker sequence; see the task-lane spec); `↳ DEF-n` for a nested discovered dependency. |
 | Title | Short human label. |
 | RD | Relative link to `requirements/RD-*.md`, or `—` if not yet drafted. |
 | Plan | Relative link to the plan folder's `00-index.md`, or `—` if no plan yet. |
@@ -110,9 +110,11 @@ Links are relative to the roadmap file itself. Flat layout (`plans/00-roadmap.md
 Here RD-02 is `Blocked` by the nested `DEF-1` sub-row; once DEF-1 reaches `Done`,
 RD-02 resumes from its prior stage.
 
-In a **nested-layout** repo this same roadmap lives at `codeops/features/<f>/00-roadmap.md` and
-may also carry `T-NN` **task rows** beside its RD rows (a trivial task is just a row; a non-trivial
-one links a single mini-plan). RD and `T` ids are separate per-feature namespaces and never collide.
+In a **nested-layout** repo this same roadmap lives at `codeops/features/<f>/00-roadmap.md`; the
+flat layout keeps it at `plans/00-roadmap.md`. Both may carry `T-NN` **task rows** beside their RD
+rows. A trivial task is just a row; a mini-plan links one plan; an issue-built full plan uses the
+full-plan variant with the title `T-NN — <plan name> (gh:12, gh:15)` and the full stages. RD and
+`T` ids are separate namespaces and never collide.
 
 ## Open follow-ons (optional)
 

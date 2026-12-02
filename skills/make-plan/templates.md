@@ -46,7 +46,8 @@ excerpt at dispatch time — excerpting for a handoff packet is not restatement)
 > **Feature**: [Brief description]
 > **Status**: Planning Complete
 > **Created**: [Date]
-> **Implements**: RD-NN, RD-NN   (one or more RD identifiers; feature-qualify in nested layout)
+> **Implements**: RD-NN, RD-NN   (one or more RD identifiers, task ids, or `gh:` issue refs; feature-qualify RD/T/REQ in nested layout)
+> **Tracking issue**: gh:<n>   (issue-built plans only; never a member of Implements)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -204,6 +205,22 @@ With no RD upstream, `01-requirements.md` IS the owning requirements doc:
 ```
 
 ---
+
+## Issue-derived additions
+
+An issue-derived plan adds the provenance table to `01-requirements.md`:
+
+```markdown
+## Issue sources
+
+| Ref | External | Provenance |
+|-----|----------|------------|
+| gh:12 | no | Captured from cache TTL evidence |
+| gh:15 | yes | Contributor report; paraphrased |
+```
+
+`Implements` lists the member issues only. The parent tracking issue stays on the index's
+`> **Tracking issue**: gh:<n>` line and never appears in the member list.
 
 ## 02-current-state.md — Current State Analysis
 
