@@ -31,6 +31,12 @@
 | RV-005 | 3 | MINOR | skills/preflight/report-format.md | fixed |
 | RV-006 | 3 | MINOR | scripts/issue-capture-content.impl.test.mjs | fixed |
 | RV-007 | 3 | MINOR | scripts/issue-capture-content.spec.test.mjs | fixed |
+| RV-001 | 4 | MAJOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-002 | 4 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-003 | 4 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-004 | 4 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-005 | 4 | MINOR | scripts/codeops_repo.spec.test.mjs | fixed |
+| RV-006 | 4 | MINOR | plans/issue-capture/99-execution-plan.md | fixed |
 
 Phase 1: RV-001 and RV-002 were resolved under `--auto-design` (root invocation `ep-issue-capture-20261202-1`): RV-001 aligns the protocol with RD-08 AC-1, and RV-002 restores the trivial-task point and the commit-mode split. No finding was waived.
 
@@ -39,3 +45,5 @@ Phase 1: The scoped re-review of the fix diff kept RV-001 and RV-004 open and ra
 Phase 2: RV-001, RV-002, and RR-001 were resolved under `--auto-design` (same root invocation); the scoped re-review resolved all ten findings. No finding was waived.
 
 Phase 3: RV-001 was resolved under `--auto-design` as AR #22 (Deferred follow-up vs pure accepted risk). The scoped re-review kept it open on the Discovery path; that residual was closed in the follow-up and verified by the full gate. Per the one-re-review cap, no third review was run.
+
+Phase 4: RV-001 was resolved under `--auto-design`; the ST-19 injection check now proves the body travels in the body file and never in argv. The other five findings were test-strength and bookkeeping corrections.

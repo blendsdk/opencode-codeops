@@ -2251,6 +2251,15 @@ describe("issue capture composition (ST-17 … ST-21)", () => {
     ]).json().result
     assert.equal(listed.items[0].number, 40)
     assert.ok(listed.items[0].body.startsWith(marker))
+    const listCall = bin
+      .ghLog()
+      .find(
+        (entry) =>
+          entry.request.startsWith("api:GET /repos/org/proj/issues?") &&
+          entry.request.includes("labels=codeops"),
+      )
+    assert.ok(listCall, "the dashboard scan must ask for the provenance label")
+    assert.match(listCall.request, /state=all/, "the dashboard scan must include closed issues")
 
     const detail = run(fixture, bin, ["issue", "get", "40"]).json().result
     assert.equal(detail.issue.body.split("\n")[0], marker)
@@ -2266,28 +2275,23 @@ describe("issue capture composition (ST-17 … ST-21)", () => {
     assert.equal(value, "v1:72c7ee733638b8b9")
 
     const update = writePayload(fixture, "dashboard-update.json", {
-      body: `${marker}\n# CodeOps backlog\n\nUpdated\n${fingerprintLine(value)}`,
+      body: `${marker}\n# CodeOps backlog\n\nUpdated`,
     })
     const changed = run(fixture, bin, ["issue", "update", "40", "--payload", update]).json().result
     assert.equal(changed.changed, true)
     const edit = bin.ghLog().find((entry) => entry.key === "issue edit" && entry.bodyFile)
     assert.ok(edit, "the dashboard update must write a body file")
     assert.ok(edit.bodyFile.startsWith(marker))
-    assert.ok(edit.bodyFile.includes(fingerprintLine(value)))
+    assert.ok(edit.bodyFile.endsWith(fingerprintLine(value)), "the update must preserve the fingerprint")
+    assert.equal(
+      edit.bodyFile.split(fingerprintLine(value)).length - 1,
+      1,
+      "the update must write exactly one fingerprint line",
+    )
   })
 
   it("ST-18 — creates with kind, provenance, and the requested priority label, then comments and closes", () => {
-    const fixture = forkFixture({
-      config: validConfig({
-        repo: {
-          priorityLabels: {
-            critical: "priority:critical",
-            major: "priority:major",
-            minor: "priority:minor",
-          },
-        },
-      }),
-    })
+    const fixture = forkFixture()
     const bin = makeBin({
       gitState: fixture.gitState,
       ghState: githubGh({
@@ -2305,6 +2309,7 @@ describe("issue capture composition (ST-17 … ST-21)", () => {
     })
     const created = run(fixture, bin, ["issue", "create", "--payload", payload]).json().result
     assert.equal(created.created, true)
+    assert.deepEqual(created.labelsDropped, ["priority:major"])
     const create = bin.ghLog().find((entry) => entry.key === "issue create")
     for (const label of ["bug", "codeops", "priority:major"]) {
       assert.ok(create.argv.includes(label), `the create call must pass ${label}`)
@@ -2323,7 +2328,12 @@ describe("issue capture composition (ST-17 … ST-21)", () => {
     ]).json().result
     assert.equal(closed.changed, true)
     const closeCall = bin.ghLog().find((entry) => entry.key === "issue close")
+    assert.equal(closeCall.argv[closeCall.argv.indexOf("--reason") + 1], "duplicate")
     assert.equal(closeCall.argv[closeCall.argv.indexOf("--duplicate-of") + 1], "3")
+    assert.ok(
+      bin.ghLog().some((entry) => entry.key === "issue comment" && entry.bodyFile.includes("Duplicate of #3")),
+      "the close must link the original issue in its comment",
+    )
   })
 
   it("ST-19 — exposes the trust fields and returns tracker instructions as data", () => {
@@ -2343,7 +2353,17 @@ describe("issue capture composition (ST-17 … ST-21)", () => {
     assert.equal(detail.issue.authorAssociation, "NONE")
     assert.deepEqual(detail.issue.labels, [])
     assert.equal(detail.issue.body, injection)
-    assert.equal(bin.ghLog().every((entry) => entry.argv[0] !== "sh"), true)
+
+    const payload = writePayload(fixture, "injection-comment.json", { body: injection })
+    const commented = run(fixture, bin, ["issue", "comment", "7", "--payload", payload]).json().result
+    assert.equal(commented.changed, true)
+    const comment = bin.ghLog().find((entry) => entry.key === "issue comment")
+    assert.equal(
+      comment.argv.join(" ").includes(injection),
+      false,
+      "the tracker body must not be interpolated into argv",
+    )
+    assert.ok(comment.bodyFile.includes(injection), "the tracker body must travel in the body file")
   })
 
   it("ST-20 — renders a fork reference in the commit-message form", () => {

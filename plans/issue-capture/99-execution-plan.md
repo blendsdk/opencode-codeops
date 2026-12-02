@@ -159,7 +159,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 4: Adapter composition and release note
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: `08648790dc0d9a78397d7daacb7f199559b46f6f`
 > **Expected modifications**: `scripts/codeops_repo.spec.test.mjs`, `CHANGELOG.md`, `codeops/file-size-decisions.md`, `plans/issue-capture/**`
 > **Scope mode**: strict
 > **Reasoning**: medium — composition tests on the existing harness and a release note
