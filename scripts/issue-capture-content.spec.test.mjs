@@ -928,3 +928,114 @@ describe("ST-14 exec-plan commit modes", () => {
     )
   })
 })
+
+describe("ST-15 preflight capture", () => {
+  const skill = () => read("skills/preflight/SKILL.md")
+  const report = () => read("skills/preflight/report-format.md")
+
+  it("gates capture on repo.enabled and names the config read", () => {
+    containsAll(
+      skill(),
+      [
+        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
+        "`repo.enabled`",
+        "makes no `codeops_repo.py` call",
+        "When the section is absent, show the one-line hint once",
+        "`enabled: false`, stay silent",
+      ],
+      "skills/preflight/SKILL.md",
+    )
+  })
+
+  it("captures only deferred findings with file:line evidence and maps the kinds", () => {
+    containsAll(
+      skill(),
+      [
+        "only findings marked **deferred**",
+        "`file:line`",
+        "correctness/consistency/behavior → `bug`",
+        "completeness/integration/scope → `gap`",
+        "maintainability/standards → `tech-debt`",
+        "a process or format chore → `task`",
+        "An accepted-risk finding, an optional suggestion, or a finding about the audited document itself is not a candidate",
+      ],
+      "skills/preflight/SKILL.md",
+    )
+  })
+
+  it("places the two sections at the report end and preserves their states on re-scan", () => {
+    for (const [file, text] of [
+      ["skills/preflight/SKILL.md", skill()],
+      ["skills/preflight/report-format.md", report()],
+    ]) {
+      containsAll(
+        text,
+        [
+          "## Issue candidates",
+          "## Issue candidate drafts",
+          "after the findings and the resolution ledger",
+          "created #n",
+          "created #match",
+          "declined",
+          "deferred",
+          "keyed by fingerprint",
+          "not proposed again",
+        ],
+        file,
+      )
+    }
+  })
+
+  it("keeps a security finding row-less and report-only", () => {
+    for (const [file, text] of [
+      ["skills/preflight/SKILL.md", skill()],
+      ["skills/preflight/report-format.md", report()],
+    ]) {
+      containsAll(text, ["no report row", "1 security finding held privately"], file)
+    }
+  })
+
+  it("shows the batch at the audit end after the report is written", () => {
+    containsAll(
+      skill(),
+      ["audit end", "after the report is written"],
+      "skills/preflight/SKILL.md",
+    )
+  })
+})
+
+describe("ST-16 assess-file-size split capture", () => {
+  const text = () => read("skills/assess-file-size/SKILL.md")
+
+  it("gates the split offer on repo.enabled", () => {
+    containsAll(
+      text(),
+      [
+        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
+        "`repo.enabled`",
+        "no offer",
+        "no `codeops_repo.py` call",
+      ],
+      "skills/assess-file-size/SKILL.md",
+    )
+  })
+
+  it("offers a tech-debt candidate after the split preview with an immediate one-line batch", () => {
+    containsAll(
+      text(),
+      ["After presenting a split preview", "`tech-debt` candidate", "immediate one-line batch"],
+      "skills/assess-file-size/SKILL.md",
+    )
+  })
+
+  it("still offers the debt after a declined keep-whole and routes an in-plan candidate to the ledger", () => {
+    containsAll(
+      text(),
+      [
+        "A declined split is still evidence of debt",
+        "Inside a plan, the candidate goes to that plan's ledger",
+      ],
+      "skills/assess-file-size/SKILL.md",
+    )
+  })
+})

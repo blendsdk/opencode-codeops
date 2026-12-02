@@ -279,6 +279,26 @@ in the token refresh flow that AR #7 didn't cover.
 Do not re-litigate an Ambiguity Register decision unless new information invalidates it — reference
 the AR entry and explain what changed.
 
+## Issue candidates (capture point)
+
+The report ends with the two candidate sections, after the findings and the resolution ledger:
+
+```markdown
+## Issue candidates
+| ID | Kind | Severity | Fingerprint | Path | State |
+|----|------|----------|-------------|------|-------|
+| IC-001 | bug | major | v1:… | src/x.ts | pending |
+
+## Issue candidate drafts
+### IC-001 — …
+```
+
+Rows are keyed by fingerprint. A re-scan preserves `created #n`, `created #match`, `declined`, and
+`deferred`; it never duplicates a row, and a declined candidate is not proposed again in that
+report. A security finding has **no report row**; the report carries only the placeholder
+`1 security finding held privately`. The capture gate, the deferred-only qualification, the kind map,
+and the hand-off template are owned by the preflight skill and `_shared/issue-capture.md`.
+
 ## Same-agent bias awareness — NON-NEGOTIABLE
 
 When the same model created the artifact and reviews it, systematic blind spots are likely — shared

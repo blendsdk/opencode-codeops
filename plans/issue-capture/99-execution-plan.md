@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:39
-> **Progress**: 13/27 tasks (48%)
+> **Last Updated**: 2026-12-02 02:53
+> **Progress**: 17/27 tasks (63%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -121,7 +121,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 3: Preflight and split integration
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: `4d95631788877bff89ba7a7c3be99ae227b2ea84`
 > **Expected modifications**: `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`, `skills/assess-file-size/SKILL.md`, `scripts/issue-capture-content.spec.test.mjs`, `scripts/issue-capture-content.impl.test.mjs`, `.opencode/skills/**` (installer refresh), `codeops/file-size-decisions.md`, `plans/issue-capture/**`
 > **Scope mode**: strict
 > **Reasoning**: medium — two capture points on existing skill text
@@ -131,16 +131,16 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-15, ST-16 · 03-03
 **Objective**: Pin the preflight qualification/re-scan rule and the split offer.
 
-- [ ] 3.1.1 [spec-author] Append ST-15 and ST-16 to `scripts/issue-capture-content.spec.test.mjs`
-- [ ] 3.1.2 Red phase: confirm the new cases fail
+- [x] 3.1.1 [spec-author] Append ST-15 and ST-16 to `scripts/issue-capture-content.spec.test.mjs` ✅ (completed: 2026-12-02 02:52; ST-15/16 appended (8 cases))
+- [x] 3.1.2 Red phase: confirm the new cases fail ✅ (completed: 2026-12-02 02:52; red: 8 new cases fail; 49 existing pass)
 
 ### Step 3.2: Implementation
 
 **Reference**: 03-03 · AR #15, #16
 **Objective**: Preflight capture/report sections and the standalone split offer.
 
-- [ ] 3.2.1 Edit `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`, `skills/assess-file-size/SKILL.md` (03-03)
-- [ ] 3.2.2 Green phase: ST-15 and ST-16 pass
+- [x] 3.2.1 Edit `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`, `skills/assess-file-size/SKILL.md` (03-03) ✅ (completed: 2026-12-02 02:53; preflight + report + split skill sources; installer refresh)
+- [x] 3.2.2 Green phase: ST-15 and ST-16 pass ✅ (completed: 2026-12-02 02:53; green: ST-15/16 pass; spec 57/57)
 
 ### Step 3.3: Implementation tests and hardening
 

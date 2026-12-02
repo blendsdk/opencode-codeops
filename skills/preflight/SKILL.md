@@ -80,7 +80,30 @@ off, and no provider mutation runs without `repo.enabled: true`.
 
 ## Issue capture
 
-The shared capture rules live in [`_shared/issue-capture.md`](../../_shared/issue-capture.md).
+Capture is opt-in and shared; the rules live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md). Preflight owns one capture point: the
+deferred findings of the audit.
+
+After the user has ruled the findings and before the pass/fail verdict, read the config with
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require `repo.enabled`
+to be `true`. When the section is absent, show the one-line hint once; when it exists with
+`enabled: false`, stay silent. In both off cases, the skill writes no candidate section and makes no
+`codeops_repo.py` call.
+
+Select only findings marked **deferred** that name a repository defect with `file:line` evidence. An
+accepted-risk finding, an optional suggestion, or a finding about the audited document itself is not
+a candidate. Map the finding's dimension to a kind: correctness/consistency/behavior → `bug`;
+completeness/integration/scope → `gap`; maintainability/standards → `tech-debt`; a process or format
+chore → `task`. Severity follows the finding.
+
+Build each candidate with the shared hand-off template, including the FR-5 priority label and the
+FR-7 repository template mapping. Append the `## Issue candidates` table and the
+`## Issue candidate drafts` section at the end of the report, after the findings and the resolution
+ledger, using the candidate model from the protocol. Show the batch at the audit end, after the
+report is written. A security finding has **no report row**; the report carries only the placeholder
+`1 security finding held privately` and the offer is private. A re-scan preserves the two sections
+keyed by fingerprint: `created #n`, `created #match`, `declined`, and `deferred` survive, and a
+declined candidate is not proposed again in that report.
 
 ## Artifact reference formats
 
