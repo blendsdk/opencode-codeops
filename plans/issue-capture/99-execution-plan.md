@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 03:23
-> **Progress**: 24/27 tasks (89%)
+> **Last Updated**: 2026-12-02 03:48
+> **Progress**: 27/27 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -193,14 +193,14 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 5: Acceptance
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: `c625bcecc0cc3d65b5d2f8f01261995f91704050`
 > **Expected modifications**: `plans/issue-capture/**`, `codeops/file-size-decisions.md`, `.opencode/skills/**` (installer refresh), `CHANGELOG.md`
 > **Scope mode**: strict
 > **Reasoning**: medium — the AC evidence table, the plan-file measurement, and the plan gate
 
-- [ ] 5.1.1 Run the RD-09 acceptance: content + adapter suites, the AC-1…AC-14 evidence table, and a manual protocol review. Include AC-1 (integration off), AC-12 (marker+label dashboard lookup, fingerprint fallback), AC-13 (no display cap; every candidate), FR-5/FR-7/FR-13 coverage, the security row-less placeholder, and the data-not-instructions rule; record the outcomes
-- [ ] 5.1.2 Measure the plan's own files against the Phase 1 baseline; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling
-- [ ] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict`
+- [x] 5.1.1 Run the RD-09 acceptance: content + adapter suites, the AC-1…AC-14 evidence table, and a manual protocol review. Include AC-1 (integration off), AC-12 (marker+label dashboard lookup, fingerprint fallback), AC-13 (no display cap; every candidate), FR-5/FR-7/FR-13 coverage, the security row-less placeholder, and the data-not-instructions rule; record the outcomes ✅ (completed: 2026-12-02 03:46; AC-1…14 evidence table recorded; manual protocol review)
+- [x] 5.1.2 Measure the plan's own files against the Phase 1 baseline; judge every `assess` file; record keep-whole; report a split verdict for the user's ruling ✅ (completed: 2026-12-02 03:46; plan files measured; spec/impl keep-whole; adapter spec split deferred to follow-up)
+- [x] 5.1.3 Plan gate: `npm run verify` and `node bin/codeops-test.mjs check --strict` ✅ (completed: 2026-12-02 03:48; plan gate npm run verify PASS (1495 tests); map ok)
 
 **Deliverables**:
 - RD-09 AC-1…AC-14 and the plan-local criteria met
@@ -210,6 +210,58 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Verify (gate)**: `npm run verify`
 
 ---
+
+## Acceptance Evidence
+
+> **Date**: 2026-12-02
+> **Plan gate**: `npm run verify` PASS (1495/1495); `node bin/codeops-test.mjs check --strict` = `map ok`
+> **Content suites**: 75/75; **Adapter suite**: 108/108
+> **Manual review**: protocol sections, security row-less rule, dashboard identity, no-display-cap batch, FR-5/FR-7/FR-13 coverage, and the data-not-instructions rule re-read against 03-01.
+
+### RD-09 acceptance criteria
+
+| AC | Evidence | Outcome |
+|----|----------|---------|
+| AC-1 | Content ST-1/ST-13/ST-15/ST-16 gates; the adapter's `require_capture` exit-3 case | ✅ |
+| AC-2 | Content ST-2 qualification and ST-3 hand-off template; manual protocol review | ✅ |
+| AC-3 | Content ST-10 candidate table; adapter scrubbing suite; ST-12 error handling | ✅ |
+| AC-4 | Content ST-9 security rules; adapter advisory suite; manual security review | ✅ |
+| AC-5 | Content ST-5 dedupe (open, completed, not planned, duplicate, null, chain); adapter find/create/close cases | ✅ |
+| AC-6 | Content ST-6 batch and ST-14 mode timing; manual protocol review | ✅ |
+| AC-7 | Content ST-6 declined/deferred rules; manual protocol review | ✅ |
+| AC-8 | Content ST-7 auto-create opt-in, private visibility, fail-closed public | ✅ |
+| AC-9 | Content ST-10/ST-12 exit-3 handling; adapter provider-skip case | ✅ |
+| AC-10 | Content ST-10 exit-4 idempotent retry; adapter timed-out create retry case | ✅ |
+| AC-11 | Content ST-2 TODO/FIXME candidate and exact `issue ref` rewrite | ✅ |
+| AC-12 | Content ST-8 dashboard rules; adapter ST-17 marker/label scan, `labels=codeops`/`state=all`, fingerprint fallback | ✅ |
+| AC-13 | Content ST-6 no display cap; every candidate; lookup rounds of 20; manual review | ✅ |
+| AC-14 | Content ST-9/ST-12 security rules; adapter scrub/trust/body-file cases; ST-19 injection case | ✅ |
+
+### Plan-local criteria
+
+| # | Criterion | Evidence | Outcome |
+|---|-----------|----------|---------|
+| 1 | Protocol owns FR-2…21; every skill links; no restatement | ST-1; impl link drift | ✅ |
+| 2 | Ledger columns and base states; security row-less placeholder | ST-10; ST-9; impl bans | ✅ |
+| 3 | Fingerprint algorithm, three vectors, path rule, scrubbed parity | ST-4 (adapter-computed vectors); impl state vocabulary | ✅ |
+| 4 | Dedupe states, trusted matches, regression chain, concurrent close | ST-5; adapter close/find cases | ✅ |
+| 5 | Continuous batch, no cap, lookup rounds, close action, security separate, defer | ST-6; manual review | ✅ |
+| 6 | Dashboard marker + label, fallback, regenerate, excludes self/security, pin/recreate approval | ST-8; adapter ST-17 | ✅ |
+| 7 | Capture points gated, `--capture`, explicit create exempt, mode timing | ST-13/ST-14/ST-15/ST-16 | ✅ |
+| 8 | TODO/FIXME exact `issue ref` and follow-up commit | ST-2; manual review | ✅ |
+| 9 | Fixed summaries; no security title/evidence | ST-11; impl summary drift | ✅ |
+| 10 | FR-5 priority labels and FR-7 repository templates wired and tested | ST-3; adapter ST-18 | ✅ |
+| 11 | Content and adapter suites pass; `npm run verify`; plan files measured | 75/75 + 108/108; 1495/1495; file-size section | ✅ |
+
+### File-size measurement (Phase 1 baseline)
+
+| Path | Status | Lines | Verdict |
+|------|--------|-------|---------|
+| `scripts/issue-capture-content.spec.test.mjs` | current | 1,079 | keep-whole (row 1,041) |
+| `scripts/issue-capture-content.impl.test.mjs` | current | 449 | keep-whole (row 366) |
+| `scripts/codeops_repo.spec.test.mjs` | assess | 3,173 | **split proposed** — a `*.spec.test.*` oracle, so no record during the plan; a follow-up mini-plan is offered at plan end for the user's ruling |
+| `scripts/discovery-content.spec.test.mjs` | under-threshold | 189 | none |
+| `_shared/issue-capture.md`, `skills/**`, `CHANGELOG.md`, `codeops/test-map/**`, `plans/**` | excluded | — | none (docs/config) |
 
 ## Dependencies
 
