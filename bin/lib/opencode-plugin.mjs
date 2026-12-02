@@ -247,6 +247,10 @@ export function registerPlugin({ scope, version, cwd, run = defaultRun }) {
     }
 
     const { dialect, supportsGlobal } = detectPluginDialect({ cwd, run })
+    // `plugin add` appends, so an earlier pin would keep loading beside the new
+    // one. Remove every configured CodeOps entry first, exactly as `upgrade`
+    // does; older positional builds replace through `--force` instead.
+    const replaced = dialect === "add" ? removeConfiguredEntries({ cwd, run }) : []
     let lastMessage = "opencode plugin command failed"
 
     for (const candidate of [version, null]) {
@@ -257,6 +261,7 @@ export function registerPlugin({ scope, version, cwd, run = defaultRun }) {
           ok: true,
           spec: candidate ? `${PLUGIN_NAME}@${candidate}` : PLUGIN_NAME,
           dialect,
+          replaced,
         }
       }
       const message = (result.stderr || result.stdout || "").trim()
@@ -267,6 +272,34 @@ export function registerPlugin({ scope, version, cwd, run = defaultRun }) {
   } catch (caught) {
     return { ok: false, spec: null, reason: caught.message }
   }
+}
+
+/**
+ * Remove every CodeOps plugin entry from OpenCode's config.
+ *
+ * Both the bare name and any pinned `opencode-codeops@<version>` count; other
+ * plugins are never touched. A config that cannot be read, or an entry that
+ * cannot be removed, is left as it is so registration still proceeds.
+ *
+ * @param details - Removal inputs
+ * @param details.cwd - Working directory
+ * @param details.run - Command runner, injectable for tests
+ * @returns The entries that were removed
+ */
+function removeConfiguredEntries({ cwd, run }) {
+  const configured = readConfiguredPlugin({ cwd, run })
+  if (configured === undefined) return []
+  const entries = [
+    ...new Set(
+      configured.filter((entry) => entry === PLUGIN_NAME || entry.startsWith(`${PLUGIN_NAME}@`))
+    ),
+  ]
+  const removed = []
+  for (const entry of entries) {
+    const result = run("opencode", ["plugin", "remove", entry], { cwd })
+    if (!result.error && result.status === 0) removed.push(entry)
+  }
+  return removed
 }
 
 /**

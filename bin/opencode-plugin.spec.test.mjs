@@ -211,8 +211,67 @@ describe("registerPlugin", () => {
     assert.deepEqual(calls, [
       "--version",
       "plugin add --help",
+      "debug config",
       "plugin add opencode-codeops@2.0.0 --global",
     ])
+  })
+
+  it("replaces every configured CodeOps entry and keeps other plugins", () => {
+    const config = JSON.stringify([
+      {
+        type: "document",
+        info: { plugins: ["other-plugin", "opencode-codeops@1.9.0", "opencode-codeops"] },
+      },
+    ])
+    const { run, calls } = makeRun(
+      opencode2Add({
+        "debug config": { status: 0, stdout: config },
+        "plugin remove opencode-codeops@1.9.0": { status: 0 },
+        "plugin remove opencode-codeops": { status: 0 },
+        "plugin add opencode-codeops@2.0.0 --global": { status: 0 },
+      })
+    )
+
+    const result = registerPlugin({ scope: "global", version: "2.0.0", run })
+
+    assert.equal(result.ok, true)
+    assert.equal(result.spec, "opencode-codeops@2.0.0")
+    assert.deepEqual(result.replaced, ["opencode-codeops@1.9.0", "opencode-codeops"])
+    assert.deepEqual(calls.slice(2), [
+      "debug config",
+      "plugin remove opencode-codeops@1.9.0",
+      "plugin remove opencode-codeops",
+      "plugin add opencode-codeops@2.0.0 --global",
+    ])
+    assert.ok(!calls.some((call) => call.includes("other-plugin")))
+  })
+
+  it("still registers when a stale entry cannot be removed", () => {
+    const config = JSON.stringify({ plugins: ["opencode-codeops@1.9.0"] })
+    const { run } = makeRun(
+      opencode2Add({
+        "debug config": { status: 0, stdout: config },
+        "plugin remove opencode-codeops@1.9.0": { status: 1, stderr: "denied" },
+        "plugin add opencode-codeops@2.0.0 --global": { status: 0 },
+      })
+    )
+
+    const result = registerPlugin({ scope: "global", version: "2.0.0", run })
+
+    assert.equal(result.ok, true)
+    assert.deepEqual(result.replaced, [])
+  })
+
+  it("does not remove entries on CLI builds without the add subcommand", () => {
+    const { run, calls } = makeRun({
+      "--version": { status: 0, stdout: "2.0.1" },
+      "plugin add --help": { status: 1, stderr: "unknown" },
+      "plugin opencode-codeops@2.0.0 --global --force": { status: 0 },
+    })
+
+    registerPlugin({ scope: "global", version: "2.0.0", run })
+
+    assert.ok(!calls.some((call) => call.startsWith("plugin remove") || call === "debug config"))
   })
 
   it("falls back to the bare name when the versioned spec is rejected", () => {

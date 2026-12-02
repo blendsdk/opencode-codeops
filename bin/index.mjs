@@ -142,6 +142,7 @@ async function runCombined(command, rest, io) {
     const version = io.version ?? skills.readPackageVersion()
     const result = registerPlugin({ scope, version, cwd, run: io.run })
     if (result.ok) {
+      for (const entry of result.replaced ?? []) console.log(`Plugin: removed ${entry}`)
       console.log(`Plugin: registered ${result.spec} in the ${scope} OpenCode config.`)
       if (scope === "project" && result.dialect === "add") {
         console.log(

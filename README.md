@@ -125,8 +125,8 @@ Pin a version with `CODEOPS_VERSION` (an npm dist-tag or exact version; defaults
 CODEOPS_VERSION=1.6.0 curl -fsSL https://cdn.jsdelivr.net/npm/opencode-codeops@latest/install.sh | bash
 ```
 
-`install`/`update` pins the plugin in the OpenCode config to the installer's own version, so the
-plugin and the installed files cannot drift apart.
+`install`/`update` pins the plugin in the OpenCode config to the installer's own version, replacing
+any earlier CodeOps entry, so the plugin and the installed files cannot drift apart.
 
 To replace an existing installation with a new release in one step, run:
 
