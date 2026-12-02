@@ -8,7 +8,8 @@ This protocol owns FR-2 … FR-21 of the issue-capture contract. It is the **sin
 rules for qualification, the hand-off template, fingerprints, dedupe, the approval batch,
 auto-create, the dashboard, security handling, summaries, and candidate state. Skills link here and
 never restate these rules. The protocol performs no tracker operation itself: every read and
-mutation goes through the repository adapter, `scripts/codeops_repo.py`.
+mutation goes through the repository adapter, `scripts/codeops_repo.py`. No new command, store,
+schema, or configuration field is added.
 
 Capture records real defects that sit **outside the current change**, with evidence, so the context
 is not lost when the work moves on. It never files in-scope work, speculative ideas, or optional
@@ -162,11 +163,11 @@ An identity edit recomputes the fingerprint and re-runs `find` and the near sear
 | untrusted / unlabeled | shown as “possible” next to the candidate; the user decides |
 
 A regression title changes the fingerprint. Before creating another regression, run the chain
-lookup: `issue search` the original title and the exact `Possible regression of #n` title, then
-`issue get` the returned candidates and read their **Related issues**. If the search is clipped at
-the 200-item cap, fall back to `issue list --state all --full` and scan the 2,000-character body
-slices for `Related issues: #n`. If a regression issue for the same original is found, post the
-recurrence comment on it instead of creating another.
+lookup: `issue search` the original title and the exact `Possible regression of #n: <original title>`
+title, then `issue get` the returned candidates and read their **Related issues**. If the search is
+clipped at the 200-item cap, fall back to `issue list --state all --full` and scan the
+2,000-character body slices for `Related issues: #n`. If a regression issue for the same original is
+found, post the recurrence comment on it instead of creating another.
 
 Concurrent duplicates: when the plan's ledger records an older issue with the same fingerprint and
 `issue find` returns a newer issue, the next batch shows its own
@@ -215,8 +216,8 @@ Approve all / approve by number (1, 3) / edit one / decline by number / defer by
   rate-limit stop leaves the rest pending and is not a failure. A large batch may span more than one
   approval round, but no candidate is dropped or hidden.
 - A security candidate is shown in a separate security section with a `SECURITY` marker;
-  `approve all` excludes them; each needs its own confirmation. A security candidate has no ledger
-  row.
+  `approve all` excludes them; each needs its own confirmation. The batch shows only the count and
+  the private offer; a security candidate has no ledger row.
 - A candidate marked `declined` is not proposed again within the plan. A candidate marked `deferred`
   returns in the next batch. At plan end a deferral prints “deferred, not filed: N” and stays pending
   for the next session's first batch.
