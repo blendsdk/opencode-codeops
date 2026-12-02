@@ -75,3 +75,16 @@ drop happens through its managed-section regeneration and was not smoke-run (ST-
 | AC-9 — user data untouched; note says removable by hand | No code reads or deletes it; the real `~/.local/share/opencode/codeops/discovery` was last modified 2026-10-29 with 0 newer files after this run; ST-16 |
 | AC-10 — CHANGELOG breaking note | ST-16 (Compatibility names page, three tools, five flags, key, error, port, data path); `## Unreleased` Breaking Changes bullet; three `!` commits |
 | AC-11 — methodology still works in chat | ST-12 (Full Discovery, `discovery-phases.md`, both coverage-hunt phases, cluster partition), ST-11, re-pinned coverage suites; this plan's own coverage hunt and preflight ran with chat-only rounds |
+
+### Acceptance review (task 3.1.3)
+
+One independent acceptance reviewer on `git diff 64a0129..HEAD`: AC-1…AC-11 delivered, 0 findings.
+It ran `npm run verify` (1436 pass, 0 fail, version ok), `check --strict` (`map ok`), the pack payload
+(no Discovery file), and `node scripts/release.mjs release --type auto --tag next --dry-run`
+(`Version: 3.1.0 -> 4.0.0 (major)` from the three `!` commits). Leftovers outside the package are
+already ruled (RV-007 local `.opencode/` install, RV-008 bench builder).
+
+### Final gate (task 3.1.4)
+
+`npm run verify` exit 0 — 1436 tests, 1436 pass, 0 fail, 0 cancelled, 0 skipped; `version ok: 3.1.0`.
+`node bin/codeops-test.mjs check --strict` → `map ok`.

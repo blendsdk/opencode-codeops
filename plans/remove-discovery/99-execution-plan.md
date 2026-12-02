@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 18:42
-> **Progress**: 18/20 tasks (90%)
+> **Last Updated**: 2026-12-02 18:51
+> **Progress**: 20/20 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -167,8 +167,8 @@ implementation task leaves a verify-green tree except for the phase's own pendin
 
 - [x] 3.1.1 Run the AC-8 smoke on a temp fixture with a fresh agent reading only the setup-codeops cleanup text; record the byte diff — `plans/remove-discovery/05-findings.md` ✅ (completed: 2026-12-02 18:42; smoke byte-exact (557→480); wording clarified)
 - [x] 3.1.2 Record the AC-1…AC-11 evidence map — `plans/remove-discovery/05-findings.md` ✅ (completed: 2026-12-02 18:42; AC-1…AC-11 mapped)
-- [ ] 3.1.3 Run one independent acceptance review on the full plan diff; fix or record every material finding
-- [ ] 3.1.4 Run the final full verify and `check --strict`, mark RD-12 Done on the roadmap, and complete the plan — `plans/00-roadmap.md`
+- [x] 3.1.3 Run one independent acceptance review on the full plan diff; fix or record every material finding ✅ (completed: 2026-12-02 18:47; acceptance review: AC-1…AC-11 delivered, 0 findings; release dry-run 3.1.0 -> 4.0.0 (major))
+- [x] 3.1.4 Run the final full verify and `check --strict`, mark RD-12 Done on the roadmap, and complete the plan — `plans/00-roadmap.md` ✅ (completed: 2026-12-02 18:51; final verify PASS 1436/0; map ok; RD-12 Done)
 
 **Deliverables**:
 - [ ] AC-1…AC-11 each cite a test, a command result, or the smoke with its residual limit.
