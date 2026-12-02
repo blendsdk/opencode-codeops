@@ -1,7 +1,7 @@
 # Task T-11: Split the adapter specification suite (issue #7)
 
 > **Type**: Task (lightweight) · **CodeOps Artifact Schema**: 1
-> **Progress**: 2/6 tasks (33%)
+> **Progress**: 6/6 tasks (100%)
 > **Reasoning**: medium — mechanical, behavior-preserving split of one test oracle, guarded by a test-body preservation check
 > **Phase baseline tree**: `d59299ea1f1fc82440bd2595492f7ad86e15a09b`
 > **Scope mode**: strict · **Expected modification set**: `scripts/codeops_repo_fixtures.mjs` (new), `scripts/codeops_repo_issues.spec.test.mjs` (new), `scripts/codeops_repo_pipelines.spec.test.mjs` (new), `scripts/codeops_repo.spec.test.mjs`, `package.json`, `codeops/file-size-decisions.md`, `plans/split-adapter-spec/**`, `plans/00-roadmap.md`
@@ -38,14 +38,14 @@ support surface. The user authorized the split by requesting issue #7.
 
 ## Tasks
 
-- [~] T-11.1 Create `scripts/codeops_repo_fixtures.mjs` from the current harness block (lines ⏳ (implemented: 2026-12-02 09:33)
+- [x] T-11.1 Create `scripts/codeops_repo_fixtures.mjs` from the current harness block (lines ✅ (completed: 2026-12-02 09:51; harness moved verbatim; 0 non-export differences)
       35–650): keep the JSDoc and code verbatim, export only the constants and helpers the three
       suites use, and leave the cleanup registry private.
-- [~] T-11.2 Create `scripts/codeops_repo_issues.spec.test.mjs` and ⏳ (implemented: 2026-12-02 09:33)
+- [x] T-11.2 Create `scripts/codeops_repo_issues.spec.test.mjs` and ✅ (completed: 2026-12-02 09:51; issue + pipeline suites pass)
       `scripts/codeops_repo_pipelines.spec.test.mjs` with an import head and the moved `describe`
       blocks copied verbatim (issues: read/trust, fingerprints/create, mutations, capture
       composition, labels/advisories; pipelines: pipelines/checks/caps/logs).
-- [~] T-11.3 Reduce `scripts/codeops_repo.spec.test.mjs` to the adapter-level cases and the ⏳ (implemented: 2026-12-02 09:33)
+- [x] T-11.3 Reduce `scripts/codeops_repo.spec.test.mjs` to the adapter-level cases and the ✅ (completed: 2026-12-02 09:51; core suite passes; 991 lines)
       documentation case, importing the harness from the fixtures module; remove the now-unused
       local harness and imports.
 - [x] T-11.4 Provenance check: brace-match every `describe` block in the pre-split file at ✅ (completed: 2026-12-02 09:35; 15/15 describe blocks byte-identical; 108/108 tests; task gate scripts.tooling PASS)
@@ -56,7 +56,7 @@ support surface. The user authorized the split by requesting issue #7.
       `keep-whole` for each new spec file the judge keeps whole (a judge-returned split is
       reported as a follow-up, not executed). Run `npm run verify` and
       `node bin/codeops-test.mjs check --strict`.
-- [ ] T-11.6 Commit and push per `--auto-commit`, close issue #7 with a result comment, and mark
+- [x] T-11.6 Commit and push per `--auto-commit`, close issue #7 with a result comment, and mark ✅ (completed: 2026-12-02 09:51; commit 63e6412 pushed; issue #7 closed)
       T-11 Done on the roadmap.
 
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline HEAD --include scripts/codeops_repo.spec.test.mjs --include scripts/codeops_repo_issues.spec.test.mjs --include scripts/codeops_repo_pipelines.spec.test.mjs`
