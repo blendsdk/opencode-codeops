@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:00
-> **Progress**: 3/27 tasks (11%)
+> **Last Updated**: 2026-12-02 02:05
+> **Progress**: 5/27 tasks (19%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -60,8 +60,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Objective**: The shared protocol and its test-map registration.
 
 - [x] 1.2.1 Write `_shared/issue-capture.md` — capture gate, candidate model, qualification, hand-off template with FR-5 priority labels and FR-7 repository templates, fingerprints, dedupe with FR-13 close and the regression chain, batch, auto-create, dashboard marker/label, security (row-less), summaries, state table (03-01) ✅ (completed: 2026-12-02 02:00; protocol + 3 link lines; 36/36 spec cases pass)
-- [ ] 1.2.2 Register the spec content test in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict`
-- [ ] 1.2.3 Green phase: ST-1 … ST-12 pass (run the spec file directly if the impl file is not registered yet)
+- [x] 1.2.2 Register the spec content test in `codeops/test-map/content.json`; run `node bin/codeops-test.mjs check --strict` ✅ (completed: 2026-12-02 02:05; content map registered; check --strict ok; full gate PASS (full-on-path))
+- [x] 1.2.3 Green phase: ST-1 … ST-12 pass (run the spec file directly if the impl file is not registered yet) ✅ (completed: 2026-12-02 02:05; green: 36/36 spec cases pass)
 
 ### Step 1.3: Implementation tests and hardening
 
