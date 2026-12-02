@@ -258,67 +258,6 @@ when no run is active, when the host lacks the plugin APIs, or when every call f
 Markdown execution plan remains the single progress source of truth; the live view never gates
 execution.
 
-## Discovery
-
-Discovery is a local web page where the agent publishes a CodeOps question round
-instead of asking every question in chat. Questions, options, recommendations, and dependency
-rules render in the browser; answers are saved there, and Submit wakes the OpenCode session that
-published them so it can continue.
-
-### Plan workspace
-
-The plan workspace uses a persistent group navigation column and shows one selected group at a
-time. Groups carry ready, pending, and completed cues, and a selected group stays selected while
-you inspect a locked or completed group. The plan URL, group links
-(`#/p/<project>/<plan>/groups/<key>`), and the summary link
-(`#/p/<project>/<plan>/summary`) are stable and work with browser back and forward.
-
-The action bar always shows **Submit group** for the selected group. The **Decision summary**
-lists current answers, their statuses, and links back to each group; **Submit all ready groups**
-sends every ready group from one place. Readiness and completion are labelled separately.
-
-Save state is server-backed. **Saved** appears only after the server acknowledges the write;
-**Unsaved changes** and **Saving…** show pending work, and a failed save keeps the draft with
-**Retry**. Edits survive group changes and live refreshes. A draft that can no longer be saved —
-because the question became read-only, locked, retired, hidden, or its group was removed — stays
-visible under **Unsent drafts** and can be explicitly discarded or left after confirmation.
-
-The shared header carries a real breadcrumb and a **System / Light / Dark** theme control. System
-follows the operating-system setting; an explicit choice is remembered in the browser. If storage
-is unavailable, the choice still applies for the current tab.
-
-New projects created with `setup-codeops` start with Discovery enabled. Existing projects can
-toggle it without re-scaffolding:
-
-```text
-/setup-codeops --enable-discovery
-/setup-codeops --disable-discovery
-```
-
-`analyze-project --with-discovery` remains available for the same config change. The setting lives
-in `codeops/codeops.json`:
-
-```json
-{
-  "discovery": { "enabled": true, "chatMaxQuestions": 3 }
-}
-```
-
-Rounds with at most `chatMaxQuestions` (default 3) questions stay in chat. The page is served
-from the plugin at `http://localhost:4747/`; set `CODEOPS_DISCOVERY_PORT` to listen on a
-different port. Discovery data lives in `$CODEOPS_DATA_DIR/discovery`, which defaults to
-`~/.local/share/opencode/codeops/discovery`.
-
-The listener binds to `127.0.0.1` only and has no login. It assumes a single-user machine: any
-local user can read the page and the stored answers. Browsers limit concurrent
-connections per host, so keep only a few plan tabs open at once. The agent continues only while
-OpenCode is running in that project; submissions that arrive while it is not are delivered when
-it starts again.
-
-Pass `--no-discovery` to a skill to skip the page for one run and use chat. Building from a
-checkout with `npm run build:discovery` refreshes the page assets without restarting OpenCode.
-Remote and SSH sessions are not supported.
-
 ## Agent model configuration
 
 All CodeOps subagents inherit the model of the primary agent that invoked them. No provider-specific configuration is required out of the box.
@@ -403,7 +342,8 @@ updates the index.
 It detects the provider from the Git remotes, invokes `gh` with argument lists, scrubs outbound
 text, and prints one JSON envelope. `detect` and `doctor` report the integration state without
 failing; commands that need the provider exit `3` when it is unavailable. Azure DevOps support is
-planned for CodeOps 4.1.0.
+planned for CodeOps 4.1.0. Per-user consent and opt-in outcome metrics live under
+`$CODEOPS_DATA_DIR`, which defaults to `~/.local/share/opencode/codeops`.
 
 ## Requirements
 

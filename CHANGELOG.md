@@ -6,8 +6,22 @@ All notable changes to CodeOps are recorded here.
 
 - A `codeops.json` with a `repo` section is a CodeOps 4.0.0 feature. CodeOps 3.x ignores the
   section, so repository integration stays off there; 4.0.0 validates it.
+- CodeOps 4.0.0 removes the local Discovery page, its `codeops_discovery_publish`,
+  `codeops_discovery_answers`, and `codeops_discovery_resolve` tools, the `--no-discovery`,
+  `--enable-discovery`, `--disable-discovery`, `--with-discovery`, and `--without-discovery` flags,
+  and the `discovery` config key. A `codeops/codeops.json` that still has `discovery` fails
+  validation with `/discovery: unknown property`; delete the `discovery` object. Question rounds
+  are asked in chat; answer or transcribe any open Discovery round before upgrading — afterwards,
+  unresolved questions are asked again in chat. `CODEOPS_DISCOVERY_PORT` is no longer read. Files
+  under `$CODEOPS_DATA_DIR/discovery` (default `~/.local/share/opencode/codeops/discovery`) may hold
+  answer text; they are no longer used and may be removed by hand. CodeOps never deletes them.
 
 ## Unreleased
+
+### Breaking Changes
+
+- discovery: remove the local Discovery page, its agent tools, its flags, and the `discovery` config
+  key; question rounds are asked in chat (see Compatibility).
 
 ### Features
 
