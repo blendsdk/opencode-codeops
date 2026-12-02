@@ -803,3 +803,107 @@ describe("ST-12 error table (FR-18, AR #19)", () => {
     )
   })
 })
+
+describe("ST-13 exec-plan capture points", () => {
+  const protocol = () => read("skills/exec-plan/execution-protocol.md")
+
+  it("gates capture on repo.enabled and passes --capture only on automatic calls", () => {
+    for (const [file, text] of [
+      [EXEC_SKILL, read(EXEC_SKILL)],
+      ["skills/exec-plan/execution-protocol.md", protocol()],
+    ]) {
+      containsAll(
+        text,
+        [
+          'codeops_config.py" read --root .',
+          "`repo.enabled`",
+          "makes no `codeops_repo.py` call",
+          "`--capture`",
+          "explicit `issues create` request is exempt",
+        ],
+        file,
+      )
+    }
+  })
+
+  it("orders the batch after the quality step and before techdocs", () => {
+    containsInOrder(
+      protocol(),
+      [
+        "**Post-phase quality step",
+        "**Issue capture (after the quality step, before techdocs):**",
+        "**Techdocs check",
+      ],
+      "execution-protocol.md per-task loop",
+    )
+  })
+
+  it("covers phase end, plan end, mini-plan, and trivial task", () => {
+    containsAll(
+      protocol(),
+      [
+        "phase end",
+        "plan end",
+        "after the final verify",
+        "mini-plan",
+        "trivial task",
+        "task end",
+        "single plan-end batch",
+        "no end-of-plan commit",
+      ],
+      "execution-protocol.md",
+    )
+  })
+
+  it("names the ledger sections, the row-less security rule, the TODO rewrite, and the summary line", () => {
+    for (const [file, text] of [
+      [EXEC_SKILL, read(EXEC_SKILL)],
+      ["skills/exec-plan/execution-protocol.md", protocol()],
+    ]) {
+      containsAll(
+        text,
+        [
+          "05-findings.md",
+          "## Issue candidates",
+          "## Issue candidate drafts",
+          "no ledger row",
+          "1 security finding held privately",
+          "follow-up commit",
+          "issue ref",
+        ],
+        file,
+      )
+    }
+    assert.match(flat(protocol()), /Issues: created #12, #15; commented #9/)
+  })
+})
+
+describe("ST-14 exec-plan commit modes", () => {
+  const modes = () => read("skills/exec-plan/commit-modes.md")
+
+  it("documents the three mode timings, the plan-end batch, and no end-of-plan commit", () => {
+    containsAll(
+      modes(),
+      [
+        "ask-commit",
+        "no-commit",
+        "auto-commit",
+        "phase end",
+        "plan end",
+        "no end-of-plan commit",
+        "final verify",
+        "TODO",
+        "follow-up",
+      ],
+      "commit-modes.md",
+    )
+  })
+
+  it("keeps the batch approval independent of the git prompt and non-blocking", () => {
+    containsAll(
+      modes(),
+      ["independent of the git prompt", "The batch never blocks execution"],
+      "commit-modes.md",
+    )
+  })
+})
