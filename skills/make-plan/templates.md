@@ -74,7 +74,7 @@ excerpt at dispatch time — excerpting for a handoff packet is not restatement)
 |---------|------|----------|----------------------|------------|---------------|------------|
 | ... | ... | ... | ... | ... | ... | ... |
 
-**Source note:** merged `CV-*` IDs and `DQ-*` keys per register row, or “none.”
+**Source note:** merged `CV-*` IDs per register row, or “none.”
 
 ## Document Index
 

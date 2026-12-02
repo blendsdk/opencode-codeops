@@ -1,6 +1,6 @@
 # Ambiguity Register: Remove the Local Discovery Page and Its Agent Tools
 
-> **Status**: ✅ GATE PASSED — all 24 items resolved; no open material item (revised by preflight PF-001…PF-015)
+> **Status**: ✅ GATE PASSED — all 25 items resolved; no open material item (revised by preflight PF-001…PF-015)
 > **Last Updated**: 2026-12-02 20:05
 > **CodeOps Artifact Schema**: 1
 
@@ -43,6 +43,7 @@
 | 22 | Behavioral | Fresh scaffold under the closed schema | Keep `discovery` in the payload / drop it | RD-12 FR-4: drop it; an executable case validates the `scaffold.md` payload against the schema | ✅ Resolved |
 | 23 | Technical | Validator docstring | Leave / edit | AI — delegated: comment-only edit in `scripts/codeops_repo.py` `validate_config` (drop "and the Discovery toggle") | ✅ Resolved |
 | 24 | Integration points | Which commit carries the breaking marker | Any / the Phase 1 implementation commit | RD-12 §Compatibility: task 1.2.1's commit uses the subject `feat(discovery)!: remove the local Discovery page and its agent tools`, which overrides the commit-modes type rule for that task; under `--no-commit` or batched commits, the user's commit for that work must carry it. `scripts/release.mjs` bumps MAJOR on `!`; the version field is not touched here (PF-014) | ✅ Resolved |
+| 25 | Integration points | (runtime) `### Discovery path` in `skills/preflight/report-format.md` also carried the Deferred vs. Accepted Risk ruling that RD-09 issue capture pins (`scripts/issue-capture-content.*.test.mjs`) | Delete with the section / keep the ruling as a chat-agnostic paragraph | AI — delegated (necessary correction): keep the ruling sentence before `### Batch presentation rules`; only the page publication wording goes. Found by the 2.2.4 full gate | ✅ Resolved |
 
 ## Coverage Map
 

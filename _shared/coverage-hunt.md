@@ -203,10 +203,9 @@ Only the consolidated map is persisted; cluster detail is transient and may live
 
 | Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
 |---------|------|----------|----------------------|------------|---------------|------------|
-| <C1–C12 or C1–C4> | <area> | <artifacts/files> | <limit or —> | <count or CV IDs> | <overflow, incomplete, source DQ/AR> | high / medium / low |
+| <C1–C12 or C1–C4> | <area> | <artifacts/files> | <limit or —> | <count or CV IDs> | <overflow, incomplete, source AR> | high / medium / low |
 
-**Source note:** list the merged `CV-*` IDs and the `DQ-*` keys (when Discovery was used) for each
-register row, or state “none.”
+**Source note:** list the merged `CV-*` IDs for each register row, or state “none.”
 ```
 
 The map must record every cluster, even when a cluster found no material gap. It must name every

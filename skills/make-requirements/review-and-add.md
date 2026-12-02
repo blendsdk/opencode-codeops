@@ -87,7 +87,7 @@ default. It produces a diagnostic report — it does NOT modify the RDs unless t
 | ... | ... | ... | ... | ... | ... | ... |
 
 **Material candidates:** CV-001 … CV-00N (short titles)
-**Source note:** merged `CV-*` IDs and `DQ-*` keys
+**Source note:** merged `CV-*` IDs
 **Optional candidates:** `CV-*` with `Classification: optional`
 **Complexity candidates:** routed to the Complexity Escalation Gate
 ```

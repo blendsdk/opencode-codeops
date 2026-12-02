@@ -126,9 +126,9 @@ never a gate: a fail-open mapping is reported as `unavailable` rather than block
    proposal and collect a distinct `Keep`, `Defer`, or `Discard` ruling. In strict scope, optional
    remediations are not reported.
 
-### Discovery path
-
-When Discovery applies, after the challenger has run, publish all findings as a `preflight` plan grouped **CRITICAL**, **MAJOR**, **MINOR**, and **OBSERVATION**. Each finding is `PF-NNN` of type `single-other`: its options plus "Other" for a custom decision or a dismissal with reasoning. A Defer is offered as either a **Deferred** follow-up (decision, owner, revisit; a capture candidate when it names a repository defect with `file:line`) or a pure **Accepted Risk** (not a candidate). Answers come back as `**User Decision:**` lines. The batch pacing rules below apply only to chat presentation; the previous-decisions rule is unchanged.
+A Defer is offered as either a **Deferred** follow-up (decision, owner, revisit; a capture
+candidate when it names a repository defect with `file:line`) or a pure **Accepted Risk** (not a
+candidate). Answers are recorded as `**User Decision:**` lines.
 
 ### Batch presentation rules
 
