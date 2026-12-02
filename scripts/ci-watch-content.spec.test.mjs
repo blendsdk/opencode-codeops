@@ -82,6 +82,7 @@ describe("ST-18 lifecycle and the ledger", () => {
       "30 seconds",
       "60 times",
       "30 minutes",
+      "After the initial status read",
       "`$CODEOPS_TMPDIR/ci-watch-<sha>.json.tmp`",
       "rename it to",
       "Write a `watching` row",
@@ -105,6 +106,8 @@ describe("ST-18 lifecycle and the ledger", () => {
       "`red (infrastructure)`, `timed out`, `no CI`",
       "One row per full 40–64 hex commit",
       "updated in place",
+      "Read only the four-cell rows inside the section",
+      "a fenced example is documentation, not a row",
       "ISO-8601 UTC",
     ])
   })
@@ -131,6 +134,9 @@ describe("ST-19 zero runs", () => {
       "`total == 0` → `no CI`",
       "`total > 0` → `not triggered`",
       "Unreadable → `not triggered` plus a warning",
+      "lists workflows on the default branch",
+      "a workflow added only on the pushed branch may be invisible",
+      "`evidenceUnreadable` is true",
       "never waits longer for runs that do not exist",
     ])
   })
@@ -165,6 +171,7 @@ describe("ST-20 attribution", () => {
       "every run triggered",
       "required: unknown",
       "A lone cancelled required run is",
+      "A bare status code is not infrastructure",
       "Never re-run or trigger a pipeline",
       "attribution uncertain",
       "pauses",
@@ -268,6 +275,7 @@ describe("ST-25 wiring", () => {
       "CI: <commit>",
       "No watch in `--no-commit`",
       "standalone `git-commit` pushes",
+      "Finish the CI watch, write `## Issue closes`",
     ])
     contains("skills/exec-plan/execution-protocol.md", [
       "CI watch points",
@@ -280,7 +288,17 @@ describe("ST-25 wiring", () => {
       "no watch",
       "committed/pushed",
       "quality-gate pause",
+      "no end-of-plan commit of code",
     ])
+  })
+
+  it("orders the plan-end watch and close ledger before the end-of-plan commit", () => {
+    const text = read("skills/exec-plan/SKILL.md")
+    const watch = text.indexOf("Finish the CI watch, write `## Issue closes`")
+    const commit = text.indexOf("Handle the end-of-plan commit")
+    assert.notEqual(watch, -1)
+    assert.notEqual(commit, -1)
+    assert.ok(watch < commit, "the watch and close ledger must precede the end-of-plan commit")
   })
 
   it("wires the issues close and the shared capture protocol", () => {

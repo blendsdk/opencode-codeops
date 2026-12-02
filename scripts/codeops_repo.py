@@ -1102,6 +1102,31 @@ def _push_default_branch(
     return current or "main"
 
 
+def _repository_default_branch(
+    runner: Runner, repository: str, warnings: List[str]
+) -> Optional[str]:
+    """Read one repository's default branch without guessing from the current branch.
+
+    A feature-branch checkout often has no ``refs/remotes/<remote>/HEAD``. The
+    API is the authoritative source for the base branch used by attribution.
+    """
+    try:
+        raw = runner.api("GET", f"/repos/{repository}")
+    except RepoError as error:
+        warnings.append(
+            f"the default branch of {repository} is not readable ({error.code})"
+        )
+        return None
+    if not isinstance(raw, dict):
+        warnings.append(f"the repository response for {repository} is malformed")
+        return None
+    branch = raw.get("default_branch")
+    if not isinstance(branch, str) or not branch:
+        warnings.append(f"{repository} did not report a default branch")
+        return None
+    return branch
+
+
 def resolve_context(settings: Settings, strict_config: bool) -> Context:
     """Detect the provider, repositories, configuration, and CLI state.
 
@@ -2678,7 +2703,8 @@ def _validate_sha(value: str) -> str:
     """Validate a full commit SHA for the pipeline read commands.
 
     A branch name would make a watch follow a moving tip, and a short SHA can
-    collide or be ambiguous. RD-11 requires the pushed 40-hex commit.
+    collide or be ambiguous. The adapter accepts 40–64 hex so a SHA-256
+    repository is usable; the ledger records the same full id.
     """
     if not re.fullmatch(r"[0-9a-fA-F]{40,64}", value or ""):
         raise RepoError("invalid-input", "commit must be a full hexadecimal commit id")
@@ -2744,8 +2770,10 @@ def _resolve_branches(context: Context, commit: str, warnings: List[str]) -> Tup
         ``(rules_repository, rules_branch, base_branch)``.
     """
     runner = Runner(context.settings, context)
-    default = _push_default_branch(runner, context.push_remote, context.branch)
     push_repository = _pipeline_repository(context)
+    default = _repository_default_branch(runner, push_repository, warnings)
+    if default is None:
+        default = _push_default_branch(runner, context.push_remote, context.branch)
     try:
         pulls = runner.api("GET", f"/repos/{context.issue_repository}/commits/{commit}/pulls")
     except RepoError as error:
@@ -2852,7 +2880,11 @@ def _required_set(
 
 
 def _fetch_check_runs(
-    context: Context, commit: str, warnings: List[str], repository: Optional[str] = None
+    context: Context,
+    commit: str,
+    warnings: List[str],
+    repository: Optional[str] = None,
+    errors: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Read the commit check runs that can satisfy a required context."""
     runner = Runner(context.settings, context)
@@ -2866,7 +2898,12 @@ def _fetch_check_runs(
                 f"/repos/{check_repository}/commits/{commit}/check-runs",
                 params={"per_page": PER_PAGE, "page": page},
             )
-        except RepoError:
+        except RepoError as error:
+            if errors is not None:
+                errors.append(f"check-runs:{error.code}")
+            warnings.append(
+                f"commit check runs are not readable ({error.code}); a required context may be missing"
+            )
             break
         batch = raw.get("check_runs") if isinstance(raw, dict) else raw
         if not isinstance(batch, list):
@@ -2895,7 +2932,11 @@ def _fetch_check_runs(
 
 
 def _fetch_statuses(
-    context: Context, commit: str, repository: Optional[str] = None
+    context: Context,
+    commit: str,
+    repository: Optional[str] = None,
+    warnings: Optional[List[str]] = None,
+    errors: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Read the commit statuses that can satisfy a required context."""
     runner = Runner(context.settings, context)
@@ -2909,7 +2950,13 @@ def _fetch_statuses(
                 f"/repos/{status_repository}/commits/{commit}/status",
                 params={"per_page": PER_PAGE, "page": page},
             )
-        except RepoError:
+        except RepoError as error:
+            if errors is not None:
+                errors.append(f"statuses:{error.code}")
+            if warnings is not None:
+                warnings.append(
+                    f"commit statuses are not readable ({error.code}); a required context may be missing"
+                )
             break
         batch = raw.get("statuses") if isinstance(raw, dict) else raw
         if not isinstance(batch, list):
@@ -2949,6 +2996,7 @@ def _fetch_jobs_for_runs(
     wanted: List[str],
     warnings: List[str],
     repository: Optional[str] = None,
+    errors: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Read job names for the triggered runs when a context is not found yet."""
     runner = Runner(context.settings, context)
@@ -2971,7 +3019,12 @@ def _fetch_jobs_for_runs(
                     f"/repos/{job_repository}/actions/runs/{int(run_id)}/jobs",
                     params={"per_page": PER_PAGE, "page": page},
                 )
-            except RepoError:
+            except RepoError as error:
+                if errors is not None:
+                    errors.append(f"jobs:{error.code}")
+                warnings.append(
+                    f"job names for run {run_id} are not readable ({error.code})"
+                )
                 break
             batch = raw.get("jobs") if isinstance(raw, dict) else raw
             if not isinstance(batch, list):
@@ -3112,19 +3165,39 @@ def _pipeline_status(
     runs = [_map_run_status(item, warnings) for item in workflow_runs]
     runs = _collapse_superseded(runs, warnings)
     missing: List[str] = []
+    evidence_errors: List[str] = []
     if required == "rules":
         pool = list(runs)
         pool.extend(
-            _fetch_check_runs(context, commit, warnings, repository=run_repository)
+            _fetch_check_runs(
+                context,
+                commit,
+                warnings,
+                repository=run_repository,
+                errors=evidence_errors,
+            )
         )
-        pool.extend(_fetch_statuses(context, commit, repository=run_repository))
+        pool.extend(
+            _fetch_statuses(
+                context,
+                commit,
+                repository=run_repository,
+                warnings=warnings,
+                errors=evidence_errors,
+            )
+        )
         by_name: Dict[str, List[Dict[str, Any]]] = {}
         for run in pool:
             by_name.setdefault(run["name"], []).append(run)
         missing = [name for name in contexts if name not in by_name]
         if missing and runs:
             for job in _fetch_jobs_for_runs(
-                context, runs, missing, warnings, repository=run_repository
+                context,
+                runs,
+                missing,
+                warnings,
+                repository=run_repository,
+                errors=evidence_errors,
             ):
                 by_name.setdefault(job["name"], []).append(job)
             missing = [name for name in contexts if name not in by_name]
@@ -3172,6 +3245,7 @@ def _pipeline_status(
         "required": required,
         "state": state,
         "missing": missing,
+        "evidenceUnreadable": bool(evidence_errors),
         "truncated": truncated,
     }
 
@@ -3771,9 +3845,9 @@ def command_pipeline_workflows(context: Context) -> Dict[str, Any]:
     """List the workflows configured on the push repository.
 
     The endpoint reads the default-branch registry. A workflow added only on
-    the pushed branch may therefore be invisible; the caller treats an empty or
-    unreadable result conservatively as ``not triggered`` rather than assuming
-    there is no CI.
+    the pushed branch may therefore be invisible. An empty result means no
+    workflows on the default branch and the protocol reports ``no CI``; an
+    unreadable result is ``not triggered`` with a warning.
     """
     repository = _pipeline_repository(context)
     runner = Runner(context.settings, context)

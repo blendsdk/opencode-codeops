@@ -48,16 +48,16 @@ Every slice has a task-tier test and a full-gate acceptance path. The content su
 | ST-14 | `pipeline logs --lines 80` on a 5,000-line job | At most 80 lines returned; `truncated: true`; the full log path is under `$CODEOPS_TMPDIR`; the file is 0600 | FR-11, AC-9, AR-40, AR-43 |
 | ST-15 | A log with `Authorization: Bearer <padded-base64>` | The value is redacted; `secretTypes` includes `authorization-header`; the warning is present; the full log does not contain the value | FR-11, AC-11, AR-41 |
 | ST-16 | A job listing of 150 jobs with the failed job on page 2 | The failed job is selected; the result is not silently empty | FR-11, AR-34 |
-| ST-17 | `_shared/ci-watch.md` and the exec-plan/issues wiring | Every activation, watch point, ledger, attribution, fix, candidate, log, summary, security, and close rule is present | FR-1…FR-12, AC-1…AC-11 |
-| ST-18 | A `## CI watches` table with a fenced example and a row outside the section | Only the real four-cell rows in the section are read; the seven states are accepted; `not triggered` is not a state | FR-5, AR-26 |
-| ST-19 | A phase with no push; `--no-commit`; a trivial task; a standalone `git-commit` push | No watch row and the summary says `not watched — no push` or omits the line; no adapter call | FR-1, AR-2, AR-27 |
-| ST-20 | A `red (ours)` phase-end watch, then a fix push, then a second red | One `Fix CI:` task, one fix push, one new watch; the second red pauses; no second fix | FR-8, AC-7, AR-28, AR-38 |
-| ST-21 | A `red (unrelated)` with a base run of the same job/signature | One `bug` candidate with job, base evidence, and a fenced/scrubbed excerpt; work continues | FR-9, AC-6, AR-33, AR-39 |
-| ST-22 | A `red (infrastructure)` with a runner-shutdown line | `red (infrastructure)` row, warning with the run link, no candidate, no fix task | FR-10, AC-5, AR-10 |
-| ST-23 | Resume with a `watching` row and a `timed out` row | One status check each; still pending → `timed out`; no new 30-minute watch | FR-5, FR-6, AC-3, AC-4, AR-7 |
+| ST-17 | Activation: `repo.enabled`, an exec-plan push, phase/plan/mini-plan points, no push/no-commit/trivial/standalone | Every activation rule, the three watch points, the end-of-plan bookkeeping exclusion, and the no-watch cases are present | FR-1, AR-2, AR-27 |
+| ST-18 | Lifecycle and ledger: one watcher per SHA, background output, 30 s/60 polls/30 min, four columns, seven states, resume | The bounded lifecycle, atomic `.tmp` handshake, ledger grammar, and summary qualifiers are present | FR-4, FR-5, FR-6, AR-5, AR-26 |
+| ST-19 | Zero runs: 2-minute grace, workflow probe, unreadable probe, default-branch limitation, evidence-unreadable uncertainty | `no CI` vs `not triggered` is distinguished; unreadable or partial evidence is uncertain; no run is invented | FR-3, AR-4, AR-31 |
+| ST-20 | Attribution: required-set modes, infrastructure → unrelated → ours, base evidence, flaky, no re-run | The ordered rules and the infrastructure patterns are present; a bare status code is not infrastructure | FR-2, FR-7, AC-5, AC-6, AC-8, AR-23, AR-25, AR-33 |
+| ST-21 | Ours: one `Fix CI:` task, local verify then push, one new watch, second red pause, scope escalation | The one-fix bound, task ids, commit-mode outcomes, and pause conditions are present | FR-8, AC-7, AR-9, AR-28, AR-35, AR-36, AR-38 |
+| ST-22 | Unrelated and infrastructure outcomes | One `bug` candidate with base evidence and a fenced 20-line excerpt; infrastructure is a warning only | FR-9, FR-10, AR-10, AR-39 |
+| ST-23 | Resume and timeout | One status check for a `watching`/`timed out` row; no new 30-minute watch; execution continues | FR-5, FR-6, AC-3, AC-4, AR-7 |
 | ST-24 | Integration disabled with pending rows | Rows stay `watching`; summary `not watched — integration off`; no adapter call | FR-5, AR-26 |
-| ST-25 | A pending close with a green watch row, then with a `timed out` row | Green is supporting evidence but `close-check` still proves the close; timed out is never green | RD-10 integration, AR-18 |
-| ST-26 | Summary rendering for every result | `CI: <commit> green`, `green (required checks unknown)`, `red (ours) → fixed in <sha>`, `red (unrelated) → IC-n`, `infrastructure`, `timed out`, `no CI`, `not triggered`, `watching`, `not watched — integration off` | FR-12, AR-12 |
+| ST-25 | Wiring and close proof | Every owner/consumer link resolves; a green watch is supporting evidence but `close-check` remains the proof | FR-1…FR-12, AC-1…AC-11 |
+| ST-26 | Summary rendering for every result, including paused and security-held outcomes | The full `CI:` line set, including plain `red (ours)` and `attribution uncertain`, is present | FR-12, AR-12 |
 | ST-27 | Security scan of the shipped protocol | No raw log/eval/shell interpolation; no pipeline re-run/trigger; full log is temp-only and deleted | AC-11, AR-37 |
 
 ## Test Categories

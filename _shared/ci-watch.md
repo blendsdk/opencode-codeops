@@ -54,7 +54,9 @@ appends `required checks unknown`.
 A run is superseded when a newer run with the same name exists. Keep the newest usable run per name
 and ignore earlier superseded or cancelled runs. A lone cancelled required run is
 `red (infrastructure)` with the run link, not ours: the platform cancelled it. A failed required run
-is attributed; a required context that never appears is `not triggered`, not a failed run.
+is attributed; a required context that never appears is `not triggered`, not a failed run. When
+`evidenceUnreadable` is true, a missing context is uncertain and pauses; never assume it did not
+trigger.
 
 ## Lifecycle
 
@@ -73,8 +75,8 @@ is attributed; a required context that never appears is `not triggered`, not a f
    the `watching` row. If no handle exists, the 30-minute bound ends it. Delete the watcher output
    at cleanup.
 
-The adapter polls every 30 seconds, at most 60 times, and stops at 30 minutes. The 2-minute grace is
-inside that deadline. A timeout over 30 minutes is rejected. A watch error (rate limit, auth,
+After the initial status read, the adapter polls every 30 seconds, at most 60 times, and stops at
+30 minutes. The 2-minute grace is inside that deadline. A timeout over 30 minutes is rejected. A watch error (rate limit, auth,
 network) leaves the row `watching` with a warning; it is never classified as infrastructure.
 
 When `repo.enabled` is not true, do not call the adapter: leave the row `watching` and report
@@ -113,17 +115,24 @@ The current plan's `05-findings.md` gains a `## CI watches` section:
 - If integration is disabled while a row is pending, the row stays `watching`; the summary says
   `not watched — integration off`; no adapter call is made. It is never labeled `no CI` or
   `timed out`.
-- The row is written before the watch, updated after the result, and never deleted.
+- The row is written before the watch, updated after the result, and never deleted. Read only the
+  four-cell rows inside the section; a fenced example is documentation, not a row.
 
 ## Zero runs
 
-`pipeline watch --grace 2` waits up to 2 minutes for the first run and for a missing required
-context while another triggered run is still queued/running. If the grace expires with no run:
+`pipeline watch --grace 2` waits up to 2 minutes for the first run. A missing required context
+waits while another triggered run is queued/running, up to the 30-minute deadline; once all
+triggered runs are terminal, the 2-minute grace applies. If the grace expires with no run:
 
 1. Run `pipeline workflows --root .` against the push repository.
 2. `total == 0` → `no CI`.
 3. `total > 0` → `not triggered`.
 4. Unreadable → `not triggered` plus a warning.
+
+The workflow probe lists workflows on the default branch; a workflow added only on the pushed
+branch may be invisible. Treat `total == 0` as `no CI` with that limitation recorded. When
+`evidenceUnreadable` is true and a required context is missing, the result is uncertain: pause and
+never report `not triggered` or green.
 
 The summary distinguishes the two. The watcher never waits longer for runs that do not exist. A
 required context that never appears after the grace is `not triggered`, not a failed run; it never

@@ -50,9 +50,10 @@ end and the final verify. Per the shared issue-capture protocol:
 | no-commit | Show the batch | Show the batch | Write the rewrite; no commit |
 | auto-commit | No prompt; candidates wait | One batch after the final verify; all task commits are already done | Follow-up commit and push |
 
-In `--auto-commit` there is **no end-of-plan commit**. The batch never blocks execution. A
-`TODO`/`FIXME` rewrite is a follow-up commit under the active mode: ask in ask-commit, commit and
-push in auto-commit, and no git operation in no-commit.
+In `--auto-commit` there is **no end-of-plan commit of code**; a ledger-only outcome follow-up is
+not watched. The batch never blocks execution. A `TODO`/`FIXME` rewrite is a follow-up commit under
+the active mode: ask in ask-commit, commit and push in auto-commit, and no git operation in
+no-commit.
 
 The close ledger is written before the plan-end batch. Its outcomes follow the same commit mode:
 the end-of-plan commit in ask-commit, the outcome follow-up in auto-commit, and an uncommitted
@@ -67,7 +68,7 @@ in [`_shared/ci-watch.md`](../../_shared/ci-watch.md).
 |------|-----------|----------|
 | ask-commit | Watch the last SHA pushed in the phase, even if later tasks are commit-only; no push → no watch | Finish pending rows; status-check the last pushed code SHA; the end-of-plan ledger/docs commit is not watched |
 | no-commit | No watch | No watch |
-| auto-commit | Watch the last pushed HEAD after the quality/fix commits | Finish pending rows; there is no new end-of-plan commit |
+| auto-commit | Watch the last pushed HEAD after the quality/fix commits | Finish pending rows; there is no new end-of-plan code commit; a ledger-only outcome follow-up is not watched |
 
 A red (ours) pause works like the quality-gate pause in every mode; auto-commit never bypasses it.
 The fix task is marked `[x]` after local verification and then committed/pushed: commit-only or

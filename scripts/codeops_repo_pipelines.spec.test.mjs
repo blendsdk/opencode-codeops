@@ -917,3 +917,108 @@ describe("CI watch review fixes", () => {
     assert.match(result.warnings.join("\n"), /pull-request association is not readable/)
   })
 })
+
+describe("CI watch acceptance fixes", () => {
+  it("reports zero workflows without assuming there is no CI elsewhere", () => {
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/me/fork/actions/workflows": {
+          json: { total_count: 0, workflows: [] },
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "workflows"]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.total, 0)
+    assert.deepEqual(result.result.workflows, [])
+  })
+
+  it("uses the API default branch for a direct push on a feature branch", () => {
+    const fixture = forkFixture({ branch: "feature/x" })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        [`api:GET /repos/org/proj/commits/${COMMIT}/branches-where-head`]: {
+          json: [{ name: "feature/x" }],
+        },
+        "api:GET /repos/me/fork/rules/branches/feature%2Fx": { json: [] },
+        "api:GET /repos/me/fork/branches/feature%2Fx/protection": fail("gh: HTTP 404: Not Found"),
+        "api:GET /repos/me/fork/actions/runs": {
+          json: { total_count: 1, workflow_runs: [runFixture({ id: 1, name: "CI" })] },
+        },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "status", "--commit", COMMIT]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.branch, "feature/x")
+    assert.equal(result.result.baseBranch, "main")
+  })
+
+  it("waits for a missing context while another required run is running", () => {
+    const fixture = forkFixture()
+    const rule = {
+      json: [
+        {
+          type: "required_status_checks",
+          parameters: { required_status_checks: [{ context: "build" }] },
+        },
+      ],
+    }
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/me/fork/rules/branches/main": rule,
+        "api:GET /repos/me/fork/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+        "api:GET /repos/me/fork/actions/runs": {
+          json: {
+            total_count: 1,
+            workflow_runs: [runFixture({ id: 1, name: "CI", status: "in_progress", conclusion: null })],
+          },
+        },
+        [`api:GET /repos/me/fork/commits/${COMMIT}/check-runs`]: { json: { check_runs: [] } },
+        [`api:GET /repos/me/fork/commits/${COMMIT}/status`]: { json: { statuses: [] } },
+      }),
+    })
+    const result = run(
+      fixture,
+      bin,
+      ["--test-clock", "pipeline", "watch", "--commit", COMMIT, "--timeout", "1", "--grace", "0"],
+    ).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.equal(result.result.state, "timed-out")
+    assert.deepEqual(result.result.missing, ["build"])
+  })
+
+  it("marks a missing context uncertain when the evidence read is unreadable", () => {
+    const fixture = forkFixture()
+    const rule = {
+      json: [
+        {
+          type: "required_status_checks",
+          parameters: { required_status_checks: [{ context: "build" }] },
+        },
+      ],
+    }
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/me/fork/rules/branches/main": rule,
+        "api:GET /repos/me/fork/branches/main/protection": fail("gh: HTTP 404: Not Found"),
+        "api:GET /repos/me/fork/actions/runs": {
+          json: { total_count: 1, workflow_runs: [runFixture({ id: 1, name: "CI" })] },
+        },
+        [`api:GET /repos/me/fork/commits/${COMMIT}/check-runs`]: fail(
+          "gh: HTTP 403: Resource not accessible",
+        ),
+        [`api:GET /repos/me/fork/commits/${COMMIT}/status`]: { json: { statuses: [] } },
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "status", "--commit", COMMIT]).json()
+    assert.equal(result.ok, true, result.error?.message)
+    assert.deepEqual(result.result.missing, ["build"])
+    assert.equal(result.result.evidenceUnreadable, true)
+    assert.match(result.warnings.join("\n"), /check runs are not readable/)
+  })
+})

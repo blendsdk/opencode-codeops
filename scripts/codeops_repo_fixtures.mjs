@@ -652,6 +652,7 @@ export function jobFixture({ id, name, conclusion = "failure" }) {
 /** The base fake state for pipeline cases. */
 export function pipelineGh(responses = {}) {
   return githubGh({
+    "api:GET /repos/me/fork": { json: { default_branch: "main" } },
     "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/pulls": { json: [] },
     "api:GET /repos/org/proj/commits/4f1c2a9b8d03b77c0ffee1abcdef0123456789ab/branches-where-head": {
       json: [],

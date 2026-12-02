@@ -1003,6 +1003,7 @@ describe("watch and supersession seams", () => {
   /** Standard pipeline responses for a direct push on me/fork. */
   function watchBase(responses = {}) {
     return {
+      "api:GET /repos/me/fork": { json: { default_branch: "main" } },
       [`api:GET /repos/org/proj/commits/${COMMIT}/pulls`]: { json: [] },
       [`api:GET /repos/org/proj/commits/${COMMIT}/branches-where-head`]: { json: [] },
       "api:GET /repos/me/fork/rules/branches/main": { json: [] },

@@ -27,17 +27,6 @@ function flat(value) {
   return value.replace(/\s+/g, " ").trim()
 }
 
-/** Return the fenced block that starts with the given heading marker. */
-function fencedBlock(text, marker) {
-  const start = text.indexOf(marker)
-  assert.notEqual(start, -1, `missing fenced block marker: ${marker}`)
-  const open = text.indexOf("```", start)
-  const close = text.indexOf("```", open + 3)
-  assert.notEqual(open, -1, `missing opening fence after: ${marker}`)
-  assert.notEqual(close, -1, `missing closing fence after: ${marker}`)
-  return text.slice(open + 3, close).trim()
-}
-
 describe("CI-watch ledger grammar", () => {
   it("keeps exactly the seven published states", () => {
     const protocol = flat(read(`_shared/${PROTOCOL}`))

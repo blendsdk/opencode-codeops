@@ -45,7 +45,9 @@
           "scripts/issue-capture-state.impl.test.mjs",
           "scripts/issues-skill-content.spec.test.mjs",
           "scripts/issues-plan-content.spec.test.mjs",
-          "scripts/issues-plan-content.impl.test.mjs"
+          "scripts/issues-plan-content.impl.test.mjs",
+          "scripts/ci-watch-content.spec.test.mjs",
+          "scripts/ci-watch-content.impl.test.mjs"
         ]
       },
       "durationSec": 40,

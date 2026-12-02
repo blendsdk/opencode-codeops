@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 16:55
-> **Progress**: 16/20 tasks (80%)
+> **Last Updated**: 2026-12-02 17:36
+> **Progress**: 20/20 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -164,10 +164,10 @@ oracle is written and run red before implementation.
 **Reference**: RD-11 AC-1…AC-11 · [07](07-testing-strategy.md) · AR-1…43
 **Objective**: Prove the RD is delivered and leave durable evidence.
 
-- [ ] 3.1.1 Register the content suites in the test map and run the strict map check — `codeops/test-map/content.json`
-- [ ] 3.1.2 Record the AC-1…AC-11 evidence map and the review outcomes — `plans/ci-watching/05-findings.md`
-- [ ] 3.1.3 Run one independent acceptance review on the full phase diff; fix or record every material finding
-- [ ] 3.1.4 Run the final full verify, mark RD-11 Done on the roadmap, and complete the plan — `plans/00-roadmap.md`
+- [x] 3.1.1 Register the content suites in the test map and run the strict map check — `codeops/test-map/content.json` ✅ (completed: 2026-12-02 17:14; content suites registered; map ok)
+- [x] 3.1.2 Record the AC-1…AC-11 evidence map and the review outcomes — `plans/ci-watching/05-findings.md` ✅ (completed: 2026-12-02 17:14; AC-1..AC-11 evidence map recorded)
+- [x] 3.1.3 Run one independent acceptance review on the full phase diff; fix or record every material finding ✅ (completed: 2026-12-02 17:30; AR-301..309 fixed; targeted 97/97 + impl 30/30; content 21/21)
+- [x] 3.1.4 Run the final full verify, mark RD-11 Done on the roadmap, and complete the plan — `plans/00-roadmap.md` ✅ (completed: 2026-12-02 17:36; final full verify PASS; roadmap RD-11 Done)
 
 **Deliverables**:
 - [ ] AC-1…AC-11 each cite an executable test or a content contract with its residual limit.

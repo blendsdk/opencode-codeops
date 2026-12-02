@@ -363,11 +363,12 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
 
 ## Post-completion hooks (all tasks done)
 
-1. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-2. **Finish the CI watch, then show the plan-end issue batch** after the final verify when the plan
-   is complete (see [execution-protocol.md](execution-protocol.md) §CI watch points and
-   §Issue capture points). The watch covers the last pushed code SHA; the end-of-plan ledger/docs
-   commit is not watched.
+1. **Finish the CI watch, write `## Issue closes`, then show the plan-end issue batch** after the
+   final verify when the plan is complete (see [execution-protocol.md](execution-protocol.md)
+   §CI watch points and §Issue capture points). The watch covers the last pushed code SHA; the
+   end-of-plan ledger/docs commit is not watched.
+2. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md));
+   in ask-commit it carries the CI and close ledger written in step 1.
 3. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
    ask whether to create them.
 4. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via
