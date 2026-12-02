@@ -378,3 +378,79 @@ describe("ST-13/ST-14 cross-file drift", () => {
     }
   })
 })
+
+describe("ST-15/ST-16 cross-file drift", () => {
+  const PREFLIGHT = "skills/preflight/SKILL.md"
+  const REPORT = "skills/preflight/report-format.md"
+  const SPLIT = "skills/assess-file-size/SKILL.md"
+
+  it("keeps the preflight gate, the kind map, and the deferred-only rule", () => {
+    assertAll(
+      read(PREFLIGHT),
+      [
+        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
+        "`repo.enabled`",
+        "makes no `codeops_repo.py` call",
+        "only findings marked **deferred**",
+        "correctness/consistency/behavior → `bug`",
+        "completeness/integration/scope → `gap`",
+        "maintainability/standards → `tech-debt`",
+        "a process or format chore → `task`",
+      ],
+      PREFLIGHT,
+    )
+  })
+
+  it("keeps the report sections at the end and the re-scan states stable", () => {
+    for (const file of [PREFLIGHT, REPORT]) {
+      assertAll(
+        read(file),
+        [
+          "## Issue candidates",
+          "## Issue candidate drafts",
+          "after the findings and the resolution ledger",
+          "created #n",
+          "created #match",
+          "declined",
+          "deferred",
+          "keyed by fingerprint",
+          "not proposed again",
+        ],
+        file,
+      )
+    }
+  })
+
+  it("keeps the security rules row-less and the shared visibility fallbacks", () => {
+    for (const file of [PREFLIGHT, REPORT]) {
+      assertAll(read(file), ["no report row", "1 security finding held privately"], file)
+    }
+    assertAll(
+      read(PROTOCOL),
+      [
+        "Unknown visibility fails closed as public",
+        "No SECURITY.md and no advisory package",
+        "hold the finding privately",
+      ],
+      PROTOCOL,
+    )
+  })
+
+  it("gates the split offer and keeps the debt candidate after a declined keep-whole", () => {
+    assertAll(
+      read(SPLIT),
+      [
+        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
+        "`repo.enabled`",
+        "no offer",
+        "no `codeops_repo.py` call",
+        "After presenting a split preview",
+        "`tech-debt` candidate",
+        "immediate one-line batch",
+        "A declined split is still evidence of debt",
+        "Inside a plan, the candidate goes to that plan's ledger",
+      ],
+      SPLIT,
+    )
+  })
+})

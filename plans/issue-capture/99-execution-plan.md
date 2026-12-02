@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:53
-> **Progress**: 17/27 tasks (63%)
+> **Last Updated**: 2026-12-02 02:58
+> **Progress**: 19/27 tasks (70%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -144,8 +144,8 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ### Step 3.3: Implementation tests and hardening
 
-- [ ] 3.3.1 Append implementation tests: the kind map, the `repo.enabled` gate, the report placement, the security row-less/unknown-visibility/no-SECURITY.md rules, the re-scan stability, the split gate
-- [ ] 3.3.2 Phase gate verification
+- [x] 3.3.1 Append implementation tests: the kind map, the `repo.enabled` gate, the report placement, the security row-less/unknown-visibility/no-SECURITY.md rules, the re-scan stability, the split gate ✅ (completed: 2026-12-02 02:56; preflight/split impl suite 74/74; task gate PASS)
+- [x] 3.3.2 Phase gate verification ✅ (completed: 2026-12-02 02:58; phase gate npm run verify PASS (1489 tests))
 
 **Deliverables**:
 - Preflight and split capture wired and tested
