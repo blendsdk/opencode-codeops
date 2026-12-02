@@ -114,12 +114,13 @@ an explicit `issues create` request is exempt.
 | Trivial task | At task end, after the verify | session-only | Immediately, one line |
 
 The `05-findings.md` ledger gains the `## Issue candidates` and `## Issue candidate drafts` sections,
-created lazily on the first candidate. A security candidate has no ledger row; the committed ledger
-carries only the placeholder `1 security finding held privately`. A `TODO` or `FIXME` filed this way
-is rewritten in a follow-up commit under the active commit mode, using the exact `issue ref` form.
-The phase-end batch report, the plan-end summary, and the session summary add the fixed `Issues:`
-line from the protocol. Batch timing per mode is in [commit-modes.md](commit-modes.md); the phase
-order is in [execution-protocol.md](execution-protocol.md).
+appended after the review findings and created lazily on the first candidate. A security candidate
+has no ledger row; the committed ledger carries only the placeholder
+`1 security finding held privately`. A `TODO` or `FIXME` filed this way is rewritten after the issue
+exists, in a follow-up commit under the active commit mode, using the exact `issue ref` form. The
+phase-end batch report, the plan-end summary, and the session summary add the fixed `Issues:` line
+from the protocol. Batch timing per mode is in [commit-modes.md](commit-modes.md); the phase order is
+in [execution-protocol.md](execution-protocol.md).
 
 ## Resolve the plan path first (layout-aware)
 
@@ -321,11 +322,14 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
 ## Post-completion hooks (all tasks done)
 
 1. Handle the end-of-plan commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-2. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
+2. **Show the plan-end issue batch** after the final verify when the plan is complete (see
+   [execution-protocol.md](execution-protocol.md) §Issue capture points). It is independent of the
+   commit step.
+3. **Techdocs:** if techdocs exist, do a comprehensive update via the techdocs skill; otherwise
    ask whether to create them.
-3. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via
+4. **Re-analyze:** ask whether to re-analyze the project and update the project's AGENTS.md via
    the `analyze-project` skill.
-4. **Roadmap:** set the RD row to `Done` via the roadmap skill if a roadmap exists.
+5. **Roadmap:** set the RD row to `Done` via the roadmap skill if a roadmap exists.
 
 ## Conventions
 

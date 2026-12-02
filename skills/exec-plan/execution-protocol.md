@@ -164,7 +164,8 @@ complete. For each task, in order:
 7. **Post-phase quality step (after each phase, profile-gated):** when the phase's last task has
    verified, run the quality step below before anything else starts.
 8. **Issue capture (after the quality step, before techdocs):** when the phase's last task has
-   verified and the quality step has finished, show the issue batch (see §Issue capture points).
+   verified and the quality step has finished, show the batch as §Issue capture points defines for
+   the active mode (in `--auto-commit`, do not prompt; candidates wait for the plan-end batch).
    The batch never blocks execution.
 9. **Techdocs check (after each phase):** if techdocs exist and the just-completed phase
    introduced architectural changes (new components, data entities, API endpoints, integrations,
@@ -315,11 +316,11 @@ an explicit `issues create` request is exempt.
 
 The plan ledger is `plans/<plan>/05-findings.md`, or
 `codeops/features/<f>/plans/<plan>/05-findings.md` in nested layout. It gains the
-`## Issue candidates` table and the `## Issue candidate drafts` section, created lazily. A security
-candidate has **no ledger row**; the committed ledger carries only the placeholder
-`1 security finding held privately`. The candidate states are `pending`, `approved`, `created #n`,
-`commented #n`, `declined`, `deferred`, `skipped`, and `failed`; `created #match` is the documented
-result variant.
+`## Issue candidates` table and the `## Issue candidate drafts` section, appended after the review
+findings, created lazily. A security candidate has **no ledger row**; the committed ledger carries
+only the placeholder `1 security finding held privately`. The candidate states are `pending`,
+`approved`, `created #n`, `commented #n`, `declined`, `deferred`, `skipped`, and `failed`;
+`created #match` is the documented result variant.
 
 The batch report, the plan-end summary, and the session summary use the protocol's fixed line:
 
@@ -327,9 +328,10 @@ The batch report, the plan-end summary, and the session summary use the protocol
 Issues: created #12, #15; commented #9; skipped 2; previously declined #7; held privately 1; failed 0; deferred 0
 ```
 
-An accepted fix that rewrites a `TODO`/`FIXME` uses the exact `issue ref` form and lands as a
-follow-up commit under the active mode. Capture failures follow the protocol's error table; a
-rate-limit stop leaves the remaining candidates pending and never blocks the phase.
+A captured `TODO`/`FIXME` candidate is rewritten after the issue exists, preserving the keyword and
+using the exact `issue ref` form; commit it as a mechanical follow-up under the active mode. Capture
+failures follow the protocol's error table; a rate-limit stop leaves the remaining candidates
+pending and never blocks the phase.
 
 ### Outcome evidence (opt-in)
 
@@ -605,11 +607,13 @@ the tool never blocks, delays, or changes any step.
 1. Complete the current task before stopping.
 2. **🚨 First: update `99-execution-plan.md`** with ALL completed tasks (before anything else).
 3. Run the verify command (output captured per the Verify-output capture rule).
-4. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-5. If this run set a session level through `--auto-effort`, clear it before the summary:
+4. Show the plan-end issue batch after the final verify when the plan is complete (see
+   §Issue capture points); it is independent of the commit step.
+5. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
+6. If this run set a session level through `--auto-effort`, clear it before the summary:
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --dir "$CODEOPS_TMPDIR"`.
-6. Report the session summary (must include `Execution Plan Updated: ✅`).
-7. **Cleanup:** delete every temporary artifact this session created — verify logs under
+7. Report the session summary (must include `Execution Plan Updated: ✅`).
+8. **Cleanup:** delete every temporary artifact this session created — verify logs under
    `$CODEOPS_TMPDIR`, scratch directories, temporary diffs — per
    `_shared/workspace-hygiene.md`, and report `Cleanup: done` or name what was kept and why.
 

@@ -111,6 +111,7 @@ describe("link and section drift", () => {
     const protocol = read(PROTOCOL)
     for (const file of [
       "skills/exec-plan/SKILL.md",
+      "skills/exec-plan/execution-protocol.md",
       "skills/preflight/SKILL.md",
       "skills/assess-file-size/SKILL.md",
     ]) {
@@ -276,9 +277,12 @@ describe("ST-13/ST-14 cross-file drift", () => {
     "Issues: created #12, #15; commented #9; skipped 2; previously declined #7; held privately 1; failed 0; deferred 0"
   const EXEC_PROTOCOL = "skills/exec-plan/execution-protocol.md"
 
-  it("uses the protocol's fixed summary line in the exec-plan template", () => {
+  it("uses the protocol's fixed summary line and reserves it in the session template", () => {
     assert.ok(flat(section(read(PROTOCOL), "## Summaries")).includes(SUMMARY))
-    assert.ok(flat(read(EXEC_PROTOCOL)).includes(SUMMARY))
+    const text = read(EXEC_PROTOCOL)
+    assert.ok(flat(text).includes(SUMMARY))
+    const template = text.split("### Session Summary Template")[1].split("```markdown")[1].split("```")[0]
+    assert.match(template, /^Issues:/m, "the session template must reserve the Issues line")
   })
 
   it("uses one state vocabulary in the protocol and the exec-plan text", () => {
@@ -310,7 +314,7 @@ describe("ST-13/ST-14 cross-file drift", () => {
     assert.ok(quality < batch && batch < techdocs, "the per-task loop order must be quality → batch → techdocs")
   })
 
-  it("keeps the three mode timings and the no-end-of-plan-commit rule", () => {
+  it("keeps the three mode rows and the no-end-of-plan-commit rule", () => {
     assertAll(
       read("skills/exec-plan/commit-modes.md"),
       [
@@ -328,6 +332,14 @@ describe("ST-13/ST-14 cross-file drift", () => {
       ],
       "commit-modes.md",
     )
+    const text = flat(read("skills/exec-plan/commit-modes.md"))
+    for (const row of [
+      "| ask-commit | Show the batch; approval is independent of the git prompt | Show the batch | Follow-up commit; ask |",
+      "| no-commit | Show the batch | Show the batch | Write the rewrite; no commit |",
+      "| auto-commit | No prompt; candidates wait | One batch after the final verify; all task commits are already done | Follow-up commit and push |",
+    ]) {
+      assert.ok(text.includes(row), `commit-modes.md must pin the row: ${row}`)
+    }
   })
 
   it("keeps the gate, ledger, security, and TODO rules in both exec-plan files", () => {
@@ -335,17 +347,19 @@ describe("ST-13/ST-14 cross-file drift", () => {
       assertAll(
         read(file),
         [
-          'codeops_config.py" read --root .',
+          'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
           "`repo.enabled`",
           "makes no `codeops_repo.py` call",
-          "`--capture`",
+          "Automatic `issue create` and `issue comment` calls pass `--capture`",
           "explicit `issues create` request is exempt",
           "05-findings.md",
           "## Issue candidates",
           "## Issue candidate drafts",
+          "appended after the review findings",
           "no ledger row",
           "1 security finding held privately",
           "issue ref",
+          "plan-end issue batch",
         ],
         file,
       )

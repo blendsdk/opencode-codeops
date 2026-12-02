@@ -132,6 +132,21 @@ function section(text, heading) {
 }
 
 /**
+ * Return the text between one `###` heading and the next `###` heading.
+ *
+ * @param {string} text - Markdown text.
+ * @param {string} heading - The `### ` heading that starts the subsection.
+ * @returns {string} The subsection text, or an empty string when absent.
+ */
+function subsection(text, heading) {
+  const start = text.indexOf(heading)
+  if (start === -1) return ""
+  const rest = text.slice(start + heading.length)
+  const end = rest.indexOf("\n### ")
+  return end === -1 ? rest : rest.slice(0, end)
+}
+
+/**
  * Compute a fingerprint through the adapter's published implementation.
  *
  * The protocol states the algorithm; the adapter is its executable form. Using
@@ -805,20 +820,20 @@ describe("ST-12 error table (FR-18, AR #19)", () => {
 })
 
 describe("ST-13 exec-plan capture points", () => {
-  const protocol = () => read("skills/exec-plan/execution-protocol.md")
+  const execProtocol = () => read("skills/exec-plan/execution-protocol.md")
 
   it("gates capture on repo.enabled and passes --capture only on automatic calls", () => {
     for (const [file, text] of [
       [EXEC_SKILL, read(EXEC_SKILL)],
-      ["skills/exec-plan/execution-protocol.md", protocol()],
+      ["skills/exec-plan/execution-protocol.md", execProtocol()],
     ]) {
       containsAll(
         text,
         [
-          'codeops_config.py" read --root .',
+          'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
           "`repo.enabled`",
           "makes no `codeops_repo.py` call",
-          "`--capture`",
+          "Automatic `issue create` and `issue comment` calls pass `--capture`",
           "explicit `issues create` request is exempt",
         ],
         file,
@@ -828,7 +843,7 @@ describe("ST-13 exec-plan capture points", () => {
 
   it("orders the batch after the quality step and before techdocs", () => {
     containsInOrder(
-      protocol(),
+      execProtocol(),
       [
         "**Post-phase quality step",
         "**Issue capture (after the quality step, before techdocs):**",
@@ -838,27 +853,37 @@ describe("ST-13 exec-plan capture points", () => {
     )
   })
 
-  it("covers phase end, plan end, mini-plan, and trivial task", () => {
+  it("covers the phase, plan, mini-plan, and trivial points in the capture section", () => {
+    const points = subsection(execProtocol(), "### Issue capture points")
+    assert.notEqual(points, "", "the issue capture section must exist")
     containsAll(
-      protocol(),
+      points,
       [
-        "phase end",
-        "plan end",
-        "after the final verify",
-        "mini-plan",
-        "trivial task",
-        "task end",
+        "**Phase end:** after the quality step and any file-size split decision, before techdocs",
+        "**Plan end:** after the final verify",
+        "**Mini-plan:** at its plan end, after its verify",
+        "**Trivial task:** at task end, after the verify, show an immediate one-line batch",
         "single plan-end batch",
         "no end-of-plan commit",
       ],
-      "execution-protocol.md",
+      "execution-protocol.md §Issue capture points",
+    )
+  })
+
+  it("places the full-plan phase row in the quality → batch → techdocs order", () => {
+    const text = flat(read(EXEC_SKILL))
+    assert.ok(
+      text.includes(
+        "| Full plan phase | After the quality step and any split decision, before techdocs | `05-findings.md` | Phase end in ask/no-commit; plan end in `--auto-commit` |",
+      ),
+      "the SKILL table must place the phase capture after quality and before techdocs",
     )
   })
 
   it("names the ledger sections, the row-less security rule, the TODO rewrite, and the summary line", () => {
     for (const [file, text] of [
       [EXEC_SKILL, read(EXEC_SKILL)],
-      ["skills/exec-plan/execution-protocol.md", protocol()],
+      ["skills/exec-plan/execution-protocol.md", execProtocol()],
     ]) {
       containsAll(
         text,
@@ -866,37 +891,33 @@ describe("ST-13 exec-plan capture points", () => {
           "05-findings.md",
           "## Issue candidates",
           "## Issue candidate drafts",
+          "appended after the review findings",
           "no ledger row",
           "1 security finding held privately",
           "follow-up commit",
           "issue ref",
+          "plan-end issue batch",
         ],
         file,
       )
     }
-    assert.match(flat(protocol()), /Issues: created #12, #15; commented #9/)
+    assert.match(flat(execProtocol()), /Issues: created #12, #15; commented #9/)
   })
 })
 
 describe("ST-14 exec-plan commit modes", () => {
   const modes = () => read("skills/exec-plan/commit-modes.md")
 
-  it("documents the three mode timings, the plan-end batch, and no end-of-plan commit", () => {
-    containsAll(
-      modes(),
-      [
-        "ask-commit",
-        "no-commit",
-        "auto-commit",
-        "phase end",
-        "plan end",
-        "no end-of-plan commit",
-        "final verify",
-        "TODO",
-        "follow-up",
-      ],
-      "commit-modes.md",
-    )
+  it("pins the ask/no-commit and auto-commit rows, not just the words", () => {
+    const text = flat(modes())
+    for (const row of [
+      "| ask-commit | Show the batch; approval is independent of the git prompt | Show the batch | Follow-up commit; ask |",
+      "| no-commit | Show the batch | Show the batch | Write the rewrite; no commit |",
+      "| auto-commit | No prompt; candidates wait | One batch after the final verify; all task commits are already done | Follow-up commit and push |",
+    ]) {
+      assert.ok(text.includes(row), `commit-modes.md must pin the row: ${row}`)
+    }
+    assert.ok(text.includes("no end-of-plan commit"))
   })
 
   it("keeps the batch approval independent of the git prompt and non-blocking", () => {

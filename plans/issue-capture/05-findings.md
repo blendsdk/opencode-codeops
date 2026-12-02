@@ -13,6 +13,16 @@
 | RR-001 | 1 | MINOR | _shared/issue-capture.md | fixed |
 | RR-002 | 1 | MINOR | _shared/issue-capture.md | fixed |
 | RR-003 | 1 | MINOR | plans/issue-capture/05-findings.md | fixed |
+| RV-001 | 2 | MAJOR | scripts/issue-capture-content.spec.test.mjs | fixed |
+| RV-002 | 2 | MAJOR | scripts/issue-capture-content.spec.test.mjs | fixed |
+| RV-003 | 2 | MINOR | skills/exec-plan/execution-protocol.md | fixed |
+| RV-004 | 2 | MINOR | skills/exec-plan/SKILL.md | fixed |
+| RV-005 | 2 | MINOR | skills/exec-plan/execution-protocol.md | fixed |
+| RV-006 | 2 | MINOR | .opencode/skills/exec-plan | fixed |
+| RV-007 | 2 | MINOR | scripts/issue-capture-content.impl.test.mjs | fixed |
+| RV-008 | 2 | MINOR | scripts/issue-capture-content.impl.test.mjs | fixed |
+| RV-009 | 2 | MINOR | skills/exec-plan/execution-protocol.md | fixed |
+| RV-010 | 2 | MINOR | scripts/issue-capture-content.spec.test.mjs | fixed |
 
 RV-001 and RV-002 were resolved under `--auto-design` (root invocation `ep-issue-capture-20261202-1`): RV-001 aligns the protocol with RD-08 AC-1, and RV-002 restores the trivial-task point and the commit-mode split. No finding was waived.
 
