@@ -30,9 +30,12 @@ offers a mini-plan for a split; it has no capture step.
 1. Gate first: read the config with
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .`; when `repo.enabled`
    is not `true`, write no candidate section, make no `codeops_repo.py` call, and show no offer.
-2. After the user has ruled the findings, select only the findings marked **deferred** that name a
-   repository defect with `file:line` evidence. An accepted-risk finding, an optional suggestion, or
-   a finding about the audited document itself is not a candidate.
+   When the section is absent, show the one-line hint once; when it exists with `enabled: false`,
+   stay silent.
+2. After the user has ruled the findings, select only the findings whose ruling is **Deferred** (a
+   follow-up candidate) and that name a repository defect with `file:line` evidence. A pure
+   **Accepted Risk** finding, an optional suggestion, or a finding about the audited document itself
+   is not a candidate.
 3. Map the finding's dimension to a kind: correctness/consistency/behavior → `bug`;
    completeness/integration/scope → `gap`; maintainability/standards → `tech-debt`; a process or
    format chore → `task`. Severity follows the finding.

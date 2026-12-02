@@ -940,6 +940,7 @@ describe("ST-15 preflight capture", () => {
         'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
         "`repo.enabled`",
         "makes no `codeops_repo.py` call",
+        "writes no candidate section",
         "When the section is absent, show the one-line hint once",
         "`enabled: false`, stay silent",
       ],
@@ -947,17 +948,20 @@ describe("ST-15 preflight capture", () => {
     )
   })
 
-  it("captures only deferred findings with file:line evidence and maps the kinds", () => {
+  it("captures only Deferred findings with file:line evidence and maps the kinds", () => {
     containsAll(
       skill(),
       [
-        "only findings marked **deferred**",
+        "only findings whose ruling is **Deferred**",
+        "Do not select **Accepted Risk** findings",
         "`file:line`",
         "correctness/consistency/behavior → `bug`",
         "completeness/integration/scope → `gap`",
         "maintainability/standards → `tech-debt`",
         "a process or format chore → `task`",
-        "An accepted-risk finding, an optional suggestion, or a finding about the audited document itself is not a candidate",
+        "FR-5 priority label",
+        "FR-7 repository template",
+        "The **Where found** line names the preflight run and the audited artifact",
       ],
       "skills/preflight/SKILL.md",
     )
@@ -983,16 +987,37 @@ describe("ST-15 preflight capture", () => {
         ],
         file,
       )
+      assert.doesNotMatch(
+        flat(section(text, file === "skills/preflight/SKILL.md" ? "## Issue capture" : "## Issue candidates (capture point)")),
+        /at the top|before the findings/i,
+        `${file} must not place the candidate sections before the findings`,
+      )
     }
   })
 
-  it("keeps a security finding row-less and report-only", () => {
-    for (const [file, text] of [
-      ["skills/preflight/SKILL.md", skill()],
-      ["skills/preflight/report-format.md", report()],
-    ]) {
-      containsAll(text, ["no report row", "1 security finding held privately"], file)
-    }
+  it("keeps a security finding row-less, counted, and private only for the current run", () => {
+    containsAll(
+      skill(),
+      [
+        "no report row",
+        "placeholder/count",
+        "2 security findings held privately",
+        "the offer is private",
+        "repeated only for the current run",
+        "does not re-offer",
+      ],
+      "skills/preflight/SKILL.md",
+    )
+    containsAll(
+      report(),
+      [
+        "no report row to preserve",
+        "placeholder/count",
+        "2 security findings held privately",
+        "private offer is repeated only for the current run",
+      ],
+      "skills/preflight/report-format.md",
+    )
   })
 
   it("shows the batch at the audit end after the report is written", () => {
@@ -1007,13 +1032,16 @@ describe("ST-15 preflight capture", () => {
 describe("ST-16 assess-file-size split capture", () => {
   const text = () => read("skills/assess-file-size/SKILL.md")
 
-  it("gates the split offer on repo.enabled", () => {
+  it("gates the split offer on repo.enabled for both off cases", () => {
     containsAll(
       text(),
       [
         'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
         "`repo.enabled`",
-        "no offer",
+        "When the section is absent, show the one-line hint once",
+        "`enabled: false`, stay silent",
+        "write no candidate",
+        "make no offer",
         "no `codeops_repo.py` call",
       ],
       "skills/assess-file-size/SKILL.md",

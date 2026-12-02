@@ -90,20 +90,24 @@ to be `true`. When the section is absent, show the one-line hint once; when it e
 `enabled: false`, stay silent. In both off cases, the skill writes no candidate section and makes no
 `codeops_repo.py` call.
 
-Select only findings marked **deferred** that name a repository defect with `file:line` evidence. An
-accepted-risk finding, an optional suggestion, or a finding about the audited document itself is not
-a candidate. Map the finding's dimension to a kind: correctness/consistency/behavior → `bug`;
-completeness/integration/scope → `gap`; maintainability/standards → `tech-debt`; a process or format
-chore → `task`. Severity follows the finding.
+Select only findings whose ruling is **Deferred** (a follow-up candidate) and that name a repository
+defect with `file:line` evidence. Do not select **Accepted Risk** findings, optional suggestions, or
+findings about the audited document itself. Map the finding's dimension to a kind:
+correctness/consistency/behavior → `bug`; completeness/integration/scope → `gap`;
+maintainability/standards → `tech-debt`; a process or format chore → `task`. Severity follows the
+finding.
 
 Build each candidate with the shared hand-off template, including the FR-5 priority label and the
-FR-7 repository template mapping. Append the `## Issue candidates` table and the
-`## Issue candidate drafts` section at the end of the report, after the findings and the resolution
-ledger, using the candidate model from the protocol. Show the batch at the audit end, after the
-report is written. A security finding has **no report row**; the report carries only the placeholder
-`1 security finding held privately` and the offer is private. A re-scan preserves the two sections
-keyed by fingerprint: `created #n`, `created #match`, `declined`, and `deferred` survive, and a
-declined candidate is not proposed again in that report.
+FR-7 repository template mapping. The **Where found** line names the preflight run and the audited
+artifact. Append the `## Issue candidates` table and the `## Issue candidate drafts` section at the
+end of the report, after the findings and the resolution ledger, using the candidate model from the
+protocol. Show the batch at the audit end, after the report is written. A security finding has **no
+report row**; the report carries only the placeholder/count (the number is the count of findings held
+in the run, so two findings read `2 security findings held privately`) and the offer is private. The
+private offer is repeated only for the current run; a re-scan does not re-offer a previous run's
+security finding. A re-scan preserves the two candidate sections keyed by fingerprint: `created #n`,
+`created #match`, `declined`, and `deferred` survive, and a declined candidate is not proposed again
+in that report.
 
 ## Artifact reference formats
 

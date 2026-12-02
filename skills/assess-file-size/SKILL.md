@@ -22,12 +22,14 @@ Capture is opt-in and shared; the rules live in
 After presenting a split preview — or recording a keep-whole verdict when the user declines the
 split — read the config with
 `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require `repo.enabled`
-to be `true`. When it is off, make no offer and no `codeops_repo.py` call. When it is on, offer one
-`tech-debt` candidate: the file, the measured size, the split preview, and the reason it was left as
-debt. A declined split is still evidence of debt; a deferred split is a candidate for the follow-up.
-Show an immediate one-line batch (the split is a standalone event, not a plan phase). Approval
-creates the issue through the adapter; a decline is session-local. Inside a plan, the candidate goes
-to that plan's ledger and the normal batch timing applies.
+to be `true`. When the section is absent, show the one-line hint once; when it exists with
+`enabled: false`, stay silent. In both off cases, write no candidate, make no offer, and make no
+`codeops_repo.py` call. When it is on, offer one `tech-debt` candidate: the file, the measured size,
+the split preview, and the reason it was left as debt. A declined split is still evidence of debt; a
+deferred split is a candidate for the follow-up. Show an immediate one-line batch (the split is a
+standalone event, not a plan phase). Approval creates the issue through the adapter; a decline is
+session-local. Inside a plan, the candidate goes to that plan's ledger and the normal batch timing
+applies.
 
 ## Invocation modes
 

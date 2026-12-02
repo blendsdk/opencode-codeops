@@ -24,6 +24,13 @@
 | RV-009 | 2 | MINOR | skills/exec-plan/execution-protocol.md | fixed |
 | RV-010 | 2 | MINOR | scripts/issue-capture-content.spec.test.mjs | fixed |
 | RR-001 | 2 | MINOR | plans/issue-capture/05-findings.md | fixed |
+| RV-001 | 3 | MAJOR | skills/preflight/SKILL.md | fixed |
+| RV-002 | 3 | MINOR | skills/assess-file-size/SKILL.md | fixed |
+| RV-003 | 3 | MINOR | skills/preflight/SKILL.md | fixed |
+| RV-004 | 3 | MINOR | skills/preflight/report-format.md | fixed |
+| RV-005 | 3 | MINOR | skills/preflight/report-format.md | fixed |
+| RV-006 | 3 | MINOR | scripts/issue-capture-content.impl.test.mjs | fixed |
+| RV-007 | 3 | MINOR | scripts/issue-capture-content.spec.test.mjs | fixed |
 
 Phase 1: RV-001 and RV-002 were resolved under `--auto-design` (root invocation `ep-issue-capture-20261202-1`): RV-001 aligns the protocol with RD-08 AC-1, and RV-002 restores the trivial-task point and the commit-mode split. No finding was waived.
 

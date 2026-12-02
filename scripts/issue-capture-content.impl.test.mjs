@@ -384,73 +384,65 @@ describe("ST-15/ST-16 cross-file drift", () => {
   const REPORT = "skills/preflight/report-format.md"
   const SPLIT = "skills/assess-file-size/SKILL.md"
 
-  it("keeps the preflight gate, the kind map, and the deferred-only rule", () => {
+  it("uses the same capture command in the protocol, preflight, and split skills", () => {
+    const command = 'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .'
+    for (const file of [PROTOCOL, PREFLIGHT, SPLIT]) {
+      assert.ok(flat(read(file)).includes(command), `${file} must carry the shared capture command`)
+    }
+  })
+
+  it("keeps the preflight Deferred selection distinct from accepted risk", () => {
     assertAll(
       read(PREFLIGHT),
       [
-        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
-        "`repo.enabled`",
-        "makes no `codeops_repo.py` call",
-        "only findings marked **deferred**",
-        "correctness/consistency/behavior → `bug`",
-        "completeness/integration/scope → `gap`",
-        "maintainability/standards → `tech-debt`",
-        "a process or format chore → `task`",
+        "only findings whose ruling is **Deferred**",
+        "Do not select **Accepted Risk** findings",
       ],
+      PREFLIGHT,
+    )
+    assertAll(
+      read(REPORT),
+      [
+        "A follow-up records `Deferred — [reason] · owner: [who] · revisit: [trigger]`",
+        "A pure accepted risk records",
+        "and is not a candidate",
+      ],
+      REPORT,
+    )
+  })
+
+  it("adds the preflight Where found source to the shared hand-off fields", () => {
+    assertAll(
+      read(PROTOCOL),
+      ["**Where found** — the workflow, plan and phase or session, and commit SHA"],
+      PROTOCOL,
+    )
+    assertAll(
+      read(PREFLIGHT),
+      ["The **Where found** line names the preflight run and the audited artifact"],
       PREFLIGHT,
     )
   })
 
-  it("keeps the report sections at the end and the re-scan states stable", () => {
+  it("keeps the security placeholder, count, and private offer consistent", () => {
+    assertAll(
+      read(PROTOCOL),
+      ["the number is the count of findings held in the run", "No security title or evidence"],
+      PROTOCOL,
+    )
     for (const file of [PREFLIGHT, REPORT]) {
       assertAll(
         read(file),
-        [
-          "## Issue candidates",
-          "## Issue candidate drafts",
-          "after the findings and the resolution ledger",
-          "created #n",
-          "created #match",
-          "declined",
-          "deferred",
-          "keyed by fingerprint",
-          "not proposed again",
-        ],
+        ["placeholder/count", "2 security findings held privately", "only for the current run"],
         file,
       )
     }
   })
 
-  it("keeps the security rules row-less and the shared visibility fallbacks", () => {
-    for (const file of [PREFLIGHT, REPORT]) {
-      assertAll(read(file), ["no report row", "1 security finding held privately"], file)
+  it("aligns the split gate with the shared off cases and adds no candidate/offer", () => {
+    for (const file of [PROTOCOL, SPLIT]) {
+      assertAll(read(file), ["When the section is absent", "one-line hint once", "`enabled: false`"], file)
     }
-    assertAll(
-      read(PROTOCOL),
-      [
-        "Unknown visibility fails closed as public",
-        "No SECURITY.md and no advisory package",
-        "hold the finding privately",
-      ],
-      PROTOCOL,
-    )
-  })
-
-  it("gates the split offer and keeps the debt candidate after a declined keep-whole", () => {
-    assertAll(
-      read(SPLIT),
-      [
-        'python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .',
-        "`repo.enabled`",
-        "no offer",
-        "no `codeops_repo.py` call",
-        "After presenting a split preview",
-        "`tech-debt` candidate",
-        "immediate one-line batch",
-        "A declined split is still evidence of debt",
-        "Inside a plan, the candidate goes to that plan's ledger",
-      ],
-      SPLIT,
-    )
+    assertAll(read(SPLIT), ["write no candidate", "make no offer", "no `codeops_repo.py` call"], SPLIT)
   })
 })

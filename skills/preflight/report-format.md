@@ -154,7 +154,7 @@ same deferral again.
 | "Fix it per your recommendation" | Record `Resolved — User accepted recommendation: [Option X]`. Valid. |
 | "Go with Option A" | Record `Resolved — User chose Option A`. |
 | "This isn't actually an issue" | Record `Dismissed — User: "[reasoning]"`. Valid — only the user can dismiss. |
-| "I'll fix this later" | Ask to record as a known accepted risk (won't block the pass but noted). If yes: `Accepted Risk — User deferred: "[reason]"` — the preflight face of the shared `⏸ Deferred` status (`_shared/zero-ambiguity-gate.md`); name the decision, owner, and revisit-trigger in the reason. For extra complexity, this applies only after the machinery is removed from the executable artifact and rechecked. |
+| "I'll fix this later" | Ask whether the finding is a follow-up candidate or a pure accepted risk. A follow-up records `Deferred — [reason] · owner: [who] · revisit: [trigger]` (the shared `⏸ Deferred` form) and becomes an issue-capture candidate when it names a repository defect with `file:line`. A pure accepted risk records `Accepted Risk — User deferred: "[reason]"` and is not a candidate. For extra complexity, this applies only after the machinery is removed from the executable artifact and rechecked. |
 | "You decide" | "I've given my recommendation above. Confirm you'd like Option [X]?" — user MUST explicitly confirm. |
 
 For a complexity escalation, explicit approval of the named larger machinery resolves the finding
@@ -295,9 +295,11 @@ The report ends with the two candidate sections, after the findings and the reso
 
 Rows are keyed by fingerprint. A re-scan preserves `created #n`, `created #match`, `declined`, and
 `deferred`; it never duplicates a row, and a declined candidate is not proposed again in that
-report. A security finding has **no report row**; the report carries only the placeholder
-`1 security finding held privately`. The capture gate, the deferred-only qualification, the kind map,
-and the hand-off template are owned by the preflight skill and `_shared/issue-capture.md`.
+report. A security finding has **no report row to preserve**; the report carries only the
+placeholder/count (two findings read `2 security findings held privately`) and the private offer is
+repeated only for the current run, never for a previous run. The shared protocol is the single owner
+of the gate, the candidate model, and the hand-off template; the preflight skill adds the
+audit-specific Deferred selection, the kind map, and the placement rules.
 
 ## Same-agent bias awareness — NON-NEGOTIABLE
 

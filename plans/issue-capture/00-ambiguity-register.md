@@ -1,6 +1,6 @@
 # Ambiguity Register: Issue Capture During Work (RD-09)
 
-> **Status**: ✅ GATE PASSED — all 21 items resolved (20 planning + 1 runtime delegated); the user approved bundles A–F and the technical rules on 2026-12-02. Preflight re-opened rows 4, 8, 12, and 19 on 2026-12-02 and re-resolved them against the requirements register. Row 21 was added during execution.
+> **Status**: ✅ GATE PASSED — all 22 items resolved (20 planning + 2 runtime delegated); the user approved bundles A–F and the technical rules on 2026-12-02. Preflight re-opened rows 4, 8, 12, and 19 on 2026-12-02 and re-resolved them against the requirements register. Rows 21 and 22 were added during execution.
 > **Last Updated**: 2026-12-02
 > **Requirements register**: RD-09 decisions are owned by `requirements/00-ambiguity-register.md`
 > (AR-30, 36, 38, 49–58, 71–75, 92–95, 97–102, 106, 112, 114, 115, 119–121, 126)
@@ -29,6 +29,7 @@
 | 19 | Non-functional | The RD's “one listing and one search per batch” is not achievable per candidate | A correct the budget + cap the batch / B leave it / C script change | ✅ **A, revised by preflight PF-009 (2026-12-02)**: `find`/`search` run per candidate in lookup rounds of at most 20 candidate identities; **there is no display cap — every candidate appears**, grouped by area; a rate-limit stop leaves the rest pending; the RD wording is corrected in the protocol | ✅ Resolved |
 | 20 | Testability | Security acceptance does not cover the highest-risk paths | A add ST cases / B script guards / C residual risk | ✅ A: ST cases cover private security filing, unknown visibility, temp cleanup (including the crash residue), the absence of a `SECURITY.md`/advisory fallback, the trust guard, and exit 4, alongside the RD-09 ACs | ✅ Resolved |
 | 21 | Technical (runtime) | ST-1 and the Phase 1 implementation test require links in the three skills, but the plan edits those skills in Phases 2–3; Phase 1 cannot pass its own green phase as written | A split the link assertions across phases / B add the three one-line protocol links in Phase 1 and append cross-file assertions with their owning phase / C edit all three skills fully in Phase 1 | ✅ B (delegated by `--auto-design`) — one protocol-link line in each skill during Phase 1; the substantive skill sections still land in Phases 2–3; cross-file implementation assertions are appended with the phase that implements them; no existing assertion is weakened | ✅ Resolved |
+| 22 | Behavioral (runtime) | The preflight capture rule selects findings “marked deferred”, but the only deferral the preflight protocol records is `Accepted Risk — User deferred`, which the same rule excludes; no finding can qualify | A treat accepted risk as the deferred candidate / B add a distinct `Deferred — reason · owner · revisit` follow-up ruling that is a candidate and keep pure accepted risk out / C drop the preflight capture point | ✅ B (delegated by `--auto-design`) — preflight offers two records: a **Deferred** follow-up (a candidate when it names a repository defect with `file:line`) and a pure **Accepted Risk** (never a candidate); the skill table, report formatting, and tests are updated | ✅ Resolved |
 
 ## Coverage Map
 
@@ -77,4 +78,21 @@ Hardening: in-context (small, reversible, local); no independent challenger requ
 Policy version: 1
 Root invocation ID: ep-issue-capture-20261202-1
 Reopen triggers: a later phase finds the early link misleading, or the installer/test-map rejects the link target
+```
+
+**Row 22 (runtime preflight deferral).** The preflight protocol's only deferral was `Accepted Risk — User deferred`, while the capture rule selected “deferred” and excluded accepted risk. The fix separates the two records: a **Deferred** follow-up (a candidate when it names a repository defect with `file:line`) and a pure **Accepted Risk** (never a candidate). This keeps risk acceptance and follow-up distinct and makes the capture point reachable.
+
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: behavioral/process mechanism inside the approved preflight capture point; no product scope or acceptance-criteria change
+Objective: make the preflight capture point reachable without treating accepted risk as a follow-up
+Decision: add a distinct `Deferred — <reason> · owner · revisit` ruling; keep pure accepted risk out of capture
+Evidence: 03-03 selects deferred findings and excludes accepted risk; the preflight resolution table records only `Accepted Risk — User deferred`; the shared gate already defines a named `⏸ Deferred` form
+Rejected alternatives: treating accepted risk as the candidate (contradicts 03-03 and conflates risk acceptance with follow-up); dropping preflight capture (removes an authorized capture point)
+Strongest counterargument: the new ruling adds a report vocabulary item; the existing accepted-risk record is familiar to users. The distinction is necessary because the two outcomes differ.
+Confidence: High — the change is a vocabulary split inside the existing report table
+Hardening: in-context (small, reversible, local); no independent challenger required
+Policy version: 1
+Root invocation ID: ep-issue-capture-20261202-1
+Reopen triggers: the preflight report vocabulary is simplified to a single deferral record, or a user ruling cannot be classified as Deferred or Accepted Risk
 ```
