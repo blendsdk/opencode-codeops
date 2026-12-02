@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 15:43
-> **Progress**: 51/56 tasks (91%)
+> **Last Updated**: 2026-12-02 15:59
+> **Progress**: 56/56 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -339,14 +339,14 @@ run their selected groups. The full suite is 1,495 tests via `npm run verify`.
 
 ## Phase 6: Integration and Acceptance
 
-> **Phase baseline tree**: recorded by exec-plan from the phase-start snapshot.
+> **Phase baseline tree**: 2a7199d84f0451a7fa43fe01945589a386989d2f
 > **Reasoning**: high — release/acceptance gate.
 
-- [ ] 6.1.1 Register the new content test files in `codeops/test-map/content.json` (the `scripts.json` and `bin.json` globs already own their suites) — one map file
-- [ ] 6.1.2 Run `node bin/codeops-test.mjs run --gate phase --baseline HEAD` and fix any selection drift — no code changes
-- [ ] 6.1.3 Run `npm run verify` and fix regressions — full suite
-- [ ] 6.1.4 Reconcile README/CHANGELOG and map every RD-10 AC to its ST case/evidence — `README.md`, `CHANGELOG.md`
-- [ ] 6.1.5 Final full verify, cleanup, and plan completion — no code changes
+- [x] 6.1.1 Register the new content test files in `codeops/test-map/content.json` (the `scripts.json` and `bin.json` globs already own their suites) — one map file ✅ (completed: 2026-12-02 15:54; content suites registered)
+- [x] 6.1.2 Run `node bin/codeops-test.mjs run --gate phase --baseline HEAD` and fix any selection drift — no code changes ✅ (completed: 2026-12-02 15:59)
+- [x] 6.1.3 Run `npm run verify` and fix regressions — full suite ✅ (completed: 2026-12-02 15:59)
+- [x] 6.1.4 Reconcile README/CHANGELOG and map every RD-10 AC to its ST case/evidence — `README.md`, `CHANGELOG.md` ✅ (completed: 2026-12-02 15:59)
+- [x] 6.1.5 Final full verify, cleanup, and plan completion — no code changes ✅ (completed: 2026-12-02 15:59; full verify PASS; acceptance evidence recorded)
 
 **Deliverables**:
 - Registered test map
