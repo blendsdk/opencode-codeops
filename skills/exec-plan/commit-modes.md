@@ -38,6 +38,22 @@ mode — auto-commit automates the git operation, never the ruling.
 
 ---
 
+## Issue batch timing
+
+Capture is independent of the git mode: the tracker approval batch is not the commit prompt. At a
+phase end, show the batch in ask-commit and no-commit; in auto-commit, candidates wait for the plan
+end and the final verify. Per the shared issue-capture protocol:
+
+| Mode | Phase end | Plan end | TODO rewrite |
+|------|-----------|----------|--------------|
+| ask-commit | Show the batch; approval is independent of the git prompt | Show the batch | Follow-up commit; ask |
+| no-commit | Show the batch | Show the batch | Write the rewrite; no commit |
+| auto-commit | No prompt; candidates wait | One batch after the final verify; all task commits are already done | Follow-up commit and push |
+
+In `--auto-commit` there is **no end-of-plan commit**. The batch never blocks execution. A
+`TODO`/`FIXME` rewrite is a follow-up commit under the active mode: ask in ask-commit, commit and
+push in auto-commit, and no git operation in no-commit.
+
 ## Ask-commit mode (default) — prompt protocol
 
 After each task completes and verification passes, ask the user:

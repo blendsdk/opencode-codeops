@@ -94,7 +94,32 @@ off, and no provider mutation runs without `repo.enabled: true`.
 
 ## Issue capture
 
-The shared capture rules live in [`_shared/issue-capture.md`](../../_shared/issue-capture.md).
+Capture is opt-in and shared. The rules — qualification, the candidate model, the hand-off template,
+fingerprints, dedupe, the batch, auto-create, the dashboard, security, and summaries — live in
+[`_shared/issue-capture.md`](../../_shared/issue-capture.md). This skill owns the capture points and
+their timing.
+
+Before any capture point, read the config with
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require
+`repo.enabled` to be `true`. When the section is absent, show the one-line hint once; when it exists
+with `enabled: false`, stay silent. In both off cases, the skill writes no candidate section and
+makes no `codeops_repo.py` call. Automatic `issue create` and `issue comment` calls pass `--capture`;
+an explicit `issues create` request is exempt.
+
+| Point | When | Storage | Batch |
+|-------|------|---------|-------|
+| Full plan phase | After the quality step and any split decision, before techdocs | `05-findings.md` | Phase end in ask/no-commit; plan end in `--auto-commit` |
+| Plan end | After the final verify | same ledger | Once, all modes |
+| Mini-plan | At its plan end, after its verify | its own `05-findings.md` | At that point |
+| Trivial task | At task end, after the verify | session-only | Immediately, one line |
+
+The `05-findings.md` ledger gains the `## Issue candidates` and `## Issue candidate drafts` sections,
+created lazily on the first candidate. A security candidate has no ledger row; the committed ledger
+carries only the placeholder `1 security finding held privately`. A `TODO` or `FIXME` filed this way
+is rewritten in a follow-up commit under the active commit mode, using the exact `issue ref` form.
+The phase-end batch report, the plan-end summary, and the session summary add the fixed `Issues:`
+line from the protocol. Batch timing per mode is in [commit-modes.md](commit-modes.md); the phase
+order is in [execution-protocol.md](execution-protocol.md).
 
 ## Resolve the plan path first (layout-aware)
 

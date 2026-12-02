@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-02 02:10
-> **Progress**: 7/27 tasks (26%)
+> **Last Updated**: 2026-12-02 02:32
+> **Progress**: 11/27 tasks (41%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -83,7 +83,7 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 
 ## Phase 2: Exec-plan integration
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill before the phase's first task)_
+> **Phase baseline tree**: `c167b71dd9e0717cdc9572a5fcc6bfec69c3229b`
 > **Expected modifications**: `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `scripts/issue-capture-content.spec.test.mjs`, `scripts/issue-capture-content.impl.test.mjs`, `.opencode/skills/**` (installer refresh), `codeops/file-size-decisions.md`, `plans/issue-capture/**`
 > **Scope mode**: strict
 > **Reasoning**: medium — the capture points, ledger, and commit-mode timing on finished protocols
@@ -93,16 +93,16 @@ the initial plan; `codeops_plan.py mark` refreshes the Progress header.
 **Reference**: 07 ST-13, ST-14 · 03-02
 **Objective**: Pin the capture points and the batch timing.
 
-- [ ] 2.1.1 [spec-author] Append ST-13 and ST-14 to `scripts/issue-capture-content.spec.test.mjs`
-- [ ] 2.1.2 Red phase: confirm the new cases fail
+- [x] 2.1.1 [spec-author] Append ST-13 and ST-14 to `scripts/issue-capture-content.spec.test.mjs` ✅ (completed: 2026-12-02 02:31; ST-13/14 appended (6 cases))
+- [x] 2.1.2 Red phase: confirm the new cases fail ✅ (completed: 2026-12-02 02:31; red: 6 new cases fail; 42 existing pass)
 
 ### Step 2.2: Implementation
 
 **Reference**: 03-02 · AR #2, #12, #13, #14, #18
 **Objective**: Capture points, ledger sections, TODO rewrite, summaries, and mode timing.
 
-- [ ] 2.2.1 Edit the exec-plan skills — `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`; refresh `.opencode/` only through the installer (03-02)
-- [ ] 2.2.2 Green phase: ST-13 and ST-14 pass
+- [x] 2.2.1 Edit the exec-plan skills — `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`; refresh `.opencode/` only through the installer (03-02) ✅ (completed: 2026-12-02 02:32; 3 exec-plan skill sources + installer refresh)
+- [x] 2.2.2 Green phase: ST-13 and ST-14 pass ✅ (completed: 2026-12-02 02:32; green: ST-13/14 pass; spec 48/48)
 
 ### Step 2.3: Implementation tests and hardening
 

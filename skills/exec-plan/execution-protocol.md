@@ -163,11 +163,14 @@ complete. For each task, in order:
    measured.
 7. **Post-phase quality step (after each phase, profile-gated):** when the phase's last task has
    verified, run the quality step below before anything else starts.
-8. **Techdocs check (after each phase):** if techdocs exist and the just-completed phase
+8. **Issue capture (after the quality step, before techdocs):** when the phase's last task has
+   verified and the quality step has finished, show the issue batch (see §Issue capture points).
+   The batch never blocks execution.
+9. **Techdocs check (after each phase):** if techdocs exist and the just-completed phase
    introduced architectural changes (new components, data entities, API endpoints, integrations,
    or infrastructure), perform an incremental techdocs update via the techdocs skill.
-9. Continue until all tasks are complete. OpenCode auto-compacts context, so there is no
-   manual context-threshold handling — just keep going.
+10. Continue until all tasks are complete. OpenCode auto-compacts context, so there is no
+    manual context-threshold handling — just keep going.
 
 ### Phase-end file-size check
 
@@ -289,6 +292,43 @@ whole-task diff. Activation rules, packets, supersession, and caps are defined i
 
 A dispatch that fails or dies mid-loop is reported — the phase completes UNreviewed only on the
 user's explicit say-so.
+
+### Issue capture points (every commit mode)
+
+Capture is opt-in and shared; the rules live in `_shared/issue-capture.md`. Before a capture point,
+read the config with
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_config.py" read --root .` and require
+`repo.enabled` to be `true`. When the section is absent, show the one-line hint once; when it exists
+with `enabled: false`, stay silent. In both off cases, the skill writes no candidate section and
+makes no `codeops_repo.py` call. Automatic `issue create` and `issue comment` calls pass `--capture`;
+an explicit `issues create` request is exempt.
+
+- **Phase end:** after the quality step and any file-size split decision, before techdocs. In
+  ask-commit and no-commit mode, show the batch. In `--auto-commit`, do not prompt at a phase end:
+  candidates wait for the single plan-end batch.
+- **Plan end:** after the final verify, show one batch in every mode. In `--auto-commit`, all task
+  commits are already done and there is **no end-of-plan commit**; a TODO rewrite is a separate
+  follow-up commit.
+- **Mini-plan:** at its plan end, after its verify.
+- **Trivial task:** at task end, after the verify, show an immediate one-line batch.
+
+The plan ledger is `plans/<plan>/05-findings.md`, or
+`codeops/features/<f>/plans/<plan>/05-findings.md` in nested layout. It gains the
+`## Issue candidates` table and the `## Issue candidate drafts` section, created lazily. A security
+candidate has **no ledger row**; the committed ledger carries only the placeholder
+`1 security finding held privately`. The candidate states are `pending`, `approved`, `created #n`,
+`commented #n`, `declined`, `deferred`, `skipped`, and `failed`; `created #match` is the documented
+result variant.
+
+The batch report, the plan-end summary, and the session summary use the protocol's fixed line:
+
+```text
+Issues: created #12, #15; commented #9; skipped 2; previously declined #7; held privately 1; failed 0; deferred 0
+```
+
+An accepted fix that rewrites a `TODO`/`FIXME` uses the exact `issue ref` form and lands as a
+follow-up commit under the active mode. Capture failures follow the protocol's error table; a
+rate-limit stop leaves the remaining candidates pending and never blocks the phase.
 
 ### Outcome evidence (opt-in)
 
@@ -595,6 +635,7 @@ the tool never blocks, delays, or changes any step.
 **Verification:** [Status — e.g., "All tests passing", "Build successful"]
 **Commit Mode:** [ask-commit | no-commit | auto-commit]
 **Commit:** [hash] / "Committed successfully" / "Uncommitted — user deferred" / "No-commit mode"
+Issues: [the protocol's fixed summary line]
 
 **To Continue:**
 Run `/exec-plan [feature-name]` again in a new session.
