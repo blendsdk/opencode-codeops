@@ -447,6 +447,39 @@ describe("pipelines, required checks, caps, and logs", () => {
     assert.deepEqual(readdirSync(scratch), [])
   })
 
+  it("should read a log that gh refuses for escape sequences and strip them", () => {
+    const fixture = forkFixture()
+    const scratch = tempDir("codeops-repo-escape-")
+    const logs = "api:GET /repos/me/fork/actions/jobs/1/logs"
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: pipelineGh({
+        "api:GET /repos/me/fork/actions/runs/59/jobs": {
+          json: { total_count: 1, jobs: [jobFixture({ id: 1, name: "job" })] },
+        },
+        [logs]: [
+          {
+            stderr:
+              "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway\n",
+            exit: 1,
+          },
+          { stdout: "\u001b[36;1mstep\u001b[0m\nError: boom\n" },
+        ],
+      }),
+    })
+    const result = run(fixture, bin, ["pipeline", "logs", "59", "--failed", "--lines", "80"], {
+      env: { CODEOPS_TMPDIR: scratch },
+    })
+    assert.equal(result.status, 0, result.stdout)
+    const lines = result.json().result.jobs[0].lines
+    assert.ok(lines.includes("Error: boom"), String(lines))
+    assert.ok(!lines.join("\n").includes("\u001b"))
+    const reads = bin.ghLog().filter((entry) => entry.key === logs)
+    assert.equal(reads.length, 2)
+    assert.ok(!reads[0].argv.includes("--allow-escape-sequences"))
+    assert.ok(reads[1].argv.includes("--allow-escape-sequences"))
+  })
+
   it("should aggregate a required failure even when the display cap is full", () => {
     const fixture = forkFixture()
     const rule = {

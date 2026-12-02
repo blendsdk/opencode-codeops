@@ -704,12 +704,25 @@ class Runner:
             raise RepoError("cli-error", f"malformed provider response: {error}")
 
     def api_raw(self, path: str) -> bytes:
-        """Fetch one allowlisted GET path as raw bytes, for log downloads."""
+        """Fetch one allowlisted GET path as raw bytes, for log downloads.
+
+        Newer `gh` builds refuse to print a response that contains terminal
+        escape sequences, which CI logs routinely do. The caller strips every
+        escape sequence before the text is used, so the read opts in only when
+        the CLI asks for it; an older CLI without the flag is never sent it.
+        """
         self._check_allowlist("GET", path)
         command = ["gh", "api", path, "--method", "GET"]
         if self.context and self.context.host:
             command.extend(["--hostname", self.context.host])
-        completed = self._run(command, mutation=False, binary=True)
+        try:
+            completed = self._run(command, mutation=False, binary=True)
+        except RepoError as error:
+            if "--allow-escape-sequences" not in error.message:
+                raise
+            completed = self._run(
+                [*command, "--allow-escape-sequences"], mutation=False, binary=True
+            )
         return completed.stdout or b""
 
     def _gh_command(self, args: List[str]) -> List[str]:
