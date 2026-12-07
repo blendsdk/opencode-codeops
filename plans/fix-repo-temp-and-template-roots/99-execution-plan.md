@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 16:59
-> **Progress**: 12/20 tasks (60%)
+> **Last Updated**: 2026-12-07 17:36
+> **Progress**: 14/21 tasks (67%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -10,10 +10,10 @@
 | Phase | Title | Tasks | Dependency |
 |---|---|---|---|
 | 1 | Correct installer template provenance | 6 | None |
-| 2 | Deliver the coordinated repository-scratch contract | 7 | Phase 1, including required specialist review |
+| 2 | Deliver the coordinated repository-scratch contract | 8 | Phase 1, including required specialist review |
 | 3 | Enable automatic effort by default and prove acceptance | 7 | Phase 2 |
 
-**Total: 20 tasks across 3 implementation phases and 9 ordered sessions.**
+**Total: 21 tasks across 3 implementation phases and 9 ordered sessions.**
 No implementation task is complete merely because this plan exists.
 
 > **EXECUTION RULE — every executing agent**
@@ -156,7 +156,8 @@ the entire phase before its full gate and review.
 ### Session 2.3 — Implementation tests and phase gate
 
 - [x] 2.3.1 Add bounded failure/interleaving coverage using existing patterns — `plugin/repository-effort.impl.test.mjs`, `scripts/effort.impl.test.mjs`, `bin/tmp-hygiene.impl.test.mjs`; 03-01/02. ✅ (completed: 2026-12-07 16:59; 15 hardening probes pass; schema/status errors fixed; npm run verify passed all 1603 tests, typecheck and version parity; no skips)
-- [ ] 2.3.2 Obtain security/concurrency review and required `agent-pipeline-reviewer` artifact review; remeasure touched files, check the test map and run the full phase gate — record actual scope and limitations in execution findings.
+- [x] 2.3.3 Resolve file-size verdict for `bin/lib/reasoning-effort.mjs` — explicit user decision required; no trace extraction authorised. ✅ (completed: 2026-12-07 17:23; Explicit split decline recorded; keep-whole row current at 739 lines; no source or behavior change; previous full gate 1603 passed)
+- [x] 2.3.2 Obtain security/concurrency review and required `agent-pipeline-reviewer` artifact review; remeasure touched files, check the test map and run the full phase gate — record actual scope and limitations in execution findings. ✅ (completed: 2026-12-07 17:36; All four single re-reviews clear; clean checkout 56 pass; full gate 1607 pass, zero failures/skips; map and roadmap checks pass)
 
 **Declared specs:** `bin/repository-tmp.spec.test.mjs`,
 `tests/security/security.repository-scratch.spec.test.mjs`,

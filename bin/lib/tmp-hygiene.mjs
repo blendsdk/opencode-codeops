@@ -182,6 +182,12 @@ export function validateSessionTmpDir(runtimeID, context) {
   accessSync(binding.dir, constants.R_OK | constants.W_OK | constants.X_OK)
   assertUntracked(binding.root)
   if (!ignored(binding.root, binding.id)) unavailable("SCRATCH_NOT_IGNORED")
+  // Git queries are external calls: reject redirects or replacement that happened while they ran.
+  paths(runtimeID, context)
+  const current = safeEntry(binding.dir, true, true)
+  if (current.dev !== info.dev || current.ino !== info.ino) unavailable("REPLACED_RUNTIME")
+  assertIdentity(binding.dir, current)
+  accessSync(binding.dir, constants.R_OK | constants.W_OK | constants.X_OK)
   return binding.dir
 }
 

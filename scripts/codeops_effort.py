@@ -44,6 +44,8 @@ def git_query(directory: Path, args: list[str], output: bool = False) -> subproc
 
 def resolve_repository_root(raw_root: str) -> Path | None:
     """Independently verify the intended repository/worktree from the caller's root input."""
+    if not raw_root:
+        return None
     try:
         directory = Path(raw_root).resolve(strict=True)
         if not directory.is_dir():
@@ -72,8 +74,12 @@ def safe_entry(path: Path, directory: bool, required: bool = False) -> None:
         raise OSError("unsafe scratch path")
 
 
-def validate_directory(session_dir: Path, root: Path) -> None:
-    """Require safe, writable, untracked and effectively ignored existing runtime storage."""
+def directory_identity(session_dir: Path, root: Path, expected: tuple[int, int] | None = None) -> tuple[int, int]:
+    """Recheck lexical descendants and pin the runtime's device/inode before filesystem operations.
+
+    No Git process runs after these checks. A replacement must not become authority
+    for overwriting or cleaning files that belong to a different directory.
+    """
     tmp = root / "codeops" / "tmp"
     if session_dir.parent != tmp or not RUNTIME_PATTERN.fullmatch(session_dir.name):
         raise OSError("not a direct runtime child")
@@ -84,6 +90,16 @@ def validate_directory(session_dir: Path, root: Path) -> None:
         safe_entry(path, False)
     if not os.access(session_dir, os.R_OK | os.W_OK | os.X_OK):
         raise OSError("runtime storage is not usable")
+    info = session_dir.lstat()
+    identity = (info.st_dev, info.st_ino)
+    if expected is not None and identity != expected:
+        raise OSError("runtime storage was replaced")
+    return identity
+
+
+def validate_directory(session_dir: Path, root: Path, expected: tuple[int, int] | None = None) -> tuple[int, int]:
+    """Require safe, writable, untracked and ignored storage, unchanged across Git queries."""
+    identity = directory_identity(session_dir, root, expected)
     tracked = git_query(root, ["ls-files", "--error-unmatch", "--", "codeops/tmp"])
     if tracked.returncode != 1:
         raise OSError("scratch is tracked or its index cannot be validated")
@@ -93,6 +109,7 @@ def validate_directory(session_dir: Path, root: Path) -> None:
                  "codeops/tmp/.gitignore"):
         if git_query(root, ["check-ignore", "--quiet", "--no-index", "--", path]).returncode != 0:
             raise OSError("scratch is not effectively ignored")
+    return directory_identity(session_dir, root, identity)
 
 
 def resolve_session_dir(raw_dir: str, root: Path | None) -> Path | None:
@@ -134,11 +151,13 @@ def set_level(session_dir: Path, level: str, root: Path) -> int:
     """
     temporary_name = None
     descriptor = None
+    identity = None
     try:
-        validate_directory(session_dir, root)
+        identity = validate_directory(session_dir, root)
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f"{STATE_FILE_NAME}.", suffix=".tmp", dir=session_dir,
         )
+        directory_identity(session_dir, root, identity)
         handle = os.fdopen(descriptor, "w", encoding="utf-8")
         descriptor = None  # The file object now owns descriptor cleanup.
         with handle:
@@ -147,7 +166,7 @@ def set_level(session_dir: Path, level: str, root: Path) -> int:
                 "setAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }, handle, separators=(",", ":"), sort_keys=True)
             handle.write("\n")
-        validate_directory(session_dir, root)
+        validate_directory(session_dir, root, identity)
         os.replace(temporary_name, state_path(session_dir))
         temporary_name = None
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -161,7 +180,7 @@ def set_level(session_dir: Path, level: str, root: Path) -> int:
                 pass
         if temporary_name is not None:
             try:
-                validate_directory(session_dir, root)
+                validate_directory(session_dir, root, identity)
                 os.unlink(temporary_name)
             except (OSError, RuntimeError, subprocess.SubprocessError):
                 print("Warning: could not clean an owned effort temporary file.", file=sys.stderr)
@@ -172,10 +191,12 @@ def set_level(session_dir: Path, level: str, root: Path) -> int:
 def clear_level(session_dir: Path, root: Path) -> int:
     """Clear only a safe state target; this shared clear does not provide session ownership."""
     try:
-        validate_directory(session_dir, root)
-        state_path(session_dir).unlink()
-    except FileNotFoundError:
-        pass
+        identity = validate_directory(session_dir, root)
+        try:
+            state_path(session_dir).unlink()
+        except FileNotFoundError:
+            # Missing state is success only if its containing runtime still exists safely.
+            directory_identity(session_dir, root, identity)
     except (OSError, RuntimeError, subprocess.SubprocessError):
         print("Error: could not clear the reasoning-effort request.", file=sys.stderr)
         return 2

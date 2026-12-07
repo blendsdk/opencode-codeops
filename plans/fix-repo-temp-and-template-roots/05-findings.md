@@ -120,7 +120,55 @@ user's unchanged decline reason.
 | Implementation hardening | New Python/plugin probes plus migrated temp-helper identity probes cover cleanup failure, clear failure, JSON schema typing, permissions changing before status, private files, same-root setup isolation and replaced-runtime refusal |
 | Hardening fixes | Observed red before correcting Python's boolean/numeric-schema equality and returning exit 2 when storage becomes unusable before status reads. No specification expectation changed |
 | Hardening green | All 15 focused implementation tests passed, zero skipped. Full `npm run verify`: type-check, all 1,603 tests, zero failures/skips and version parity 4.0.1 passed. Documentation self-check clean; independent phase review remains |
-| Deferred | All new Phase 2 red/green evidence, coordinated implementation, required reviews and Phase 3 real-host acceptance |
+| Hardening checkpoint | `1280555` committed and pushed |
+
+## Phase 2 file-size gate
+
+| File | Lines | Independent verdict | Action |
+|---|---:|---|---|
+| `plugin/repository-effort.spec.test.mjs` | 384 | keep-whole: shared private real Git/Python/host fixtures and cleanup | Helper-recorded keep-whole |
+| `scripts/effort.spec.test.mjs` | 360 | keep-whole: one CLI contract with shared fixtures and cleanup | Helper-recorded keep-whole |
+| `bin/reasoning-effort.spec.test.mjs` | 452 | split: pure/provider/storage sections have independent histories and private storage fixtures need not be shared | Immutable specification; no split or registry change during this plan. Offer follow-up at plan end |
+| `scripts/hygiene-content.spec.test.mjs` | 348 | split: root-example assertions have a small independent seam | Immutable specification; no split or registry change during this plan. Offer follow-up at plan end |
+| `bin/lib/reasoning-effort.mjs` | 739 | split: trace transport at lines 223–275 is independently changeable | User agreed with the recommendation to keep whole for this bounded fix; no source extraction |
+
+The source split preview is `bin/lib/reasoning-effort-trace.mjs` containing
+`isEffortTraceEnabled`, `sessionEffortTracePath` and `appendEffortTrace`, with explicit re-exports
+from the original module to preserve every public import. No shared private state needs moving;
+state reading and provider resolution remain in the original file. This is a proposed
+behavior-neutral refactor, not authorised implementation. The planning baseline excluded
+file-size-driven restructuring; keeping the file whole for this bounded change is also viable.
+All five judges supplied concern ranges, change/reuse evidence, split cost, nesting/function
+complexity and history. No paths were skipped. The user replied “I agree. proceed until all tasks
+are done” to the explicit keep-whole recommendation, declining the trace extraction for this plan.
+Independent quality reviews and Phase 3 real-host acceptance remain pending.
+
+## Phase 2 review decisions
+
+| Finding | Severity | Decision |
+|---|---|---|
+| RV2-001 / SR2-001 | MAJOR | Both reviewers reproduced the parity oracle's dependency on ignored local installation state. AR-15 selects a canonical owned fixture, preserving all byte assertions and checking present local copies. Fix and single re-review pending. |
+| SA2-001 | MINOR | Empty Python `--root ""` implicitly selected CWD. Added all-command unchanged-state regression, observed red (clear deleted fixture state), then rejected empty input before path conversion. No contract change. |
+| CA2-001 | MAJOR | Runtime redirect during final Git check created an outside trace file. Red reproduced; final descendant/identity checks now reject before open. |
+| CA2-002 | MAJOR | Python replaced foreign regular-directory state after allocation-time replacement. Red reproduced; command identity is now checked after allocation, before replacement and during cleanup. AR-16 records bounded mechanism. |
+| CA2-003 | MINOR | Missing runtime was mistaken for absent state during clear. Red reproduced; directory validation now remains outside the absent-state handler. |
+
+Review-fix targeted gate: 136 tests passed, zero failed/skipped. Includes all declared core,
+security, binding, Python and hygiene specifications plus helper/Python hardening.
+
+## Phase 2 final gate
+
+| Check | Result |
+|---|---|
+| Correctness and required specialist single re-reviews | RV2-001 / SR2-001 resolved; no findings |
+| Security single re-review | SA2-001 and replacement fixes clear; 16 targeted tests passed |
+| Concurrency single re-review | CA2-001/002/003 resolved; three bounded attack regressions passed |
+| Clean checkout | Owned copy of tracked current files, without ignored catalog installation: all 56 hygiene tests passed |
+| Full gate | `npm run verify`: type-check, 1,607 tests passed, zero failed/skipped, version parity 4.0.1 |
+| Size | Existing keep-whole decisions retained; hygiene fixture correction adds no concern beyond the recorded immutable-spec follow-up. No skipped paths |
+| Independence | Fresh review contexts, inherited model/effort; uniform-effort, no verified diversity claim |
+| Architecture | No new module or service; bounded identity checks in existing helpers. No techdocs exist |
+| Remaining evidence | Phase 3 policy and real-host/installed-package acceptance are not yet verified |
 
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green

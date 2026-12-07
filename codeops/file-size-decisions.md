@@ -6,6 +6,8 @@
 | Path | Verdict | Reason | Lines | Date |
 |------|---------|--------|-------|------|
 | bin/install-skills.spec.test.mjs | keep-whole | One installer-contract oracle; every group shares the temp-dir lifecycle and helpers, so a split would export test internals. | 322 | 2026-12-02 |
+| bin/lib/reasoning-effort.mjs | keep-whole | Split declined by user: Keep the existing effort helper whole for this bounded root fix; preserve its public API without a new trace module. | 739 | 2026-12-07 |
+| plugin/repository-effort.spec.test.mjs | keep-whole | One repository-binding oracle shares private Git/Python/host fixtures and cleanup; splitting would export test scaffolding or duplicate it without separating an independent concern. | 384 | 2026-12-07 |
 | scripts/codeops_config.impl.test.mjs | keep-whole | One helper's implementation coverage; the four suites share one fixture registry and cleanup; 5 lines over the signal is not a seam. | 305 | 2026-12-01 |
 | scripts/codeops_config.py | keep-whole | One CLI contract with one JSON envelope and one error type; the consent seam would export four internals for 126 lines and make the write flow span files. | 765 | 2026-12-01 |
 | scripts/codeops_config.spec.test.mjs | keep-whole | One oracle for one helper; every case shares the same 276-line fixture harness; a split would export private fixtures and make every case cross-file. | 749 | 2026-12-01 |
@@ -21,6 +23,7 @@
 | scripts/codeops_repo_overview.spec.test.mjs | keep-whole | One issue-list projection oracle; splitting would duplicate the fake-CLI fixture harness and divide a single immutable contract. | 329 | 2026-12-02 |
 | scripts/codeops_repo_pipelines.spec.test.mjs | keep-whole | One pipeline-command concern in one describe; no independent reuse; a further cut would duplicate the same harness imports and cross-cutting fixtures. | 583 | 2026-12-02 |
 | scripts/coverage-hunt-content.spec.test.mjs | keep-whole | One oracle for one shared protocol; every describe reads the same document through shared section helpers; a split would duplicate them | 414 | 2026-12-02 |
+| scripts/effort.spec.test.mjs | keep-whole | One real-CLI contract with shared private fixtures and cleanup; splitting would add fixture exports or duplication without isolating an independently reused component. | 360 | 2026-12-07 |
 | scripts/install_agents.py | keep-whole | Split declined by user: Keep installer whole for the bounded provenance fix; no new brief module, compatibility wrappers or fixture changes. | 1477 | 2026-12-07 |
 | scripts/issue-capture-content.impl.test.mjs | keep-whole | One protocol concern inside the 200–500 aim band; the drift block shares private helpers, so a split would duplicate or export them. | 366 | 2026-12-02 |
 | scripts/issue-capture-content.spec.test.mjs | keep-whole | One oracle for one protocol contract; the integration groups guard the same phrases and change together. The only seam duplicates helpers and adds a third map registration. | 1041 | 2026-12-02 |

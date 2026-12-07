@@ -42,6 +42,49 @@ function probe(body) {
 }
 
 describe("effort helper failure boundaries", () => {
+  it("refuses a replaced regular runtime before overwriting or cleaning its foreign state", () => {
+    const result = probe(`
+state.write_text('{"schema":1,"reasoning":"low"}\\n', encoding="utf-8")
+retired = directory.with_name("retired")
+original = effort.tempfile.mkstemp
+def replace_then_allocate(*args, **kwargs):
+    directory.rename(retired)
+    directory.mkdir()
+    state.write_text("foreign state", encoding="utf-8")
+    return original(*args, **kwargs)
+with patch.object(effort.tempfile, "mkstemp", side_effect=replace_then_allocate), contextlib.redirect_stderr(io.StringIO()):
+    status = effort.set_level(directory, "high", root)
+print(json.dumps({"status": status, "foreign": state.read_text(),
+                  "original": (retired / state.name).read_text()}))
+`)
+    assert.deepEqual(result, { status: 2, foreign: "foreign state", original: '{"schema":1,"reasoning":"low"}\n' })
+  })
+
+  it("reports unavailable storage rather than a successful clear when the runtime vanished", () => {
+    const result = probe(`
+directory.rmdir()
+with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+    status = effort.clear_level(directory, root)
+print(json.dumps({"status": status, "claimed": "cleared" in output.getvalue()}))
+`)
+    assert.deepEqual(result, { status: 2, claimed: false })
+  })
+
+  it("rejects empty independent roots for every command without changing existing state", () => {
+    const result = probe(`
+state.write_text('{"schema":1,"reasoning":"low"}\\n', encoding="utf-8")
+before = state.read_bytes()
+statuses = []
+for command in ("set", "status", "clear"):
+    args = [sys.executable, effort.__file__, command, "--root", "", "--dir", str(directory)]
+    if command == "set":
+        args += ["--reasoning", "high"]
+    statuses.append(subprocess.run(args, cwd=root, env=env, capture_output=True).returncode)
+print(json.dumps({"statuses": statuses, "unchanged": state.read_bytes() == before}))
+`)
+    assert.deepEqual(result, { statuses: [2, 2, 2], unchanged: true })
+  })
+
   it("reports failed temporary cleanup without changing old state or leaving files outside its runtime", () => {
     const result = probe(`
 state.write_text('{"schema":1,"reasoning":"low"}\\n', encoding="utf-8")

@@ -15,6 +15,7 @@ import { after, describe, it } from "node:test"
 import {
   codeopsTmpRoot, ensureSessionTmpDir, sanitizeSessionId, sessionTmpDir, validateSessionTmpDir,
 } from "./lib/tmp-hygiene.mjs"
+import { fileURLToPath } from "node:url"
 
 /** Owned external fixture roots, never consumer repositories. */
 const created = []
@@ -32,6 +33,40 @@ function makeBase() {
 }
 
 describe("repository scratch readiness internals", () => {
+  it("rejects a runtime redirected during the final Git query before creating a trace target", () => {
+    const context = makeBase()
+    const outside = makeBase().repositoryRoot
+    const script = `
+      import assert from "node:assert/strict";
+      import child from "node:child_process";
+      import { syncBuiltinESMExports } from "node:module";
+      import { existsSync, renameSync, symlinkSync, readdirSync } from "node:fs";
+      import { ensureSessionTmpDir } from ${JSON.stringify(new URL("./lib/tmp-hygiene.mjs", import.meta.url).href)};
+      import { appendEffortTrace } from ${JSON.stringify(new URL("./lib/reasoning-effort.mjs", import.meta.url).href)};
+      const context = ${JSON.stringify(context)};
+      const outside = ${JSON.stringify(outside)};
+      const dir = ensureSessionTmpDir("runtime-race", context);
+      const original = child.spawnSync;
+      let checks = 0;
+      child.spawnSync = (...args) => {
+        const result = original(...args);
+        if (args[1][0] === "check-ignore" && args[1].at(-1) === "codeops/tmp/.gitignore" && ++checks === 3) {
+          renameSync(dir, dir + "-retired");
+          symlinkSync(outside, dir, "dir");
+        }
+        return result;
+      };
+      syncBuiltinESMExports();
+      assert.equal(appendEffortTrace("runtime-race", { mapping: "probe" }, context), false);
+      assert.equal(existsSync(outside + "/reasoning-effort-trace.jsonl"), false);
+      assert.deepEqual(readdirSync(outside).sort(), [".git"]);
+    `
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8", timeout: 15000, cwd: dirname(fileURLToPath(import.meta.url)),
+    })
+    assert.equal(result.status, 0, result.stderr)
+  })
+
   it("places paths in the explicit worktree without creating storage during computation", () => {
     const context = makeBase()
     assert.equal(codeopsTmpRoot(context), join(context.repositoryRoot, "codeops", "tmp"))

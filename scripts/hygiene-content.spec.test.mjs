@@ -13,7 +13,9 @@
  */
 
 import assert from "node:assert/strict"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -327,12 +329,23 @@ describe("hygiene in the agents", () => {
     }
   })
 
-  it("should keep all managed local catalog copies and the golden byte-identical to the package", () => {
+  it("should keep all managed local catalog copies and the golden byte-identical to the package", (t) => {
+    // A clean checkout has no local installation; generate one without changing developer state.
+    const project = mkdtempSync(join(process.env.CODEOPS_TMPDIR || tmpdir(), "hygiene-parity-"))
+    t.after(() => rmSync(project, { recursive: true, force: true }))
+    const generated = spawnSync("python3", [join(ROOT, "scripts/install_agents.py"), "--project", project], {
+      encoding: "utf8", timeout: 15000,
+    })
+    assert.equal(generated.status, 0, generated.stderr)
     for (const role of Object.keys(CATALOG_ROLES)) {
       const packaged = read(`agents/${role}.md`)
-      const local = read(`.opencode/agents/${role}.md`)
+      const local = readFileSync(join(project, ".opencode/agents", `${role}.md`), "utf8")
       assert.ok(packaged.startsWith("---\n"), `${role}: frontmatter must start at byte zero`)
       assert.equal(local, packaged, `${role}: the managed local catalog must match the package`)
+      const installed = join(ROOT, ".opencode/agents", `${role}.md`)
+      if (existsSync(installed)) {
+        assert.equal(readFileSync(installed, "utf8"), packaged, `${role}: existing local copy must match`)
+      }
     }
     assert.equal(read("scripts/fixtures/catalog-executor.golden.md"), read("agents/executor.md"))
   })

@@ -1,6 +1,6 @@
 # Ambiguity Register: repository-local scratch and installer template roots
 
-> **Status**: ✅ GATE PASSED — all 14 items resolved (AR-13/14 added during execution)
+> **Status**: ✅ GATE PASSED — all 16 items resolved (AR-13–16 added during execution)
 > **Implements**: gh:8, gh:5
 > **CodeOps Artifact Schema**: 1
 > **Last Updated**: 2026-12-07 15:26
@@ -32,6 +32,8 @@
 | AR-12 | Error behavior; provenance | Environment fallback only when the local `agent-templates` directory is absent. A present local source with required missing/unreadable/invalid templates fails before output writes. Validate only templates needed by the invocation; resolve a symlinked script to its actual package; never mix sources. | User selected “Only when absent (Recommended)”. | ✅ Resolved |
 | AR-13 | Technical (runtime); API names | Pin the bounded repository-helper signatures in 03-01 before independent Phase 2 test authoring. Root discovery returns the canonical worktree root or undefined; required-context path/provision/validation helpers reject invalid inputs with errors. | AI — delegated by the user's runtime `--auto-design`; full provenance below. | ✅ Resolved |
 | AR-14 | Scope (runtime); necessary test-gate correction | Add the new security specification to the existing `bin.runtime` group in `codeops/test-map/bin.json`; replace only the obsolete seven-day-sweep phrase in `scripts/issue-capture-content.spec.test.mjs` with owner-reviewed manual cleanup. No new group, harness, feature or skipped check. | User selected “Approve both (Recommended)” for these exact two paths. | ✅ Resolved |
+| AR-15 | Technical (runtime); parity fixture | Generate all catalog copies in an owned fixture before byte comparisons; also compare checkout-local copies when present. Preserve every package/template/golden assertion. | AI — delegated testing strategy; independent correctness and specialist reviews agree on the clean-checkout defect. | ✅ Resolved |
+| AR-16 | Technical (runtime); detectable replacement | Recheck descendant safety and directory device/inode after Git calls; pin Python command identity before allocation, replacement and cleanup. Keep missing-runtime errors distinct from absent state. | AI — delegated security/concurrency mechanism within the existing helpers; auditor supplied concrete bounded reproductions. | ✅ Resolved |
 
 ## Coverage Map
 
@@ -48,6 +50,45 @@
 **Source note:** C1 CV-001/002/003 → AR-7/8/10; C2 CV-01/02/03 → AR-1/2/8/10; C3 CV-01/02/03 → AR-1/8/10; C4 CV-001/002 → AR-2/7/11. Source-validity decisions also incorporate the installer specialist's review.
 
 ## Resolution notes
+
+### AR-16: bounded replacement refusal (runtime)
+
+- **Authority:** AI — delegated by `--auto-design`, policy 1, root
+  `exec-plan-ses_daf63a950ffeVBhrnav665m7Ij`.
+- **Eligibility / objective:** implement the approved detectable-replacement safety policy in
+  existing helpers, without changing retention, shared-state ownership or public compatibility.
+- **Decision / evidence:** concurrency review reproduced an outside trace-file creation during
+  the last Git check, foreign regular-directory state replacement, and false clear success.
+  Add final path/identity rechecks in Node and an internal Python directory-identity helper;
+  retain the command identity through allocation, replace and temporary cleanup.
+- **Rejected alternatives:** locks, descriptor-relative cross-platform infrastructure and an
+  ownership service exceed this bounded requirement; accepting the failures violates it.
+- **Strongest counterargument:** path checks cannot provide full same-user adversarial race
+  immunity. No such privilege boundary is promised. These fixes reject the observed detectable
+  interleavings before state overwrite or outside trace creation.
+- **Confidence:** High for the bounded cases. **Hardening:** independent concurrency audit
+  supplied the attacks; red regression probes reproduced them; single fix re-review required.
+- **Reopen triggers:** any observed replacement remains accepted, foreign state changes, or
+  cleanup targets a replacement directory.
+
+### AR-15: self-contained parity fixture (runtime)
+
+- **Authority:** AI — delegated by `--auto-design`, policy 1, root
+  `exec-plan-ses_daf63a950ffeVBhrnav665m7Ij`.
+- **Eligibility / objective:** testing strategy within the existing parity specification;
+  no product behavior, assertion, modification-set or support-surface expansion.
+- **Decision / evidence:** `scripts/hygiene-content.spec.test.mjs:333` requires ignored local
+  catalog files absent from clean checkouts. Both independent reviewers reproduced ENOENT.
+  Generate fixture copies with the existing canonical generator and compare all roles;
+  compare existing local copies as an additional developer-state check.
+- **Rejected alternatives:** committing ignored developer installation state changes ownership;
+  skipping parity loses the oracle; changing CI to provision developer files adds an unnecessary
+  prerequisite. No executable harness is needed.
+- **Strongest counterargument:** fixture generation does not inspect absent local files.
+  Absence is valid; the contract requires parity only for existing managed local copies.
+- **Confidence:** High. **Hardening:** independent correctness and required specialist agree.
+- **Reopen triggers:** generator output differs, existing local drift is missed, or clean-checkout
+  parity still fails. Preserve all byte comparisons and test both checkout states.
 
 ### Independent challenge: shared effort
 
