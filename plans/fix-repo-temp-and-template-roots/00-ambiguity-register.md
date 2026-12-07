@@ -1,6 +1,6 @@
 # Ambiguity Register: repository-local scratch and installer template roots
 
-> **Status**: ✅ GATE PASSED — all 16 items resolved (AR-13–16 added during execution)
+> **Status**: ✅ GATE PASSED — all 17 items resolved (AR-13–17 added during execution)
 > **Implements**: gh:8, gh:5
 > **CodeOps Artifact Schema**: 1
 > **Last Updated**: 2026-12-07 15:26
@@ -34,6 +34,7 @@
 | AR-14 | Scope (runtime); necessary test-gate correction | Add the new security specification to the existing `bin.runtime` group in `codeops/test-map/bin.json`; replace only the obsolete seven-day-sweep phrase in `scripts/issue-capture-content.spec.test.mjs` with owner-reviewed manual cleanup. No new group, harness, feature or skipped check. | User selected “Approve both (Recommended)” for these exact two paths. | ✅ Resolved |
 | AR-15 | Technical (runtime); parity fixture | Generate all catalog copies in an owned fixture before byte comparisons; also compare checkout-local copies when present. Preserve every package/template/golden assertion. | AI — delegated testing strategy; independent correctness and specialist reviews agree on the clean-checkout defect. | ✅ Resolved |
 | AR-16 | Technical (runtime); detectable replacement | Recheck descendant safety and directory device/inode after Git calls; pin Python command identity before allocation, replacement and cleanup. Keep missing-runtime errors distinct from absent state. | AI — delegated security/concurrency mechanism within the existing helpers; auditor supplied concrete bounded reproductions. | ✅ Resolved |
+| AR-17 | Technical (runtime); skewed instruction resources | Pin required root/dir arguments and rejection behavior directly in all seven new option blocks; mismatched shared resources must not override them. No compatibility retry or shim. | AI — delegated instruction mechanism implementing the already-approved mismatch contract. | ✅ Resolved |
 
 ## Coverage Map
 
@@ -50,6 +51,25 @@
 **Source note:** C1 CV-001/002/003 → AR-7/8/10; C2 CV-01/02/03 → AR-1/2/8/10; C3 CV-01/02/03 → AR-1/8/10; C4 CV-001/002 → AR-2/7/11. Source-validity decisions also incorporate the installer specialist's review.
 
 ## Resolution notes
+
+### AR-17: explicit argument authority in new skill blocks (runtime)
+
+- **Authority:** AI — delegated by `--auto-design`, policy 1, root
+  `exec-plan-ses_daf63a950ffeVBhrnav665m7Ij`.
+- **Eligibility / objective:** bounded instruction correction within the seven named blocks;
+  enforce existing required arguments and advise-only rejection, not mixed-version support.
+- **Decision / evidence:** actual old-plugin/new-skill option smoke followed the old package's
+  shared command example and adapted to omit root; new-plugin/old-skill did the reverse.
+  Direct incompatible helper calls correctly rejected with exit 2, but new skill prose lacked
+  an explicit local argument rule. Add that rule and prohibit adaptation.
+- **Rejected alternatives:** compatibility retries/shims violate the approved contract;
+  changing old packages is not authorised; a new resource resolver or execution harness is
+  unnecessary. The existing relative contract link remains.
+- **Strongest counterargument:** instruction contracts cannot guarantee all model behavior.
+  Keep that limitation honest and repeat the actual smoke rather than infer success from tests.
+- **Confidence:** High for the bounded correction. **Hardening:** red content regression before
+  edit; independent fix review and actual installed-package smoke required.
+- **Reopen triggers:** a new-skill smoke still adapts arguments or falsely claims activation.
 
 ### AR-16: bounded replacement refusal (runtime)
 

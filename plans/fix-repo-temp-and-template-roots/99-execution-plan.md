@@ -1,7 +1,7 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 18:08
+> **Last Updated**: 2026-12-07 18:31
 > **Progress**: 19/21 tasks (90%)
 > **CodeOps Artifact Schema**: 1
 
@@ -207,7 +207,7 @@ Phase 1's provenance behavior remains a mandatory regression gate for issue gh:5
 ### Session 3.3 — Implementation tests, full gate and acceptance
 
 - [x] 3.3.1 Add focused content/lifecycle hardening without a Markdown-execution harness — `scripts/automatic-effort-defaults.impl.test.mjs`; 03-02, ST-21–26/27b. ✅ (completed: 2026-12-07 18:01; Five hardening cases and full verify1668 pass; transient unchanged adapter retry isolated and full gate repeated; typecheck/version4.0.1)
-- [x] 3.3.2 Review the final change, remeasure touched files, check the map and run full verification with every feature specification included — `npm run verify`; ST-1–26/27a/27b/28 and automated legacy-state checks from ST-30; live evidence remains 3.3.3. ✅ (completed: 2026-12-07 18:08; Independent final review no findings; post-review full gate1668 pass; typecheck/version4.0.1; map and phase-size checks clean)
+- [x] 3.3.2 Review the final change, remeasure touched files, check the map and run full verification with every feature specification included — `npm run verify`; ST-1–26/27a/27b/28 and automated legacy-state checks from ST-30; live evidence remains 3.3.3. ✅ (completed: 2026-12-07 18:31; Live-discovered AR17 fix: single re-review clear; full gate1669 pass; typecheck/version4.0.1; map and size checks clean)
 - [ ] 3.3.3 Perform isolated installed-package and real-host multi-repository/worktree acceptance; record actual applied-effort evidence and blockers — ST-29/30, 07 acceptance smoke.
 - [ ] 3.3.4 Record acceptance/cleanup evidence and release compatibility handoff in execution findings; leave issue closing, commits and publication to separately authorised workflows.
 

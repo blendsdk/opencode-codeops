@@ -30,6 +30,9 @@ Suppress automatic child dispatch markers; preserve independently explicit marke
 Its notice must state that shared concurrent state can still influence effective effort.
 Track successful activation in a local invocation record. Clear at completion only if this run
 successfully set state; an opted-out run must not clear.
+Every set, status and clear helper call requires both `--root "$REPO_ROOT"` and `--dir "$CODEOPS_TMPDIR"`.
+Do not adapt the command to an older helper or let mismatched shared resources override this block.
+If the required form is rejected, continue advise-only without activation or completion clear.
 Announce `Automatic effort requested: <level>`; report recording separately, not as application.
 Use plugin capability evidence for applied mapping; without that evidence, application is unknown.
 If scratch or the helper fails, announce automatic effort unavailable and continue advise-only,

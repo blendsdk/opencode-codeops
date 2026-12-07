@@ -61,6 +61,14 @@ describe("automatic effort editorial hardening", () => {
     }
   })
 
+  it("pins required helper arguments in each skill even when shared package resources are older", () => {
+    for (const skill of [...HIGH_SKILLS, "preflight", "exec-plan"]) {
+      const content = policy(skill)
+      assert.match(content, /Every set, status and clear helper call requires both `--root "\$REPO_ROOT"` and `--dir "\$CODEOPS_TMPDIR"`/)
+      assert.match(content, /Do not adapt the command to an older helper/)
+    }
+  })
+
   it("keeps opt-out contribution suppression and routing preservation together in each packet owner", () => {
     for (const path of ["_shared/quality-profile.md", "_shared/coverage-hunt.md",
       "skills/exec-plan/execution-protocol.md"]) {

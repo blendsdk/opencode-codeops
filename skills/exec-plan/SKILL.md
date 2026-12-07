@@ -46,6 +46,9 @@ Suppress automatic child dispatch markers; preserve independently explicit marke
 Its notice must state that shared concurrent state can still influence effective effort.
 Track successful activation in a local invocation record. Clear at completion only if this run
 successfully set state; an opted-out run must not clear.
+Every set, status and clear helper call requires both `--root "$REPO_ROOT"` and `--dir "$CODEOPS_TMPDIR"`.
+Do not adapt the command to an older helper or let mismatched shared resources override this block.
+If the required form is rejected, continue advise-only without activation or completion clear.
 In default/bare phase-following mode, for a phase without a suggestion, clear this run's preceding
 contribution if successfully set, then inherit; do not invent a level. The forced whole-run
 `--auto-effort=<level>` takes precedence: retain it in no-suggestion phases and automatically

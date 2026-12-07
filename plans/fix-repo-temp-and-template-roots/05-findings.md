@@ -206,6 +206,50 @@ passed in the reviewer context. Repeated post-review `npm run verify`: 1,668 pas
 failed/skipped, type-check and version parity 4.0.1. No source changes followed the green gate.
 Uniform-effort independence; actual live acceptance is recorded separately.
 
+## Live acceptance correction
+
+Direct mismatched helper calls correctly returned exit 2 and preserved fixture state in both
+directions. Initial model-driven option smokes instead followed the shared contract from the
+running package and adapted arguments, activating and clearing owned fixture state. Those
+initial runs are not counted as the required new-skill advise-only acceptance.
+AR-17 pins the existing root/dir contract directly in all seven new option blocks. No compatibility
+shim, new resolver or old-package fix is added. A new implementation content regression ran red
+before the instruction edit. Task 3.3.2 is reopened for the fix review/full gate.
+
+Correction gate: the single fix review reports no findings (62 independent targeted cases).
+Parent focused run: 118 passed. Post-fix `npm run verify`: type-check, all 1,669 tests passed,
+zero failed/skipped, version parity 4.0.1. No executable parsing or compatibility shim added.
+
+## Installed-package and actual-host acceptance
+
+| Case | Actual evidence |
+|---|---|
+| Package | `npm pack --ignore-scripts` from checkout, then `npm install` tarball into an owned fixture; no workspace link. Repacked/reinstalled after AR-17 |
+| Host | Actual OpenCode 2.4.5, isolated config directory, one private server for the nested repository, second repository and linked worktree. No user-global config edits |
+| Resource provenance | Shell exports the actual npm-installed package root. Installed generator ignores a conflicting older `CODEOPS_PLUGIN_ROOT`, selects its own templates, produces byte-identical executor output and preserves source bytes |
+| Nested location | Owning `repo-a/codeops/tmp/runtime-60d560c9-3cb0-4909-9be6-9103cae83c47`; real Python set high → actual host request trace: source=session, requested high, applied high, mapping=exact |
+| Other repository | Separate `repo-b/codeops/tmp/runtime-d1ac94ea-b153-47af-a3d5-f800736fac50`; real request low→low, exact, applied=true |
+| Linked worktree | Separate `linked/codeops/tmp/runtime-18de0ce4-edaf-4629-96cb-a1aa148df5b7`; real request medium→medium, exact, applied=true; `.git` is a linked-worktree metadata file |
+| Model evidence | Enabled free `opencode/seaglass-alpha-free` model exposed minimal/low/medium/high/xhigh/max. Real requests succeeded; content-free plugin traces record actual option application. No claim is based solely on helper success or model self-report |
+| Git hygiene | Each runtime, state and trace target passes real `git check-ignore`; non-temp `codeops/trackable.md` remains trackable |
+| Unload | Evicted all three actual host locations; runtime directories and every pre-existing file remained byte-identical |
+| Default skill | Actual installed `upgrade-plan` option block with no flag requests/records high. Direct-export repeat (no reconstructed binding) makes separate set/status/clear tool calls: real request traces high→high, exact; completion removes state |
+| Forced skill | Actual installed option block with `--auto-effort=low`: records low, real requests trace low→low, exact; completion clears successfully |
+| Opt-out skill | Actual `--no-auto-effort` block calls no set/clear; seeded shared high bytes unchanged. Real requests still see shared high, demonstrating the accepted contribution-only limitation; notice explicitly reports concurrent influence |
+| Unavailable scratch | Made a ready runtime read-only while old high state stayed readable. Actual shell export becomes unset, rooted CLI exits 2, ordinary model request completes, old bytes survive and automatic trace is suppressed. No alternate root |
+| Trace off | A second actual server with tracing unset runs coherent new-plugin set/status/model/clear; no trace file is created |
+| Old plugin/new skills | Old fixture package from baseline `1c514fde5c54ba4512af32a0630a16fd251c69d8`, version marker `4.0.1-fixture-old`; new skills 4.0.1. Real skew warning; required `--root` rejected with exit 2, unchanged state/index. Corrected actual new-skill run reports unavailable/advise-only, activation false, no completion clear; seeded legacy bytes unchanged |
+| New plugin/old skills | Actual new 4.0.1 plugin plus old fixture skills marker: real skew warning; old missing-root call rejected with exit 2 and unchanged state/index. Initial old-skill model adapted to the running new shared contract; recorded as observed old-side behavior, not supported compatibility |
+| Coherent upgrade | Switched the old-server fixture to matching new plugin/skills: exact repository-local binding, absent new state (no legacy import), successful set/status/real-model/clear, tracing off; seeded legacy bytes unchanged |
+| Coherent rollback | Restored matching old local plugin/skills; old helper set/status/clear works again. New runtime and seeded legacy bytes preserved; old side is not claimed to satisfy new safety contracts |
+| Coherent new restore | Restored new skills beside new plugin after mismatch: another real Python→host high→high exact applied trace and successful clear |
+
+These are bounded real skill-option smokes, not execution of whole requirements/migration
+workflows and not a Markdown execution harness. Default/bare no-suggestion and forced phase
+precedence remain content/specification evidence, not claimed as live multi-phase execution.
+Both direct mismatch roots started without an index and still have no index; no untracking or
+index write occurred. All seeded legacy state belongs to this acceptance fixture, not user data.
+
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green
 implementation gate. No tracker mutation is authorised. Repo integration is absent.
