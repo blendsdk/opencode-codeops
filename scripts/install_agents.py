@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 import unicodedata
 from pathlib import Path
@@ -414,16 +415,70 @@ def parse_brief(path: Path, role: str) -> dict:
 
 
 def find_plugin_root() -> Optional[Path]:
-    """Locate the opencode-codeops package root via CODEOPS_PLUGIN_ROOT or this script's location."""
-    env_root = os.environ.get("CODEOPS_PLUGIN_ROOT")
-    if env_root and (Path(env_root) / "agent-templates").is_dir():
-        return Path(env_root)
-    # Fallback: this script lives in <package root>/scripts/.
-    script_dir = Path(__file__).parent
-    candidate = script_dir.parent
-    if (candidate / "agent-templates").is_dir():
-        return candidate
-    return None
+    """Select and disclose one template package, preferring the real script.
+
+    Only an absent local entry permits environment fallback. Broken links and
+    unreadable local inputs must not silently borrow a different package.
+
+    Returns:
+        The canonical package root, or None when neither source exists.
+
+    Raises:
+        BriefError: If the selected template directory is unsafe or unreadable.
+    """
+    candidate = Path(__file__).resolve().parent.parent
+    source = "script package"
+    if not os.path.lexists(candidate / "agent-templates"):
+        env_root = os.environ.get("CODEOPS_PLUGIN_ROOT")
+        if not env_root:
+            return None
+        candidate = Path(env_root).resolve()
+        if not os.path.lexists(candidate / "agent-templates"):
+            return None
+        source = "environment fallback"
+    directory = candidate / "agent-templates"
+    # JSON escaping keeps even newline-bearing paths on one diagnostic line.
+    print(f"Agent templates: {json.dumps(str(directory))} ({source})", file=sys.stderr)
+    try:
+        resolved = directory.resolve(strict=True)
+        if candidate not in resolved.parents or not resolved.is_dir():
+            raise BriefError(f"invalid agent-templates directory: {directory!s}")
+        if not os.access(resolved, os.R_OK | os.X_OK):
+            raise BriefError(f"unreadable agent-templates directory: {directory!s}")
+    except (OSError, RuntimeError) as exc:
+        raise BriefError(f"cannot resolve agent-templates directory: {directory!s}: {exc}") from exc
+    return candidate
+
+
+def read_template(plugin_root: Path, template_name: str) -> str:
+    """Read one regular UTF-8 template without leaving the selected package.
+
+    Package-internal source links are allowed. Nonblocking open and descriptor
+    validation reject special files without waiting on a FIFO producer.
+
+    Args:
+        plugin_root: Selected canonical package root.
+        template_name: Template basename from the fixed role mappings.
+
+    Returns:
+        The complete template text, with the existing newline normalization.
+
+    Raises:
+        BriefError: If resolution, containment, file type or decoding fails.
+    """
+    path = plugin_root / "agent-templates" / f"{template_name}.md"
+    try:
+        resolved = path.resolve(strict=True)
+        if plugin_root not in resolved.parents:
+            raise BriefError(f"agent template escapes selected package: {path!s}")
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(resolved, flags)
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise BriefError(f"agent template is not a regular file: {path!s}")
+            return handle.read()
+    except (OSError, UnicodeDecodeError, RuntimeError) as exc:
+        raise BriefError(f"cannot read agent template {path!s}: {exc}") from exc
 
 
 def strip_frontmatter(content: str) -> str:
@@ -435,12 +490,27 @@ def strip_frontmatter(content: str) -> str:
     return content
 
 
-def load_template_body(plugin_root: Path, template_name: str) -> str:
-    """Load and return the body of an agent template (frontmatter stripped)."""
-    path = plugin_root / "agent-templates" / f"{template_name}.md"
-    if not path.exists():
-        raise FileNotFoundError(f"Agent template not found: {path}")
-    return strip_frontmatter(path.read_text(encoding="utf-8"))
+def load_template_body(
+    plugin_root: Path, template_name: str, templates: Optional[dict[str, str]] = None,
+) -> str:
+    """Return a template body, using preflight text when supplied.
+
+    The invocation cache keeps generation on the exact bytes validated before
+    output writes; direct module callers still get the same safe input checks.
+
+    Args:
+        plugin_root: Selected canonical package root.
+        template_name: Template basename from the fixed role mappings.
+        templates: Validated invocation inputs, or None for a safe direct read.
+
+    Returns:
+        The template text without leading YAML frontmatter.
+
+    Raises:
+        BriefError: If an uncached template cannot be read safely.
+    """
+    content = templates[template_name] if templates is not None else read_template(plugin_root, template_name)
+    return strip_frontmatter(content)
 
 
 def build_agent_frontmatter(
@@ -479,18 +549,28 @@ def build_agent_frontmatter(
     return "\n".join(lines) + "\n"
 
 
-def load_template_description(plugin_root: Path, template_name: str) -> str:
+def load_template_description(
+    plugin_root: Path, template_name: str, templates: Optional[dict[str, str]] = None,
+) -> str:
     """Extract the description embedded in a template's provenance comment.
 
     Templates deliberately carry no YAML frontmatter; the description lives as a
     `description:` line inside the leading HTML comment and is copied verbatim
     into the generated agent's frontmatter. The search is scoped to that comment
     so body text can never be mistaken for the description.
+
+    Args:
+        plugin_root: Selected canonical package root.
+        template_name: Template basename from the fixed role mappings.
+        templates: Validated invocation inputs, or None for a safe direct read.
+
+    Returns:
+        The declared description, or a role-based default when none is present.
+
+    Raises:
+        BriefError: If an uncached template cannot be read safely.
     """
-    path = plugin_root / "agent-templates" / f"{template_name}.md"
-    if not path.exists():
-        return f"CodeOps {template_name} agent"
-    content = path.read_text(encoding="utf-8")
+    content = templates[template_name] if templates is not None else read_template(plugin_root, template_name)
     comment = re.match(r"^<!--([\s\S]*?)-->", content)
     scope = comment.group(1) if comment else content
     m = re.search(r"^\s*description:\s*(.+)$", scope, re.MULTILINE)
@@ -501,12 +581,29 @@ def generate_agent_file(
     plugin_root: Path,
     role: str,
     role_config: dict,
+    templates: Optional[dict[str, str]] = None,
 ) -> str:
-    """Generate the full content of an OpenCode agent .md file for a given role."""
+    """Generate catalog Markdown, optionally from invocation-preflight text.
+
+    Args:
+        plugin_root: Selected canonical package root.
+        role: Catalog role from the fixed role mapping.
+        role_config: Routing overrides for this role.
+        templates: Validated invocation inputs, or None for safe direct reads.
+
+    Returns:
+        Complete agent Markdown with leading frontmatter.
+
+    Raises:
+        BriefError: If an uncached template cannot be read safely.
+
+    Example:
+        generate_agent_file(find_plugin_root(), "executor", {})
+    """
     template_name = ROLE_TO_TEMPLATE[role]
 
     # Description from template
-    description = load_template_description(plugin_root, template_name)
+    description = load_template_description(plugin_root, template_name, templates)
 
     # Temperature from effort
     effort = role_config.get("effort", "high")
@@ -530,7 +627,7 @@ def generate_agent_file(
         permissions=permissions,
         sandbox=sandbox,
     )
-    body = load_template_body(plugin_root, template_name)
+    body = load_template_body(plugin_root, template_name, templates)
     return frontmatter + "\n" + body
 
 
@@ -590,7 +687,10 @@ def is_codeops_generated(path: Path) -> bool:
     return lines[0] == "---" and CODEOPS_MARKER in lines[1:]
 
 
-def generate_custom_agent(plugin_root: Path, role: str, brief: dict, role_config: dict) -> str:
+def generate_custom_agent(
+    plugin_root: Path, role: str, brief: dict, role_config: dict,
+    templates: Optional[dict[str, str]] = None,
+) -> str:
     """Generate the full content of a specialist agent file.
 
     The file opens with the `---` frontmatter delimiter because OpenCode parses
@@ -616,6 +716,7 @@ def generate_custom_agent(plugin_root: Path, role: str, brief: dict, role_config
         role: Validated specialist role name.
         brief: Parsed brief returned by `parse_brief`.
         role_config: Routing policy for this role (may be empty).
+        templates: Validated invocation inputs, or None for a safe direct read.
 
     Returns:
         The complete agent Markdown file content.
@@ -670,7 +771,7 @@ def generate_custom_agent(plugin_root: Path, role: str, brief: dict, role_config
     lines.append("---")
     frontmatter = "\n".join(lines) + "\n"
 
-    contract = load_template_body(plugin_root, template_name).strip()
+    contract = load_template_body(plugin_root, template_name, templates).strip()
     body = str(brief["body"]).strip("\n")
     version_comment = f"<!-- {AGENT_VERSION_MARKER} -->"
     return f"{frontmatter}\n{version_comment}\n\n{contract}\n\n---\n\n{body}\n"
@@ -936,7 +1037,10 @@ def run_sync_agents_md(project: Path, dry_run: bool) -> int:
         return 1
 
 
-def run_check(project: Path, plugin_root: Path, roles: list, routing_roles: dict) -> int:
+def run_check(
+    project: Path, plugin_root: Path, roles: list, routing_roles: dict,
+    templates: Optional[dict[str, str]] = None,
+) -> int:
     """Report catalog, custom, orphan, and AGENTS.md states.
 
     Catalog roles are additionally content-compared against the generator
@@ -950,6 +1054,7 @@ def run_check(project: Path, plugin_root: Path, roles: list, routing_roles: dict
         plugin_root: Package root containing `agent-templates/`.
         roles: Catalog roles requested for the default check.
         routing_roles: Parsed `routing.roles` policy from `codeops.json`.
+        templates: Validated invocation inputs, or None for safe direct reads.
 
     Returns:
         Process exit code: 1 when any issue is reported, otherwise 0 with a
@@ -970,7 +1075,7 @@ def run_check(project: Path, plugin_root: Path, roles: list, routing_roles: dict
             issues.append(f"HAND-AUTHORED (skip): {out_path}")
             continue
         try:
-            expected = generate_agent_file(plugin_root, role, routing_roles.get(role, {}))
+            expected = generate_agent_file(plugin_root, role, routing_roles.get(role, {}), templates)
         except (BriefError, OSError, UnicodeDecodeError) as exc:
             issues.append(f"INVALID: {role} — {exc}")
             continue
@@ -996,7 +1101,7 @@ def run_check(project: Path, plugin_root: Path, roles: list, routing_roles: dict
             issues.append(f"HAND-AUTHORED: {role} (not managed)")
             continue
         try:
-            expected = generate_custom_agent(plugin_root, role, brief, routing_roles.get(role, {}))
+            expected = generate_custom_agent(plugin_root, role, brief, routing_roles.get(role, {}), templates)
         except BriefError as exc:
             issues.append(f"INVALID: {role} — {exc}")
             continue
@@ -1153,6 +1258,7 @@ def run_custom(
     role: str,
     routing_roles: dict,
     dry_run: bool,
+    templates: Optional[dict[str, str]] = None,
 ) -> int:
     """Generate one specialist agent from its brief, or report why it cannot.
 
@@ -1169,6 +1275,7 @@ def run_custom(
         role: Role requested with `--custom`.
         routing_roles: Parsed `routing.roles` policy from `codeops.json`.
         dry_run: When True, report the intended write and change nothing.
+        templates: Validated invocation inputs, or None for a safe direct read.
 
     Returns:
         Process exit code (0 on success, 1 on any validation failure).
@@ -1207,7 +1314,7 @@ def run_custom(
                 "(rename or remove it manually first)"
             )
 
-        content = generate_custom_agent(plugin_root, role, brief, routing_roles.get(role, {}))
+        content = generate_custom_agent(plugin_root, role, brief, routing_roles.get(role, {}), templates)
         if dry_run:
             print(f"  [dry-run] would write: {out_path}")
             print(f"    kind={brief['kind']}, reasoning={routing_roles.get(role, {}).get('reasoning', brief.get('reasoning') or DEFAULT_SPECIALIST_REASONING)}")
@@ -1272,24 +1379,45 @@ def main() -> int:
     else:
         roles = ALL_ROLES
 
-    # Find plugin root
-    plugin_root = find_plugin_root()
-    if plugin_root is None:
-        print(
-            "Error: could not locate opencode-codeops plugin root. "
-            "Set CODEOPS_PLUGIN_ROOT or run from within the plugin directory.",
-            file=sys.stderr,
-        )
-        return 1
-
-    if args.custom:
-        return run_custom(project, plugin_root, args.custom, routing_roles, args.dry_run)
+    # These modes use only project metadata, never package templates.
     if args.remove_custom:
         return run_remove_custom(project, args.remove_custom, args.yes, args.dry_run)
     if args.sync_agents_md:
         return run_sync_agents_md(project, args.dry_run)
+
+    try:
+        plugin_root = find_plugin_root()
+        if plugin_root is None:
+            raise BriefError(
+                "could not locate agent-templates beside the running installer. "
+                "Restore that package, or set CODEOPS_PLUGIN_ROOT to a complete fallback package "
+                "when the local template directory is absent."
+            )
+        if args.custom:
+            validate_role_name(args.custom)
+            brief_path = project / "codeops" / "specialists" / f"{args.custom}.md"
+            # Keep specialist source-containment checks ahead of any brief read.
+            if brief_path.parent.is_symlink() or brief_path.is_symlink():
+                raise BriefError(f"refusing to read through a symlinked brief path: {brief_path}")
+            if project not in brief_path.resolve().parents:
+                raise BriefError(f"brief path escapes the project root: {brief_path}")
+            brief = parse_brief(brief_path, args.custom)
+            names = [CUSTOM_TEMPLATES[brief["kind"]]]
+        else:
+            names = [ROLE_TO_TEMPLATE[role] for role in roles]
+            if args.check:
+                briefs, _ = collect_briefs(project)
+                names.extend(CUSTOM_TEMPLATES[brief["kind"]] for brief in briefs.values())
+        # Read each required input once, before creating any output directory.
+        templates = {name: read_template(plugin_root, name) for name in dict.fromkeys(names)}
+    except (BriefError, OSError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.custom:
+        return run_custom(project, plugin_root, args.custom, routing_roles, args.dry_run, templates)
     if args.check:
-        return run_check(project, plugin_root, roles, routing_roles)
+        return run_check(project, plugin_root, roles, routing_roles, templates)
 
     agents_dir = project / ".opencode" / "agents"
 
@@ -1309,7 +1437,7 @@ def main() -> int:
             continue
 
         role_config = routing_roles.get(role, {})
-        content = generate_agent_file(plugin_root, role, role_config)
+        content = generate_agent_file(plugin_root, role, role_config, templates)
 
         if args.dry_run:
             print(f"  [dry-run] would write: {out_path}")

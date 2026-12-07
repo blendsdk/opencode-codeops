@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07
-> **Progress**: 0/19 tasks (0%)
+> **Last Updated**: 2026-12-07 14:31
+> **Progress**: 3/19 tasks (16%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -42,18 +42,27 @@ hardening, required reviews and acceptance remain separate.
 ## Phase 1: installer provenance (gh:5)
 
 > **Reasoning**: high — source provenance, generation compatibility and output ownership
+> **Phase baseline tree**: 1c514fde5c54ba4512af32a0630a16fd251c69d8
+
+**Scope mode:** strict. Baseline: package-first installer templates with bounded required-input
+preflight; no new subsystem or output-ownership changes.
+**Expected modification set:** `scripts/install_agents.py`,
+`scripts/install-agent-root.spec.test.mjs`, `scripts/install-agent-root.impl.test.mjs`,
+`codeops/file-size-decisions.md`, `CHANGELOG.md`, this plan's execution/findings documents and the
+T-14 roadmap row. The installer release note is recorded here to satisfy repository policy at the
+first green implementation commit; Phase 2 still owns the scratch/cleanup release notes.
 
 **Reference:** [03-03](03-03-template-resolution.md); AR-4/12.
 Required independent specialist: `agent-pipeline-reviewer`.
 
 ### Session 1.1 — Specification tests before implementation
 
-- [ ] 1.1.1 [spec-author] Add copied-package provenance specifications — `scripts/install-agent-root.spec.test.mjs`; ST-1–5.
-- [ ] 1.1.2 Run only the declared provenance specification file and record red evidence — ST-1–5; explain any pre-existing passes.
+- [x] 1.1.1 [spec-author] Add copied-package provenance specifications — `scripts/install-agent-root.spec.test.mjs`; ST-1–5. ✅ (completed: 2026-12-07 14:13; 39 contract cases authored; syntax passed; expected red confirmed (39 failed, 0 skipped); implementation untouched)
+- [x] 1.1.2 Run only the declared provenance specification file and record red evidence — ST-1–5; explain any pre-existing passes. ✅ (completed: 2026-12-07 14:17; Declared provenance spec only: expected RED, 39 failed, 0 passed/skipped; log cleaned)
 
 ### Session 1.2 — Implementation and green
 
-- [ ] 1.2.1 Deliver installer provenance and verify it green as one task — `scripts/install_agents.py`; 03-03, AR-4/12, ST-1–5. Complete the ordered substeps below before task promotion.
+- [x] 1.2.1 Deliver installer provenance and verify it green as one task — `scripts/install_agents.py`; 03-03, AR-4/12, ST-1–5. Complete the ordered substeps below before task promotion. ✅ (completed: 2026-12-07 14:31; 117 targeted tests green; repeated npm run verify passed typecheck, all tests and version parity; doc self-check clean)
 
 1. Implement real-script-package-first selection and required-template preflight before output writes.
 2. Add one stderr source notice and correct failure advice without altering generated content.

@@ -2,6 +2,18 @@
 
 All notable changes to CodeOps are recorded here.
 
+## Unreleased
+
+### Added
+
+- Agent generation reports its selected template source on stderr.
+
+### Fixes
+
+- Agent generation uses templates beside the real running installer before considering
+  `CODEOPS_PLUGIN_ROOT`. Only an absent local template directory permits fallback. Required
+  templates are checked before output writes.
+
 ## 4.0.1 — 2026-12-02
 
 ### Fixes
