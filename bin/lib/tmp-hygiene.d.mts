@@ -1,35 +1,23 @@
-/**
- * Type declarations for the CodeOps temporary-directory lifecycle helper.
- *
- * The helper is plain JavaScript so `node --test` can exercise it directly;
- * these declarations give the TypeScript plugin entry point typed access.
- */
-
-/** Age after which a session directory is treated as abandoned. */
-export declare const DEFAULT_MAX_AGE_MS: number
-
-/** Directory name used when no usable session identifier exists. */
-export declare const SHARED_SESSION_NAME: string
-
-/** Resolve the CodeOps-owned temp root under a base temp directory. */
-export declare function codeopsTmpRoot(base?: string): string
-
-/** Reduce a session identifier to a safe single path segment. */
-export declare function sanitizeSessionId(sessionID?: string): string
-
-/** Compute the temp directory for one session. */
-export declare function sessionTmpDir(sessionID?: string, base?: string): string
-
-/** Create the session temp directory when it does not exist yet. */
-export declare function ensureSessionTmpDir(sessionID?: string, base?: string): string
-
-/** Inputs for a stale-directory sweep. */
-export interface CleanStaleTmpDirsOptions {
-  sessionID?: string
-  base?: string
-  maxAgeMs?: number
-  now?: number
+/** Required independent repository authority for all runtime scratch operations. */
+export interface RepositoryContext {
+  /** Repository or worktree directory; Git resolves the canonical owning root. */
+  repositoryRoot: string
 }
 
-/** Remove session directories abandoned by interrupted or crashed runs. */
-export declare function cleanStaleTmpDirs(options?: CleanStaleTmpDirsOptions): string[]
+/** Resolve a canonical Git worktree root from an explicit directory, without fallback. */
+export declare function resolveRepositoryRoot(directory: string): string | undefined
+
+/** Compute the validated repository's scratch root without provisioning it. */
+export declare function codeopsTmpRoot(context: RepositoryContext): string
+
+/** Validate a runtime ID as one strict path component; never rewrite invalid IDs. */
+export declare function sanitizeSessionId(runtimeID: string): string
+
+/** Compute the exact runtime-child path with required repository context. */
+export declare function sessionTmpDir(runtimeID: string, context: RepositoryContext): string
+
+/** Provision private, effectively ignored storage without adopting foreign runtimes. */
+export declare function ensureSessionTmpDir(runtimeID: string, context: RepositoryContext): string
+
+/** Validate existing usable scratch without creating it; unsafe storage throws. */
+export declare function validateSessionTmpDir(runtimeID: string, context: RepositoryContext): string

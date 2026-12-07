@@ -1,9 +1,9 @@
 # Ambiguity Register: repository-local scratch and installer template roots
 
-> **Status**: ✅ GATE PASSED — all 12 items resolved
+> **Status**: ✅ GATE PASSED — all 14 items resolved (AR-13/14 added during execution)
 > **Implements**: gh:8, gh:5
 > **CodeOps Artifact Schema**: 1
-> **Last Updated**: 2026-12-07 13:35
+> **Last Updated**: 2026-12-07 15:26
 
 ## Planning boundaries
 
@@ -30,6 +30,8 @@
 | AR-10 | Technical; behavior; verification | Required explicit repository inputs; Git worktree-root discovery; matching plugin/Python paths; `--no-auto-effort`; reject duplicate/conflicting switches; preserve sentinel handling, schema and provider mappings; honest request/application notices; inherit for a phase without a suggestion. Update contradictory current instructions and specific RD-03 wording, plus explicitly superseded path/default assertions. Full gate: `npm run verify`. | User approved the complete bounded design through “Repo CodeOps plan (Recommended)”. | ✅ Resolved |
 | AR-11 | Security; retention | Conservative cleanup: per-task cleanup remains; never delete the shared runtime directory on unload; do not delete other runtimes whose inactivity is unproved. Document manual crash-leftover cleanup. No heartbeat or locking system. | User selected “Conservative cleanup (Recommended)”. | ✅ Resolved |
 | AR-12 | Error behavior; provenance | Environment fallback only when the local `agent-templates` directory is absent. A present local source with required missing/unreadable/invalid templates fails before output writes. Validate only templates needed by the invocation; resolve a symlinked script to its actual package; never mix sources. | User selected “Only when absent (Recommended)”. | ✅ Resolved |
+| AR-13 | Technical (runtime); API names | Pin the bounded repository-helper signatures in 03-01 before independent Phase 2 test authoring. Root discovery returns the canonical worktree root or undefined; required-context path/provision/validation helpers reject invalid inputs with errors. | AI — delegated by the user's runtime `--auto-design`; full provenance below. | ✅ Resolved |
+| AR-14 | Scope (runtime); necessary test-gate correction | Add the new security specification to the existing `bin.runtime` group in `codeops/test-map/bin.json`; replace only the obsolete seven-day-sweep phrase in `scripts/issue-capture-content.spec.test.mjs` with owner-reviewed manual cleanup. No new group, harness, feature or skipped check. | User selected “Approve both (Recommended)” for these exact two paths. | ✅ Resolved |
 
 ## Coverage Map
 
@@ -94,3 +96,50 @@ extensions. No new subsystem or implementation is authorised by this approval.
 
 These are explicit verification obligations, not permission to guess or enlarge the design.
 If acceptance contradicts the bounded root-binding design, stop and return to the user.
+
+### AR-13: repository-helper API names (runtime)
+
+- **Authority:** AI — delegated by `--auto-design`.
+- **Eligibility:** Internal interface naming and unavailable-result representation within the
+  approved existing-helper design; no new product behavior, module or support surface.
+- **Objective:** Give the independent specification author concrete public signatures without
+  deriving expectations from implementation.
+- **Decision:** Preserve existing directory-helper names with required `{ repositoryRoot }`
+  context; add `resolveRepositoryRoot(directory)` and `validateSessionTmpDir(runtimeID, context)`
+  in the same helper. Discovery returns a canonical string or `undefined`; invalid/unavailable
+  path/provision/validation operations throw an error for the owning caller to handle.
+- **Evidence:** 03-01 requires explicit Git-root discovery, existing helper names where practical
+  and one shared existing-directory validator. Current declarations expose `codeopsTmpRoot`,
+  `sessionTmpDir` and `ensureSessionTmpDir`; none currently exposes root discovery or validation.
+- **Rejected alternatives:** A new context class or path module adds unauthorised machinery.
+  Positional implicit base strings retain the superseded contract. Returning empty/fallback
+  paths obscures failure; nullable outcomes for every helper add checks without preserving errors.
+- **Strongest counterargument:** Throwing helpers require consistent fail-open handling in the
+  plugin and state reader. That is already required by the coordinated Phase 2 migration and
+  must be covered by integration tests.
+- **Confidence:** High — names and error representation do not alter accepted root or failure policy.
+- **Hardening:** Rechecked the existing declarations and approved root/binding specifications;
+  simple reversible internal signatures do not require a separate challenger.
+- **Policy version:** 1.
+- **Root invocation ID:** `exec-plan-ses_daf63a950ffeVBhrnav665m7Ij`.
+- **Reopen triggers:** A direct consumer cannot preserve fail-open behavior with these signatures,
+  or a proposed implementation adds a new layer rather than extending the existing helper.
+
+### AR-14: full-gate blockers outside the named modification set (runtime)
+
+The first coordinated full gate ran 1,595 tests: 1,591 passed and four failed. Two failures
+come from strict map ownership checks (`scripts/test-selection-docs.spec.test.mjs:66–99`):
+the new security specification is orphaned. The plan expected this path merely to force full
+selection, but the full gate requires every test to have an owner. One existing issue-capture
+oracle still requires the explicitly superseded “seven-day temp sweep” at
+`scripts/issue-capture-content.spec.test.mjs:724`. Its other privacy/cleanup expectations remain
+valid. The fourth failure was the existing installer link checker treating a Markdown fragment
+as part of a filename; the in-scope reference now uses a file link plus an explicit section name.
+
+The only minimal compliant correction is one explicit test-path entry in the existing map
+group and the one superseded expectation. Skipping map checks, weakening unrelated assertions,
+reintroducing the age sweep or moving the security test out of its mandated tree are not viable.
+This is a necessary correction, not an optional addition. Auto-design can recommend the
+mechanism but cannot approve the two new modification paths. The user then selected
+“Approve both (Recommended)”, explicitly authorising these two minimal edits and another full
+gate. No broader test-map expansion, new group or weakened privacy expectation is authorised.

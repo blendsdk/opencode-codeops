@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 15:21
-> **Progress**: 6/20 tasks (30%)
+> **Last Updated**: 2026-12-07 16:51
+> **Progress**: 11/20 tasks (55%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -80,6 +80,15 @@ Required independent specialist: `agent-pipeline-reviewer`.
 ## Phase 2: coordinated repository-scratch contract (gh:8)
 
 > **Reasoning**: high — filesystem security, shared-runtime boundaries and path compatibility
+> **Phase baseline tree**: e5200eb273c2f87632700383c4f950107e7bf7de
+
+**Scope mode:** strict; auto-design active for eligible technical mechanisms only. Preserve the
+approved existing-helper/plugin/Python/instruction design; no dependency, path framework,
+ownership service or session transport.
+**Expected modification set:** the Phase 2 deliverables and named source/test/instruction/generated
+paths below, this plan's documents, T-14 roadmap metadata and `codeops/file-size-decisions.md`.
+AR-14 additionally authorises `codeops/test-map/bin.json` (one existing-group test-path entry)
+and `scripts/issue-capture-content.spec.test.mjs` (one superseded cleanup expectation).
 
 **Reference:** [03-01](03-01-repository-scratch.md), 03-02 binding/Python sections, 03-03 regeneration;
 AR-1/2/4/5/7/10/11/12.
@@ -91,14 +100,14 @@ the entire phase before its full gate and review.
 
 ### Session 2.1 — Specification tests before implementation
 
-- [ ] 2.1.1 [spec-author] Add real-Git root/ignore and filesystem-boundary specifications — `bin/repository-tmp.spec.test.mjs`, `tests/security/security.repository-scratch.spec.test.mjs`; ST-6–13.
-- [ ] 2.1.2 [spec-author] Add real plugin-to-Python binding specifications and independent-root CLI cases — `plugin/repository-effort.spec.test.mjs`, `scripts/effort.spec.test.mjs`; ST-14–20/30.
-- [ ] 2.1.3 [spec-author] Add conservative-lifecycle and contradictory-hygiene specifications — `plugin/temp-lifecycle.spec.test.mjs`, `scripts/hygiene-content.spec.test.mjs`; ST-12/27a/28. Do not introduce the Phase 3 ST-27b oracle yet.
-- [ ] 2.1.4 Run Phase 2 declared specifications only; record red failures and explicitly identify the superseded legacy path/sweep assertions — ST-6–20/27a/28/30, AR-10/11. ST-30's installed-version mismatch matrix remains live acceptance work in 3.3.3.
+- [x] 2.1.1 [spec-author] Add real-Git root/ignore and filesystem-boundary specifications — `bin/repository-tmp.spec.test.mjs`, `tests/security/security.repository-scratch.spec.test.mjs`; ST-6–13. ✅ (completed: 2026-12-07 15:32; 42 independent core/security cases authored; syntax clean; expected red 36 failures, 6 explained passes, 0 skipped; no implementation change)
+- [x] 2.1.2 [spec-author] Add real plugin-to-Python binding specifications and independent-root CLI cases — `plugin/repository-effort.spec.test.mjs`, `scripts/effort.spec.test.mjs`; ST-14–20/30. ✅ (completed: 2026-12-07 15:45; Independent binding/CLI oracles validated: syntax clean; expected red 19 failures, 3 explained passes, 0 skipped; unchanged provider oracles retained)
+- [x] 2.1.3 [spec-author] Add conservative-lifecycle and contradictory-hygiene specifications — `plugin/temp-lifecycle.spec.test.mjs`, `scripts/hygiene-content.spec.test.mjs`; ST-12/27a/28. Do not introduce the Phase 3 ST-27b oracle yet. ✅ (completed: 2026-12-07 16:02; Lifecycle/hygiene oracles validated after authoring corrections: syntax clean; expected red 47 failures, 14 existing-contract passes, 0 skipped; no Phase3 default assertion)
+- [x] 2.1.4 Run Phase 2 declared specifications only; record red failures and explicitly identify the superseded legacy path/sweep assertions — ST-6–20/27a/28/30, AR-10/11. ST-30's installed-version mismatch matrix remains live acceptance work in 3.3.3. ✅ (completed: 2026-12-07 16:03; All six declared specs only: expected RED, 125 tests, 102 failed, 23 explained passes, 0 skipped; superseded assertions recorded; logs cleaned)
 
 ### Session 2.2 — Implementation and green
 
-- [ ] 2.2.1 Deliver the coordinated repository-scratch contract and verify it green as one task — 03-01/02 binding/Python, 03-03 regeneration; ST-6–20/27a/28 and the Phase 2 legacy-state portion of ST-30. Complete all ordered substeps below before task promotion.
+- [x] 2.2.1 Deliver the coordinated repository-scratch contract and verify it green as one task — 03-01/02 binding/Python, 03-03 regeneration; ST-6–20/27a/28 and the Phase 2 legacy-state portion of ST-30. Complete all ordered substeps below before task promotion. ✅ (completed: 2026-12-07 16:51; Coordinated scratch/helper/Python/plugin/instruction/regeneration contract green; final full gate 1595 passed, 0 failed/skipped; map and documentation checks clean)
 
 1. Implement strict explicit-CWD Git-root discovery and required repository-aware path APIs in
    `bin/lib/tmp-hygiene.mjs` and `bin/lib/tmp-hygiene.d.mts`. Apply the child-only `GIT_` filter

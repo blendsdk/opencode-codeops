@@ -54,8 +54,10 @@ These apply to all code I write unless this project's `AGENTS.md` overrides a sp
 
 - **Own your temporary artifacts.** Verification logs, diffs, patch files, commit-message files,
   scratch directories, fixture trees, and downloaded artifacts are borrowed space. Put them under
-  `$CODEOPS_TMPDIR` when the CodeOps plugin exports it (one directory per OpenCode runtime);
-  otherwise use the OS temp directory. Never write temporary files into the repository.
+  the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
+  Without a ready runtime binding, warn, continue output-only work and report file-backed
+  optional steps unavailable. Do not select an OS-temp fallback for runtime work. Standalone
+  tooling and test fixtures retain their explicitly scoped allocation rules.
 - **Delete at completion.** Before reporting any task, phase, or session complete, delete every
   temporary artifact the run created — including verification logs. If the user asked for an
   artifact to be kept, name its exact path and keep that file only.

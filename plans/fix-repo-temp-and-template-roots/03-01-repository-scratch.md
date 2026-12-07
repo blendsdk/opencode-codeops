@@ -25,6 +25,21 @@ Extend `bin/lib/tmp-hygiene.mjs`, not a new path-management module.
 The Python trust boundary is specified in 03-02. Filesystem failures yield bounded diagnostics;
 no dependency, environment override or temp-root config field is added. AR-1/2/10.
 
+### Concrete helper signatures (AR-13)
+
+All functions remain in `bin/lib/tmp-hygiene.mjs`, with matching required declarations:
+
+| API | Contract |
+|---|---|
+| `resolveRepositoryRoot(directory)` | Explicit string directory input; canonical Git worktree-root string on success, `undefined` when unavailable. No default CWD |
+| `codeopsTmpRoot({ repositoryRoot })` | Validated repository's `codeops/tmp` path; no implicit base/context |
+| `sessionTmpDir(runtimeID, { repositoryRoot })` | Direct runtime-child path with strict identifier validation; no identifier sanitisation into a shared fallback |
+| `ensureSessionTmpDir(runtimeID, { repositoryRoot })` | Provision safe, effectively ignored scratch and return its exact path |
+| `validateSessionTmpDir(runtimeID, { repositoryRoot })` | Validate the expected existing direct runtime directory without provisioning, and return its exact path |
+
+The last four APIs throw on invalid/unavailable context or filesystem safety failure. Callers
+that provide fail-open behavior catch these errors; they never substitute another root.
+
 ### Git subprocess environment
 
 For these root, index and ignore queries, construct a child-only copy of the environment with

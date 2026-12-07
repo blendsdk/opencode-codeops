@@ -8,12 +8,22 @@ All notable changes to CodeOps are recorded here.
 
 - Agent generation reports its selected template source on stderr.
 
+### Breaking Changes
+
+- Runtime scratch is bound to the owning Git worktree's `codeops/tmp/<runtime-id>/`, with required
+  repository context in path APIs and `--root` in every Python effort command. Install matching
+  plugin and skills versions together; mixed old/new helper calls are rejected.
+
 ### Fixes
 
 - Agent generation uses templates beside the real running installer before considering
   `CODEOPS_PLUGIN_ROOT`. Only an absent local template directory permits fallback. Required
   templates are checked before output writes. Fallback roots must be absolute; check mode
   requires templates only for managed outputs it actually compares.
+- Scratch is effectively Git-ignored before export. Unsafe, tracked or unavailable storage warns
+  and disables automatic scratch effort without an OS-temp fallback. Legacy state is left alone.
+- Preserve shared and foreign runtime directories on unload and stop age-only deletion.
+  Crash leftovers require owner-reviewed manual cleanup; run-owned artifact cleanup remains.
 
 ## 4.0.1 — 2026-12-02
 

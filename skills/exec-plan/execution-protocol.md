@@ -372,8 +372,9 @@ red-phase, green-phase, session wrap-up — executes with output captured to a t
 <verify command> > "$VERIFY_LOG" 2>&1
 ```
 
-(`$VERIFY_LOG` = a file under `$CODEOPS_TMPDIR` — or the OS temp directory when it is unset —
-e.g. `verify-<task-id>.log`.)
+(`$VERIFY_LOG` = a run-owned file under the validated `$CODEOPS_TMPDIR`,
+e.g. `verify-<task-id>.log`.) Without a ready binding, report optional file-backed capture
+unavailable and run verification directly once; never substitute another storage root.
 
 - **PASS** → surface ONE line: `VERIFY PASS (task N.N.N)`, plus the test count if it is
   extractable from the log tail at no extra cost.
@@ -481,11 +482,15 @@ gates a dispatch.
    header carries the line.
 2. Without `--auto-effort`, change nothing else — the session keeps its own variant.
 3. With `--auto-effort`, set the session level for the phase through
-   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" set --dir "$CODEOPS_TMPDIR" --reasoning <level>`
+    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" set --root "$REPO_ROOT" --dir "$CODEOPS_TMPDIR" --reasoning <level>`
    and update it when the next phase's suggestion differs; with `--auto-effort=<level>`, set that
    level once and keep it for the whole run. A phase without a `Reasoning:` line leaves the
    session level unchanged.
-4. When `$CODEOPS_TMPDIR` is empty or the helper fails, print an advise-only note and continue.
+4. Derive local `REPO_ROOT` through the child-only Git environment filter in the
+   [canonical hygiene protocol](../../_shared/workspace-hygiene.md), section
+   `Repository context for effort commands` (`workspace-hygiene.md#repository-context-for-effort-commands`).
+   When `$CODEOPS_TMPDIR` is empty, root discovery fails or the helper fails, print an advise-only
+   note and continue without an alternate scratch root.
 
 **Division of labor.** The PARENT — never the executor — updates `99-execution-plan.md`
 (two-stage marks via `mark`, which also keeps the Progress header current) and the roadmap. The
@@ -636,7 +641,7 @@ the tool never blocks, delays, or changes any step.
    end-of-plan ledger/docs commit is not watched.
 5. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
 6. If this run set a session level through `--auto-effort`, clear it before the summary:
-   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --dir "$CODEOPS_TMPDIR"`.
+   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --root "$REPO_ROOT" --dir "$CODEOPS_TMPDIR"`.
 7. Report the session summary (must include `Execution Plan Updated: ✅`).
 8. **Cleanup:** delete every temporary artifact this session created — verify logs under
    `$CODEOPS_TMPDIR`, scratch directories, temporary diffs — per

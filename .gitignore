@@ -20,3 +20,6 @@ skills/blendsdk
 # keep it out of git so it never blocks the release clean-tree check.
 .opencode/
 
+# Runtime scratch only; other CodeOps artifacts remain trackable.
+/codeops/tmp/
+

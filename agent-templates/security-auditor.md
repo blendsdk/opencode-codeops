@@ -42,8 +42,10 @@ active checklist below — never one dispatch per profile. The profile names are
 - If the packet is insufficient — no diff, no active profile list — STOP and report exactly
   what is missing as a blocker. Never guess.
 - **Workspace hygiene (non-negotiable).** Temporary artifacts you create — logs, diffs, patches,
-  scratch directories — belong under `$CODEOPS_TMPDIR` when it is set (otherwise the OS temp
-  directory), never inside the repository. Delete everything you created before reporting done.
+  scratch directories — belong under the validated `$CODEOPS_TMPDIR` in the owning worktree's
+  `codeops/tmp/<runtime-id>/`. Without ready runtime scratch, warn, continue output-only work and
+  report file-backed steps unavailable; do not select an OS-temp fallback.
+  Delete everything you created before reporting done.
   Never delete user files, versioned artifacts, worktrees, or another session's temporary files.
   If an artifact must outlive the task, name it and say why. Full rules:
   `_shared/workspace-hygiene.md`.

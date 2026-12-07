@@ -64,7 +64,7 @@ natural-language skill instructions.
 |---|---|---|
 | 1: provenance | `scripts/install-agent-root.spec.test.mjs` | `scripts.tooling` |
 | 2: core scratch | `bin/repository-tmp.spec.test.mjs` | `bin.runtime` |
-| 2: security | `tests/security/security.repository-scratch.spec.test.mjs` | Initially unowned: explicit include must fall back to full suite |
+| 2: security | `tests/security/security.repository-scratch.spec.test.mjs` | `bin.runtime` after user-approved AR-14; initially unowned selection correctly fell back to full |
 | 2: integration | `plugin/repository-effort.spec.test.mjs`, `scripts/effort.spec.test.mjs` | `plugin.runtime`, `scripts.tooling` |
 | 2: policy/parity, ST-27a/28 | `scripts/hygiene-content.spec.test.mjs`, `plugin/temp-lifecycle.spec.test.mjs` | `scripts.tooling`, `plugin.runtime`; include explicitly; no ST-27b assertions yet |
 | 3: defaults, ST-27b | `scripts/automatic-effort-defaults.spec.test.mjs`, existing reasoning-effort/disclosure and coverage-hunt content specifications | `scripts.tooling`; include explicitly |
@@ -75,6 +75,11 @@ Use the repository's existing map-driven task policy with explicit feature-spec 
 New/unowned specs, unknown paths, selector errors, shared infrastructure and `.gitignore`
 changes fail closed to full verification. No test-map expansion is required merely to avoid that
 fallback. `content.guidance` alone does not include every effort-content suite.
+
+Runtime correction AR-14: strict full-gate map validation also requires every test to have an
+owner. The user approved adding the security specification to the existing `bin.runtime` group
+and replacing the one superseded issue-capture age-sweep expectation. This is necessary for the
+full gate, not an optimisation to bypass full selection; map edits still force full verification.
 
 **Verify (gate):** `npm run verify`
 

@@ -15,6 +15,7 @@
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -33,32 +34,35 @@ import {
   sessionEffortPath,
   sessionEffortTracePath,
 } from "./lib/reasoning-effort.mjs"
+import { ensureSessionTmpDir } from "./lib/tmp-hygiene.mjs"
 
 /** Throwaway base directories created by the tests, removed afterward. */
 const created = []
 
 /**
- * Create a throwaway base directory that stands in for the system temp root.
+ * Create independently validated repository authority for each storage fixture.
  *
- * @returns Absolute path to the new directory
+ * @returns {{repositoryRoot: string}} Required repository context
  */
 function makeBase() {
   const dir = mkdtempSync(join(tmpdir(), "codeops-effort-spec-"))
   created.push(dir)
-  return dir
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: dir, env }).status, 0)
+  return { repositoryRoot: dir }
 }
 
 /**
  * Write a session state file for a session identifier.
  *
- * @param {string} base - Throwaway temp root
+ * @param {{repositoryRoot: string}} base - Independent fixture repository context
  * @param {string} sessionID - Session identifier
  * @param {object|string} payload - JSON payload object or raw text
  * @returns Absolute path to the written file
  */
 function writeState(base, sessionID, payload) {
+  ensureSessionTmpDir(sessionID, base)
   const path = sessionEffortPath(sessionID, base)
-  mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, typeof payload === "string" ? payload : JSON.stringify(payload), "utf-8")
   return path
 }
@@ -385,7 +389,7 @@ describe("session state file", () => {
     const base = makeBase()
     assert.ok(
       sessionEffortPath("ses_path", base).endsWith(
-        join("opencode", "codeops", "ses_path", "reasoning-effort.json")
+        join("codeops", "tmp", "ses_path", "reasoning-effort.json")
       )
     )
   })

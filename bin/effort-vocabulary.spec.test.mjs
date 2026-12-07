@@ -10,7 +10,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -22,6 +22,7 @@ import {
   isEffortLevel,
   resolveEffort,
 } from "./lib/reasoning-effort.mjs"
+import { ensureSessionTmpDir } from "./lib/tmp-hygiene.mjs"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const HELPER = join(ROOT, "scripts", "codeops_effort.py")
@@ -41,20 +42,20 @@ after(() => {
 function makeBase() {
   const base = mkdtempSync(join(tmpdir(), "codeops-effort-vocab-"))
   fixtures.push(base)
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: base, env }).status, 0)
   return base
 }
 
 /**
- * Create a session directory inside the CodeOps temp root.
+ * Create private, ignored runtime storage inside the fixture repository.
  *
  * @param {string} base - Fixture temp base
  * @param {string} sessionID - Session directory name
  * @returns {string} Absolute session directory
  */
 function makeSessionDir(base, sessionID) {
-  const dir = join(base, "opencode", "codeops", sessionID)
-  mkdirSync(dir, { recursive: true })
-  return dir
+  return ensureSessionTmpDir(sessionID, { repositoryRoot: base })
 }
 
 /**
@@ -65,7 +66,7 @@ function makeSessionDir(base, sessionID) {
  * @returns {import("node:child_process").SpawnSyncReturns<string>} Spawn result
  */
 function runHelper(base, args) {
-  return spawnSync("python3", [HELPER, ...args], {
+  return spawnSync("python3", [HELPER, ...args, "--root", base], {
     encoding: "utf8",
     env: { ...process.env, TMPDIR: base },
   })

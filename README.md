@@ -202,13 +202,22 @@ These standards are active without any user action. They do not need to be copie
 
 The plugin also warns (non-blocking) if any tool attempts to edit `codeops/.codeops.yml` directly — that file is managed exclusively by the `setup-codeops` skill — and if the installed skills version differs from the plugin version, so a stale install is visible.
 
-Every session also gets a workspace-hygiene guard: the plugin exports `CODEOPS_TMPDIR`, a scratch
-directory under the OS temp directory that belongs to the running OpenCode plugin instance. Skills
-and agents put temporary files there and delete them when the run completes; the plugin sweeps
-directories abandoned by interrupted runs at startup (older than seven days), so CodeOps does not
-accumulate scratch data. Because OpenCode 2 does not expose a session id to shell hooks, concurrent
-sessions served by one instance share this directory, and no session's scratch is deleted while
-others may still use it. The full protocol is in `_shared/workspace-hygiene.md`.
+The plugin exports validated `CODEOPS_TMPDIR` storage under the owning Git worktree's
+`codeops/tmp/<runtime-id>/`. It reuses effective ignore rules or creates only scratch-local
+`codeops/tmp/.gitignore` metadata. It refuses tracked scratch, unsafe links and unavailable storage,
+warns, and disables scratch-dependent automatic effort without an OS-temp fallback. Ordinary
+output-only work continues. Other CodeOps artifacts remain trackable.
+
+Skills and agents delete only their run-created artifacts at completion and preserve provisioning
+metadata. Sessions served by one instance share storage. Never delete a shared runtime directory
+at unload or because of its age; crash leftovers require owner-reviewed manual cleanup. No heartbeat or locking
+service is introduced. The full protocol is in `_shared/workspace-hygiene.md`.
+
+Install matching plugin and skills versions together. The Python effort helper now requires an
+independently verified `--root` as well as `--dir`; old callers or helpers are not compatible.
+Legacy OS-temp effort state is neither read, copied nor deleted. Roll back using a coherent older
+plugin/skill set, not a mixture. Effort state remains runtime-shared and last-writer-wins: concurrent
+workflows can influence each other, and the existing completion clear can remove a newer request.
 
 ## Improve a prompt before running it: `/enhance`
 

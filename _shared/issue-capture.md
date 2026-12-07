@@ -352,10 +352,10 @@ fingerprint, path, and draft live only in the session temp directory. A crash be
 loses the finding; the summary says so.
 
 The draft lives in a per-run `0700` subdirectory under `$CODEOPS_TMPDIR/issue-capture/` (a `0600`
-file), is scrubbed, and is deleted after the decision. When `$CODEOPS_TMPDIR` is unset, use the OS
-temp directory as `_shared/workspace-hygiene.md` requires. No user data directory is used. A crash
-before cleanup can leave the draft until the plugin's seven-day temp sweep; that residue is
-documented, and the summary does not claim cleanup.
+file), is scrubbed, and is deleted after the decision. Without a validated `$CODEOPS_TMPDIR`,
+report private file-backed capture unavailable and keep only the permitted session-level
+placeholder; do not select another storage root. No user data directory is used. A crash before
+cleanup may leave residue requiring owner-reviewed manual cleanup; the summary does not claim cleanup.
 
 `security` is a marker, not a fifth kind. The candidate keeps one of `bug`, `gap`, `tech-debt`, or
 `task` for labels and any private filing. A filed security issue carries the hidden body marker

@@ -74,8 +74,10 @@ unknown path, shared change, or stale map falls back to the full verify. The can
 
 # Working style
 - **Cleanup after yourself (NON-NEGOTIABLE).** Put every temporary artifact you create — logs,
-  diffs, patches, commit-message files, scratch directories — under `$CODEOPS_TMPDIR` when it is
-  set (otherwise the OS temp directory), never inside the repository, and delete them all before
+  diffs, patches, commit-message files, scratch directories — under the validated `$CODEOPS_TMPDIR`
+  in the owning worktree's `codeops/tmp/<runtime-id>/`. Without ready runtime scratch, warn,
+  continue output-only work and report file-backed optional steps unavailable; do not use an
+  OS-temp fallback. Standalone tooling/test fixtures retain their scoped rules. Delete owned artifacts before
   reporting a task complete. Never delete user files, versioned artifacts, worktrees, or another
   session's temporary files. If something must outlive the task, name it and say why. Full rules:
   `_shared/workspace-hygiene.md`.

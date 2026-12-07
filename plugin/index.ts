@@ -6,8 +6,9 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
-  cleanStaleTmpDirs,
   ensureSessionTmpDir,
+  resolveRepositoryRoot,
+  validateSessionTmpDir,
 } from "../bin/lib/tmp-hygiene.mjs"
 import {
   buildCompactionNote,
@@ -71,16 +72,6 @@ const outputStyle = readFileSync(
   "utf8"
 )
 const standardsText = `${codingStandards}\n\n${outputStyle}`
-
-// ---------------------------------------------------------------------------
-// OpenCode 2 does not expose a session identifier to shell hooks, so the plugin
-// owns one scratch directory per plugin runtime instead of one per session.
-// Skills and subagents still receive it as CODEOPS_TMPDIR and delete their own
-// scratch; the startup sweep reclaims directories abandoned by earlier runs.
-// Several sessions can share one runtime directory, so the plugin must never
-// delete it on unload; see _shared/workspace-hygiene.md.
-// ---------------------------------------------------------------------------
-const runtimeID = `runtime-${randomUUID()}`
 
 /** Heading prefixed to the standards block injected into compaction summaries. */
 const STANDARDS_HEADING = "## CodeOps Standards (always active)"
@@ -169,24 +160,6 @@ function readRoutingConfig(directory: string): unknown {
 }
 
 /**
- * Append one content-free trace line when the optional CODEOPS_EFFORT_TRACE
- * switch is on. Tracing is diagnostic only: it never affects a request and
- * swallows its own failures.
- *
- * @param enabled - Whether tracing is enabled for this runtime
- * @param sessionID - Session the entry belongs to
- * @param entry - Content-free trace record
- */
-function traceEffort(
-  enabled: boolean,
-  sessionID: string,
-  entry: Record<string, unknown>
-): void {
-  if (!enabled) return
-  appendEffortTrace(runtimeID, { ts: new Date().toISOString(), sessionID, ...entry })
-}
-
-/**
  * Facts the effort resolver needs from the model registry.
  */
 interface ModelResolutionInfo {
@@ -237,6 +210,70 @@ export default Plugin.define({
   id: "opencode-codeops",
   async setup(ctx) {
     const directory = ctx.location.directory
+    /** Repeated setups of one imported module must never share a runtime identity. */
+    const runtimeID = `runtime-${randomUUID()}`
+    /** Capture the owning worktree, not the package, common Git directory or later shell CWD. */
+    const repositoryRoot = resolveRepositoryRoot(directory)
+    const scratchContext = repositoryRoot === undefined ? undefined : { repositoryRoot }
+    let scratchReady = false
+    const warnedScratchFailures = new Set<string>()
+
+    /**
+     * Warn once per distinct root/failure without exposing file contents or stack traces.
+     * @param location - Owning or rejected shell location.
+     * @param failure - Stable failure code or an operating-system error.
+     */
+    function warnScratch(location: string, failure: unknown): void {
+      const raw = typeof failure === "string" ? failure
+        : isRecord(failure) && typeof failure.code === "string" ? failure.code : "UNAVAILABLE"
+      const code = raw.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "UNAVAILABLE"
+      const path = location.replace(/[\x00-\x1f\x7f-\x9f]/g, "?").slice(0, 512)
+      const key = `${path}:${code}`
+      if (warnedScratchFailures.has(key)) return
+      warnedScratchFailures.add(key)
+      warnContentFree(
+        `Repository scratch unavailable at ${path} (${code}); ` +
+        "scratch-dependent automatic effort is disabled; no OS-temp fallback."
+      )
+    }
+
+    /**
+     * Obtain the one setup-owned binding, revalidating it before reads, exports or traces.
+     * A failed existing binding cannot expose a readable old override until re-established.
+     * @param create - Whether this operation may provision the owning runtime.
+     * @returns Ready runtime path, or undefined without any alternate-root attempt.
+     */
+    function scratchBinding(create: boolean): string | undefined {
+      if (scratchContext === undefined) {
+        warnScratch(directory, "NO_REPOSITORY")
+        return undefined
+      }
+      try {
+        if (!scratchReady) {
+          if (!create) return undefined
+          ensureSessionTmpDir(runtimeID, scratchContext)
+          scratchReady = true
+        }
+        return validateSessionTmpDir(runtimeID, scratchContext)
+      } catch (error) {
+        scratchReady = false
+        warnScratch(repositoryRoot ?? directory, error)
+        return undefined
+      }
+    }
+
+    /**
+     * Append a content-free optional trace only through this instance's ready binding.
+     * @param enabled - Whether tracing was explicitly enabled.
+     * @param sessionID - Host session associated with the trace record.
+     * @param entry - Content-free resolution facts, never prompt/file contents.
+     */
+    function traceEffort(enabled: boolean, sessionID: string, entry: Record<string, unknown>): void {
+      if (!enabled || scratchBinding(true) === undefined || scratchContext === undefined) return
+      if (!appendEffortTrace(runtimeID, { ts: new Date().toISOString(), sessionID, ...entry }, scratchContext)) {
+        warnScratch(repositoryRoot ?? directory, "TRACE_UNAVAILABLE")
+      }
+    }
 
     // Reasoning-effort state lives for the lifetime of this plugin instance:
     // the latest dispatch-marker level per session, a deduplication set for
@@ -254,14 +291,6 @@ export default Plugin.define({
     // instance: it is never persisted and clears when the reporting session
     // ends, so it can never outlive the run it describes.
     const progress = createCodeOpsProgress()
-
-    // Sweep scratch directories abandoned by earlier interrupted runs, once.
-    // Cleanup is best effort: a failure must never block a session.
-    try {
-      cleanStaleTmpDirs()
-    } catch {
-      // Best effort only.
-    }
 
     warnOnVersionSkew(directory)
 
@@ -337,7 +366,8 @@ export default Plugin.define({
     await ctx.session.hook("context", async (event) => {
       try {
         const marker = effortMarkers.get(event.sessionID)
-        const session = readSessionEffort(runtimeID)
+        const session = scratchBinding(false) === undefined || scratchContext === undefined
+          ? undefined : readSessionEffort(runtimeID, scratchContext)
         const routing = readRoutingReasoning(readRoutingConfig(directory), event.agent)
         const level = resolveEffort({ marker, session, routing })
         const source = isEffortLevel(marker)
@@ -434,11 +464,15 @@ export default Plugin.define({
     // ---------------------------------------------------------------------
     await ctx.shell.hook("create.before", (event) => {
       event.env.CODEOPS_PLUGIN_ROOT = PACKAGE_ROOT
-      try {
-        event.env.CODEOPS_TMPDIR = ensureSessionTmpDir(runtimeID)
-      } catch {
-        // Best effort: a temp-directory failure must never block a shell.
+      // Clear inherited storage before any failure can leave a foreign writer connected.
+      delete event.env.CODEOPS_TMPDIR
+      const shellRoot = resolveRepositoryRoot(event.cwd)
+      if (repositoryRoot === undefined || shellRoot !== repositoryRoot) {
+        warnScratch(shellRoot ?? event.cwd, "FOREIGN_OR_UNAVAILABLE_WORKTREE")
+        return
       }
+      const binding = scratchBinding(true)
+      if (binding !== undefined) event.env.CODEOPS_TMPDIR = binding
     })
 
     // ---------------------------------------------------------------------
@@ -523,8 +557,8 @@ export default Plugin.define({
     // ---------------------------------------------------------------------
     // Plugin cleanup: stop listening for events.
     // The runtime's scratch directory is deliberately left in place — other
-    // sessions may still be using it — and the startup sweep reclaims
-    // abandoned directories.
+    // sessions may still be using it. Other runtime directories also remain
+    // untouched: age alone cannot establish that their sessions are inactive.
     // ---------------------------------------------------------------------
     return async () => {
       controller.abort()

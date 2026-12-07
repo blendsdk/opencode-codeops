@@ -9,9 +9,10 @@
  */
 
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { after, describe, it } from "node:test"
 
 import {
@@ -23,6 +24,7 @@ import {
   resolveEffort,
   sessionEffortPath,
 } from "./lib/reasoning-effort.mjs"
+import { ensureSessionTmpDir } from "./lib/tmp-hygiene.mjs"
 
 const fixtures = []
 
@@ -33,26 +35,28 @@ after(() => {
 })
 
 /**
- * Create a throwaway temp root.
+ * Create independent repository authority for storage probes.
  *
- * @returns {string} Absolute fixture base
+ * @returns {{repositoryRoot: string}} Required repository context
  */
 function makeBase() {
   const base = mkdtempSync(join(tmpdir(), "codeops-effort-impl-"))
   fixtures.push(base)
-  return base
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: base, env }).status, 0)
+  return { repositoryRoot: base }
 }
 
 /**
  * Write a session state file.
  *
- * @param {string} base - Fixture temp root
+ * @param {{repositoryRoot: string}} base - Independent repository context
  * @param {string} sessionID - Session identifier
  * @param {string} text - Raw file contents
  */
 function writeState(base, sessionID, text) {
+  ensureSessionTmpDir(sessionID, base)
   const path = sessionEffortPath(sessionID, base)
-  mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, text, "utf-8")
 }
 

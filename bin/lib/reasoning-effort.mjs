@@ -12,17 +12,17 @@
  * - provider-option application through the model's own variant record; and
  * - reading the per-session state file written by the skills.
  *
- * Every function is deliberately total: malformed input yields "no override",
- * never a thrown error. The plugin hooks sit on the request path, where a
- * crash would break the user's session, so safety beats strictness here.
+ * Request readers and writers fail open on unavailable storage. Path computation
+ * requires explicit repository authority and rejects unsafe inputs instead of
+ * silently selecting another directory.
  *
  * @module lib/reasoning-effort
  */
 
-import { appendFileSync, lstatSync, readFileSync } from "node:fs"
+import { closeSync, constants, fstatSync, openSync, readSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { ensureSessionTmpDir, sessionTmpDir } from "./tmp-hygiene.mjs"
+import { ensureSessionTmpDir, sessionTmpDir, validateSessionTmpDir } from "./tmp-hygiene.mjs"
 
 /**
  * The five levels a plan or skill may suggest.
@@ -145,12 +145,13 @@ export function resolveEffort(input) {
 /**
  * Compute the session state-file path inside the session temp directory.
  *
- * @param sessionID - Session identifier
- * @param base - Base temp directory (injectable for tests)
+ * @param sessionID - Strict runtime identifier
+ * @param context - Required independent repository authority
  * @returns Absolute path to `reasoning-effort.json` for the session
+ * @throws {Error} On invalid context or unsafe existing targets
  */
-export function sessionEffortPath(sessionID, base) {
-  return join(sessionTmpDir(sessionID, base), "reasoning-effort.json")
+export function sessionEffortPath(sessionID, context) {
+  return join(sessionTmpDir(sessionID, context), "reasoning-effort.json")
 }
 
 /**
@@ -182,19 +183,30 @@ export function parseStateFile(text) {
  * file (symlinks are never followed), an oversized file, and any read or parse
  * failure all mean "no session effort" and return `undefined`.
  *
- * @param sessionID - Session identifier
- * @param base - Base temp directory (injectable for tests)
+ * @param sessionID - Strict runtime identifier
+ * @param context - Required independent repository authority
  * @returns The session level, or `undefined`
  */
-export function readSessionEffort(sessionID, base) {
+export function readSessionEffort(sessionID, context) {
+  let descriptor
   try {
-    const path = sessionEffortPath(sessionID, base)
-    const info = lstatSync(path)
-    if (!info.isFile()) return undefined
-    if (info.size > MAX_STATE_FILE_BYTES) return undefined
-    return parseStateFile(readFileSync(path, "utf-8"))
+    const dir = validateSessionTmpDir(sessionID, context)
+    descriptor = openSync(join(dir, "reasoning-effort.json"),
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    const info = fstatSync(descriptor)
+    if (!info.isFile() || info.size > MAX_STATE_FILE_BYTES) return undefined
+    // Bound the actual read as well as the earlier size check: a file may grow.
+    const buffer = Buffer.alloc(MAX_STATE_FILE_BYTES + 1)
+    const size = readSync(descriptor, buffer, 0, buffer.length, 0)
+    if (size > MAX_STATE_FILE_BYTES) return undefined
+    validateSessionTmpDir(sessionID, context)
+    return parseStateFile(buffer.toString("utf8", 0, size))
   } catch {
     return undefined
+  } finally {
+    if (descriptor !== undefined) {
+      try { closeSync(descriptor) } catch { /* Reader cleanup must not break a request. */ }
+    }
   }
 }
 
@@ -217,12 +229,13 @@ export function isEffortTraceEnabled(value) {
 /**
  * Compute the trace-file path inside the session temp directory.
  *
- * @param sessionID - Session identifier
- * @param base - Base temp directory (injectable for tests)
+ * @param sessionID - Strict runtime identifier
+ * @param context - Required independent repository authority
  * @returns Absolute path to `reasoning-effort-trace.jsonl`
+ * @throws {Error} On invalid context or unsafe existing targets
  */
-export function sessionEffortTracePath(sessionID, base) {
-  return join(sessionTmpDir(sessionID, base), "reasoning-effort-trace.jsonl")
+export function sessionEffortTracePath(sessionID, context) {
+  return join(sessionTmpDir(sessionID, context), "reasoning-effort-trace.jsonl")
 }
 
 /**
@@ -234,19 +247,30 @@ export function sessionEffortTracePath(sessionID, base) {
  * unwritable path, an unserializable entry — returns false instead of
  * throwing, because tracing must never affect a request.
  *
- * @param sessionID - Session identifier
+ * @param sessionID - Strict runtime identifier
  * @param entry - Plain, content-free record to append
- * @param base - Base temp directory (injectable for tests)
+ * @param context - Required independent repository authority
  * @returns True when the line was appended, false otherwise
  */
-export function appendEffortTrace(sessionID, entry, base) {
+export function appendEffortTrace(sessionID, entry, context) {
+  let descriptor
   try {
-    const line = `${JSON.stringify(entry)}\n`
-    ensureSessionTmpDir(sessionID, base)
-    appendFileSync(sessionEffortTracePath(sessionID, base), line, "utf-8")
+    const serialized = JSON.stringify(entry)
+    if (typeof serialized !== "string") return false
+    const dir = ensureSessionTmpDir(sessionID, context)
+    descriptor = openSync(join(dir, "reasoning-effort-trace.jsonl"),
+      constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT |
+      (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600)
+    if (!fstatSync(descriptor).isFile()) return false
+    validateSessionTmpDir(sessionID, context)
+    writeFileSync(descriptor, `${serialized}\n`, "utf8")
     return true
   } catch {
     return false
+  } finally {
+    if (descriptor !== undefined) {
+      try { closeSync(descriptor) } catch { /* Tracing remains best effort. */ }
+    }
   }
 }
 

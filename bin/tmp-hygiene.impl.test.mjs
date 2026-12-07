@@ -1,176 +1,112 @@
 /**
- * Implementation tests for the CodeOps temporary-directory lifecycle helper.
- *
- * These cases exercise the safety net behind the workspace-hygiene protocol:
- * per-session directories under a CodeOps-owned temp root and an age-gated
- * sweep of abandoned directories.
- * Every case runs against a throwaway base directory, never the real system
- * temp directory.
- *
+ * Internal readiness and identity probes for repository scratch.
+ * The helper preserves old, foreign and shared storage instead of deleting it by age.
  * @module tmp-hygiene.impl.test
  */
-
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync,
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { after, describe, it } from "node:test"
-
 import {
-  DEFAULT_MAX_AGE_MS,
-  cleanStaleTmpDirs,
-  codeopsTmpRoot,
-  ensureSessionTmpDir,
-  sanitizeSessionId,
-  sessionTmpDir,
+  codeopsTmpRoot, ensureSessionTmpDir, sanitizeSessionId, sessionTmpDir, validateSessionTmpDir,
 } from "./lib/tmp-hygiene.mjs"
 
-/** Throwaway base directories created by the tests, removed afterward. */
+/** Owned external fixture roots, never consumer repositories. */
 const created = []
-
-/**
- * Create a throwaway base directory that stands in for the system temp root.
- *
- * @returns Absolute path to the new directory
- */
-function makeBase() {
-  const dir = mkdtempSync(join(tmpdir(), "codeops-tmp-hygiene-"))
-  created.push(dir)
-  return dir
-}
-
-/**
- * Create a session directory with content and optionally backdate its mtime.
- *
- * @param {string} base - Throwaway temp root
- * @param {string} sessionID - Session identifier
- * @param {number} [ageMs] - How old the directory should appear
- * @returns Absolute path to the created directory
- */
-function makeSessionDir(base, sessionID, ageMs = 0) {
-  const dir = join(codeopsTmpRoot(base), sanitizeSessionId(sessionID))
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, "scratch.log"), "temporary\n", "utf-8")
-  if (ageMs > 0) {
-    const past = new Date(Date.now() - ageMs)
-    utimesSync(dir, past, past)
-  }
-  return dir
-}
-
 after(() => {
-  while (created.length > 0) {
-    rmSync(created.pop(), { recursive: true, force: true })
-  }
+  for (const root of created.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-describe("temp-root path helpers", () => {
-  it("places the CodeOps root inside the given temp base", () => {
-    const base = makeBase()
-    assert.equal(codeopsTmpRoot(base), join(base, "opencode", "codeops"))
+/** Create independent repository authority with no inherited Git redirects. */
+function makeBase() {
+  const root = mkdtempSync(join(process.env.CODEOPS_TMPDIR || tmpdir(), "codeops-tmp-hygiene-"))
+  created.push(root)
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: root, env }).status, 0)
+  return { repositoryRoot: root }
+}
+
+describe("repository scratch readiness internals", () => {
+  it("places paths in the explicit worktree without creating storage during computation", () => {
+    const context = makeBase()
+    assert.equal(codeopsTmpRoot(context), join(context.repositoryRoot, "codeops", "tmp"))
+    assert.equal(sessionTmpDir("ses_abc", context), join(codeopsTmpRoot(context), "ses_abc"))
+    assert.equal(existsSync(codeopsTmpRoot(context)), false)
   })
 
-  it("sanitizes hostile or empty session identifiers", () => {
+  it("rejects unsafe or absent identifiers instead of rewriting their identity", () => {
     assert.equal(sanitizeSessionId("ses_abc-123"), "ses_abc-123")
-    assert.equal(sanitizeSessionId("../../etc/passwd"), "etcpasswd")
-    assert.equal(sanitizeSessionId("a/b"), "ab")
-    assert.equal(sanitizeSessionId(""), "shared")
-    assert.equal(sanitizeSessionId(undefined), "shared")
-    assert.equal(sanitizeSessionId(".."), "shared")
+    for (const id of ["../../etc/passwd", "a/b", "", undefined, ".."]) {
+      assert.throws(() => sanitizeSessionId(id))
+    }
   })
 
-  it("derives a session directory under the CodeOps root", () => {
-    const base = makeBase()
-    assert.equal(sessionTmpDir("ses_abc", base), join(base, "opencode", "codeops", "ses_abc"))
-    assert.equal(sessionTmpDir("../../evil", base), join(base, "opencode", "codeops", "evil"))
-  })
-
-  it("creates the session directory lazily and returns its path", () => {
-    const base = makeBase()
-    const dir = ensureSessionTmpDir("ses_create", base)
-    assert.equal(dir, sessionTmpDir("ses_create", base))
+  it("lazily creates private storage and reuses only the runtime it established", () => {
+    const context = makeBase()
+    const dir = ensureSessionTmpDir("ses_create", context)
+    assert.equal(dir, sessionTmpDir("ses_create", context))
     assert.ok(lstatSync(dir).isDirectory())
+    writeFileSync(join(dir, "scratch.log"), "still in use\n")
+    assert.equal(ensureSessionTmpDir("ses_create", context), dir)
+    assert.equal(validateSessionTmpDir("ses_create", context), dir)
+    assert.equal(readFileSync(join(dir, "scratch.log"), "utf8"), "still in use\n")
+  })
+
+  it("refuses to adopt a foreign runtime even when its ignore rule is valid", () => {
+    const context = makeBase()
+    const dir = sessionTmpDir("ses_foreign", context)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dirname(dir), ".gitignore"), "*\n")
+    writeFileSync(join(dir, "foreign"), "not created by this runtime\n")
+    assert.throws(() => ensureSessionTmpDir("ses_foreign", context), /unavailable/)
+    assert.deepEqual(readdirSync(dir), ["foreign"])
+    assert.equal(readFileSync(join(dir, "foreign"), "utf8"), "not created by this runtime\n")
+  })
+
+  it("refuses a replaced directory without modifying either the old or replacement content", () => {
+    const context = makeBase()
+    const dir = ensureSessionTmpDir("ses_replaced", context)
+    writeFileSync(join(dir, "old"), "original runtime\n")
+    const retired = join(dirname(dir), "retired")
+    renameSync(dir, retired)
+    mkdirSync(dir)
+    writeFileSync(join(dir, "new"), "foreign replacement\n")
+    assert.throws(() => ensureSessionTmpDir("ses_replaced", context))
+    assert.throws(() => validateSessionTmpDir("ses_replaced", context))
+    assert.equal(readFileSync(join(retired, "old"), "utf8"), "original runtime\n")
+    assert.equal(readFileSync(join(dir, "new"), "utf8"), "foreign replacement\n")
   })
 })
 
-describe("stale-directory sweep", () => {
-  it("returns nothing when the CodeOps root does not exist yet", () => {
-    const base = makeBase()
-    assert.deepEqual(cleanStaleTmpDirs({ sessionID: "ses_new", base }), [])
+describe("conservative runtime retention", () => {
+  it("preserves fresh, old and current runtimes regardless of their age", () => {
+    const context = makeBase()
+    const dirs = ["ses_fresh", "ses_old", "ses_current"].map((id) => ensureSessionTmpDir(id, context))
+    for (const dir of dirs) writeFileSync(join(dir, "owned"), "preserve\n")
+    const old = new Date("2000-01-01T00:00:00Z")
+    for (const dir of dirs.slice(1)) utimesSync(dir, old, old)
+    ensureSessionTmpDir("ses_new", context)
+    for (const dir of dirs) {
+      assert.ok(existsSync(dir))
+      assert.equal(readFileSync(join(dir, "owned"), "utf8"), "preserve\n")
+    }
   })
 
-  it("keeps fresh directories and removes directories older than the cap", () => {
-    const base = makeBase()
-    const fresh = makeSessionDir(base, "ses_fresh", 0)
-    const stale = makeSessionDir(base, "ses_stale", DEFAULT_MAX_AGE_MS + 60_000)
-
-    const removed = cleanStaleTmpDirs({ sessionID: "ses_other", base })
-
-    assert.deepEqual(removed, [stale])
-    assert.ok(existsSync(fresh), "fresh directory must survive")
-    assert.ok(!existsSync(stale), "stale directory must be removed")
-  })
-
-  it("never removes the current session's directory, however old", () => {
-    const base = makeBase()
-    const current = makeSessionDir(base, "ses_current", DEFAULT_MAX_AGE_MS * 10)
-
-    const removed = cleanStaleTmpDirs({ sessionID: "ses_current", base })
-
-    assert.deepEqual(removed, [])
-    assert.ok(existsSync(current))
-  })
-
-  it("leaves symlinked entries alone and never follows them", () => {
-    const base = makeBase()
-    const outside = makeBase()
-    const target = join(outside, "real-dir")
-    mkdirSync(target, { recursive: true })
-    writeFileSync(join(target, "keep.txt"), "keep\n", "utf-8")
-
-    const root = codeopsTmpRoot(base)
-    mkdirSync(root, { recursive: true })
-    const link = join(root, "ses_link")
-    symlinkSync(target, link, "dir")
-    const past = new Date(Date.now() - DEFAULT_MAX_AGE_MS * 2)
-    utimesSync(link, past, past)
-
-    const removed = cleanStaleTmpDirs({ sessionID: "ses_other", base })
-
-    assert.deepEqual(removed, [])
-    assert.ok(lstatSync(link).isSymbolicLink(), "symlink itself must survive")
-    assert.ok(existsSync(join(target, "keep.txt")), "symlink target must survive")
-  })
-
-  it("leaves plain files at the root alone", () => {
-    const base = makeBase()
-    const root = codeopsTmpRoot(base)
-    mkdirSync(root, { recursive: true })
-    const file = join(root, "not-a-dir.txt")
-    writeFileSync(file, "keep\n", "utf-8")
-
-    assert.deepEqual(cleanStaleTmpDirs({ sessionID: "ses_other", base }), [])
-    assert.ok(existsSync(file))
-  })
-
-  it("sweeps every stale directory in one pass", () => {
-    const base = makeBase()
-    const first = makeSessionDir(base, "ses_one", DEFAULT_MAX_AGE_MS + 1)
-    const second = makeSessionDir(base, "ses_two", DEFAULT_MAX_AGE_MS + 1)
-
-    const removed = cleanStaleTmpDirs({ sessionID: "ses_current", base }).sort()
-
-    assert.deepEqual(removed, [first, second].sort())
-    assert.deepEqual(readdirSync(codeopsTmpRoot(base)), [])
+  it("leaves foreign symlinks and ordinary root files alone", () => {
+    const context = makeBase()
+    const outside = makeBase().repositoryRoot
+    const root = dirname(ensureSessionTmpDir("ses_current", context))
+    writeFileSync(join(outside, "keep"), "outside\n")
+    symlinkSync(outside, join(root, "ses_link"), "dir")
+    writeFileSync(join(root, "not-a-dir.txt"), "keep\n")
+    ensureSessionTmpDir("ses_new", context)
+    assert.ok(lstatSync(join(root, "ses_link")).isSymbolicLink())
+    assert.equal(readFileSync(join(outside, "keep"), "utf8"), "outside\n")
+    assert.equal(readFileSync(join(root, "not-a-dir.txt"), "utf8"), "keep\n")
   })
 })

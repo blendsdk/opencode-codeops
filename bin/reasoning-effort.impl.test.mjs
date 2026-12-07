@@ -11,9 +11,10 @@
  */
 
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { after, describe, it } from "node:test"
 
 import {
@@ -29,31 +30,34 @@ import {
   sessionEffortPath,
   sessionEffortTracePath,
 } from "./lib/reasoning-effort.mjs"
+import { ensureSessionTmpDir } from "./lib/tmp-hygiene.mjs"
 
 /** Throwaway base directories created by the tests, removed afterward. */
 const created = []
 
 /**
- * Create a throwaway base directory that stands in for the system temp root.
+ * Create independently validated repository authority for storage probes.
  *
- * @returns Absolute path to the new directory
+ * @returns {{repositoryRoot: string}} Required repository context
  */
 function makeBase() {
   const dir = mkdtempSync(join(tmpdir(), "codeops-effort-impl-"))
   created.push(dir)
-  return dir
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
+  assert.equal(spawnSync("git", ["init", "--quiet"], { cwd: dir, env }).status, 0)
+  return { repositoryRoot: dir }
 }
 
 /**
  * Create the session directory for a state-file fixture.
  *
- * @param {string} base - Throwaway temp root
+ * @param {{repositoryRoot: string}} base - Independent fixture repository context
  * @param {string} sessionID - Session identifier
  * @returns Absolute path to the state-file location
  */
 function statePath(base, sessionID) {
+  ensureSessionTmpDir(sessionID, base)
   const path = sessionEffortPath(sessionID, base)
-  mkdirSync(dirname(path), { recursive: true })
   return path
 }
 
@@ -196,7 +200,7 @@ describe("readSessionEffort rejection rules", () => {
   it("never follows a symlinked state file", () => {
     const base = makeBase()
     const outside = makeBase()
-    const target = join(outside, "real.json")
+    const target = join(outside.repositoryRoot, "real.json")
     writeFileSync(target, JSON.stringify({ schema: 1, reasoning: "max" }), "utf-8")
     symlinkSync(target, statePath(base, "ses_link"))
     assert.equal(readSessionEffort("ses_link", base), undefined)

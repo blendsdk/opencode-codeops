@@ -4,6 +4,7 @@
  * The helper is plain JavaScript so `node --test` can exercise it directly;
  * these declarations give the TypeScript plugin entry point typed access.
  */
+import type { RepositoryContext } from "./tmp-hygiene.mjs"
 
 /** A level from the five-level suggestion vocabulary. */
 export type EffortLevel = "low" | "medium" | "high" | "xhigh" | "max"
@@ -60,28 +61,28 @@ export declare function resolveEffort(
 ): EffortLevel | RoutingReasoning | undefined
 
 /** Compute the session state-file path inside the session temp directory. */
-export declare function sessionEffortPath(sessionID?: string, base?: string): string
+export declare function sessionEffortPath(sessionID: string, context: RepositoryContext): string
 
 /** Parse session state-file text into a validated level. */
 export declare function parseStateFile(text: string): EffortLevel | undefined
 
 /** Read the session's reasoning-effort state file. */
 export declare function readSessionEffort(
-  sessionID?: string,
-  base?: string
+  sessionID: string,
+  context: RepositoryContext
 ): EffortLevel | undefined
 
 /** Check whether the optional trace environment switch is on. */
 export declare function isEffortTraceEnabled(value: unknown): boolean
 
 /** Compute the trace-file path inside the session temp directory. */
-export declare function sessionEffortTracePath(sessionID?: string, base?: string): string
+export declare function sessionEffortTracePath(sessionID: string, context: RepositoryContext): string
 
 /** Append one content-free trace entry to the session trace file. */
 export declare function appendEffortTrace(
-  sessionID: string | undefined,
+  sessionID: string,
   entry: unknown,
-  base?: string
+  context: RepositoryContext
 ): boolean
 
 /** Read an agent's explicit reasoning entry from the project routing config. */

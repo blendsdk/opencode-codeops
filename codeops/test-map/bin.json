@@ -11,7 +11,8 @@
         "bin/**"
       ],
       "tests": [
-        "bin/**/*.test.mjs"
+        "bin/**/*.test.mjs",
+        "tests/security/security.repository-scratch.spec.test.mjs"
       ],
       "run": {
         "command": [

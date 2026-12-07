@@ -721,7 +721,7 @@ describe("ST-9 security (FR-10, AR #2, #20)", () => {
         "0700",
         "0600",
         "deleted after the decision",
-        "seven-day temp sweep",
+        "owner-reviewed manual cleanup",
         "crash before cleanup",
       ],
       PROTOCOL,

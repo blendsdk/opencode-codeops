@@ -1,215 +1,246 @@
 #!/usr/bin/env python3
-"""Record and clear the opt-in reasoning-effort level for a CodeOps session run.
+"""Record, inspect and clear reasoning-effort requests in validated repository scratch.
 
-The skills call this helper when a user passes `--auto-effort`. It writes one
-small JSON file inside the session's CodeOps temp directory; the plugin reads
-that file on every request and applies the level. The command fails closed:
-an invalid level or a directory outside the CodeOps temp root exits with
-status 2 and writes nothing.
+Every command requires independent --root and --dir inputs. Unavailable or unsafe
+storage exits with status 2; no command falls back to another repository or OS temp.
+Writing a request does not establish which model variant the host actually applies.
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
+import stat
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-
-#: The only levels a session flag may record.
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
-
-#: Name of the state file the plugin reads.
+"""Canonical request levels; provider mappings remain the plugin's responsibility."""
 STATE_FILE_NAME = "reasoning-effort.json"
+"""The schema-1 state file shared with the plugin."""
+MAX_STATE_BYTES = 4096
+"""Reject oversized state rather than reading arbitrary scratch contents."""
+RUNTIME_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$")
+"""Strict direct-child identifiers, never sanitised into a shared fallback."""
 
 
-def codeops_tmp_root() -> Path:
-    """Return the CodeOps-owned temp root for the active temp directory.
+def git_query(directory: Path, args: list[str], output: bool = False) -> subprocess.CompletedProcess:
+    """Run bounded Git queries with child-only filtering of every inherited GIT_ key.
 
-    The root mirrors the layout `bin/lib/tmp-hygiene.mjs` owns, so the helper
-    and the plugin resolve the same per-session directory.
-
-    Returns:
-        Resolved path of the CodeOps temp root.
+    Ordinary on-disk configuration and non-Git environment keys remain intact.
+    Index/ignore queries discard output so large indexes cannot expand diagnostics.
     """
-    return Path(tempfile.gettempdir()).resolve() / "opencode" / "codeops"
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    return subprocess.run(
+        ["git", *args], cwd=directory, env=env, timeout=5, check=False,
+        stdout=subprocess.PIPE if output else subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, text=True,
+    )
 
 
-def resolve_session_dir(raw_dir: str) -> Path | None:
-    """Validate a session directory argument against the CodeOps temp root.
-
-    A directory is accepted only when it exists, resolves strictly inside the
-    CodeOps temp root, and is not the root itself. Symlinks are resolved, so a
-    link that points outside the root is rejected.
-
-    Args:
-        raw_dir: The `--dir` argument as provided by the caller.
-
-    Returns:
-        The resolved session directory, or None when it is not acceptable.
-    """
+def resolve_repository_root(raw_root: str) -> Path | None:
+    """Independently verify the intended repository/worktree from the caller's root input."""
     try:
-        resolved = Path(raw_dir).resolve(strict=True)
-    except (OSError, RuntimeError):
-        # RuntimeError covers a symlink loop on Python 3.12, which the
-        # filesystem reports as ELOOP rather than a plain OSError.
+        directory = Path(raw_root).resolve(strict=True)
+        if not directory.is_dir():
+            return None
+        result = git_query(directory, ["rev-parse", "--show-toplevel"], output=True)
+        if result.returncode != 0:
+            return None
+        root = Path(result.stdout.rstrip("\r\n")).resolve(strict=True)
+        if directory != root and root not in directory.parents:
+            return None
+        return root if root.is_dir() else None
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         return None
-    root = codeops_tmp_root()
-    if resolved == root or root not in resolved.parents:
+
+
+def safe_entry(path: Path, directory: bool, required: bool = False) -> None:
+    """Reject symlinks and unexpected types without following a final filesystem component."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if required:
+            raise
+        return
+    expected = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)
+    if stat.S_ISLNK(info.st_mode) or not expected:
+        raise OSError("unsafe scratch path")
+
+
+def validate_directory(session_dir: Path, root: Path) -> None:
+    """Require safe, writable, untracked and effectively ignored existing runtime storage."""
+    tmp = root / "codeops" / "tmp"
+    if session_dir.parent != tmp or not RUNTIME_PATTERN.fullmatch(session_dir.name):
+        raise OSError("not a direct runtime child")
+    for path in (root / "codeops", tmp, session_dir):
+        safe_entry(path, True, required=True)
+    for path in (tmp / ".gitignore", session_dir / STATE_FILE_NAME,
+                 session_dir / "reasoning-effort-trace.jsonl"):
+        safe_entry(path, False)
+    if not os.access(session_dir, os.R_OK | os.W_OK | os.X_OK):
+        raise OSError("runtime storage is not usable")
+    tracked = git_query(root, ["ls-files", "--error-unmatch", "--", "codeops/tmp"])
+    if tracked.returncode != 1:
+        raise OSError("scratch is tracked or its index cannot be validated")
+    for path in (f"codeops/tmp/{session_dir.name}/",
+                 f"codeops/tmp/{session_dir.name}/{STATE_FILE_NAME}",
+                 f"codeops/tmp/{session_dir.name}/reasoning-effort-trace.jsonl",
+                 "codeops/tmp/.gitignore"):
+        if git_query(root, ["check-ignore", "--quiet", "--no-index", "--", path]).returncode != 0:
+            raise OSError("scratch is not effectively ignored")
+
+
+def resolve_session_dir(raw_dir: str, root: Path | None) -> Path | None:
+    """Validate candidate spelling against independently verified authority.
+
+    A user alias at the worktree boundary is allowed. Links below that boundary
+    are not: inspect lexical descendants before resolving the candidate.
+    """
+    if root is None:
         return None
-    if not resolved.is_dir():
+    try:
+        candidate = Path(raw_dir).absolute()
+        if ".." in candidate.parts or len(candidate.parents) < 3:
+            return None
+        alias = candidate.parents[2]
+        if candidate.parent.name != "tmp" or candidate.parent.parent.name != "codeops":
+            return None
+        if alias.resolve(strict=True) != root:
+            return None
+        for path in (alias / "codeops", alias / "codeops" / "tmp", candidate):
+            safe_entry(path, True, required=True)
+        resolved = candidate.resolve(strict=True)
+        validate_directory(resolved, root)
+        return resolved
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         return None
-    return resolved
 
 
 def state_path(session_dir: Path) -> Path:
-    """Return the state-file path inside a validated session directory.
-
-    Args:
-        session_dir: A directory accepted by `resolve_session_dir`.
-
-    Returns:
-        Path of the reasoning-effort state file.
-    """
+    """Return the state target inside an already validated runtime directory."""
     return session_dir / STATE_FILE_NAME
 
 
-def set_level(session_dir: Path, level: str) -> int:
-    """Write the session level atomically and report it.
+def set_level(session_dir: Path, level: str, root: Path) -> int:
+    """Atomically record a schema-1 request, preserving old state on filesystem failure.
 
-    The payload is written to a temporary file in the same directory and then
-    moved over the final name with `os.replace`, so a reader never observes a
-    partially written file.
-
-    Args:
-        session_dir: A validated session directory.
-        level: One of `EFFORT_LEVELS`.
-
-    Returns:
-        Process exit code 0.
+    The private temporary file is allocated in the validated runtime. Revalidate
+    before replacement; cleanup never follows an unsafe runtime link.
     """
-    payload = {
-        "schema": 1,
-        "reasoning": level,
-        "setAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
-    path = state_path(session_dir)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f"{STATE_FILE_NAME}.", suffix=".tmp", dir=session_dir
-    )
+    temporary_name = None
+    descriptor = None
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, separators=(",", ":"), sort_keys=True)
+        validate_directory(session_dir, root)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f"{STATE_FILE_NAME}.", suffix=".tmp", dir=session_dir,
+        )
+        handle = os.fdopen(descriptor, "w", encoding="utf-8")
+        descriptor = None  # The file object now owns descriptor cleanup.
+        with handle:
+            json.dump({
+                "schema": 1, "reasoning": level,
+                "setAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }, handle, separators=(",", ":"), sort_keys=True)
             handle.write("\n")
-        os.replace(temporary_name, path)
-    except OSError:
-        try:
-            os.unlink(temporary_name)
-        except OSError:
-            pass
-        print("Error: could not write the reasoning-effort state file.", file=sys.stderr)
+        validate_directory(session_dir, root)
+        os.replace(temporary_name, state_path(session_dir))
+        temporary_name = None
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        print("Error: could not record the reasoning-effort request.", file=sys.stderr)
         return 2
-    print(f"Reasoning effort set: {level} for this session run.")
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+        if temporary_name is not None:
+            try:
+                validate_directory(session_dir, root)
+                os.unlink(temporary_name)
+            except (OSError, RuntimeError, subprocess.SubprocessError):
+                print("Warning: could not clean an owned effort temporary file.", file=sys.stderr)
+    print(f"Reasoning effort requested and recorded: {level}; application requires host disclosure.")
     return 0
 
 
-def clear_level(session_dir: Path) -> int:
-    """Remove the session level when present and report the cleanup.
-
-    Args:
-        session_dir: A validated session directory.
-
-    Returns:
-        Process exit code 0.
-    """
+def clear_level(session_dir: Path, root: Path) -> int:
+    """Clear only a safe state target; this shared clear does not provide session ownership."""
     try:
+        validate_directory(session_dir, root)
         state_path(session_dir).unlink()
     except FileNotFoundError:
         pass
-    except OSError:
-        print("Error: could not remove the reasoning-effort state file.", file=sys.stderr)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        print("Error: could not clear the reasoning-effort request.", file=sys.stderr)
         return 2
     print("Reasoning effort cleared.")
     return 0
 
 
-def show_status(session_dir: Path) -> int:
-    """Print the stored session level, or the empty-state message.
-
-    Args:
-        session_dir: A validated session directory.
-
-    Returns:
-        Process exit code 0.
-    """
+def show_status(session_dir: Path, root: Path) -> int:
+    """Read bounded regular state without following links; malformed state means no request."""
     level = None
+    descriptor = None
     try:
-        payload = json.loads(state_path(session_dir).read_text(encoding="utf-8"))
-        if (
-            isinstance(payload, dict)
-            and payload.get("schema") == 1
-            and payload.get("reasoning") in EFFORT_LEVELS
-        ):
-            level = payload["reasoning"]
-    except (OSError, json.JSONDecodeError):
+        validate_directory(session_dir, root)
+        descriptor = os.open(state_path(session_dir),
+                             os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        info = os.fstat(descriptor)
+        if stat.S_ISREG(info.st_mode) and info.st_size <= MAX_STATE_BYTES:
+            raw = os.read(descriptor, MAX_STATE_BYTES + 1)
+            if len(raw) <= MAX_STATE_BYTES:
+                payload = json.loads(raw.decode("utf-8"))
+                if isinstance(payload, dict) and payload.get("schema") == 1:
+                    value = payload.get("reasoning")
+                    if value in EFFORT_LEVELS:
+                        level = value
+    except (OSError, ValueError, UnicodeError, RuntimeError, subprocess.SubprocessError):
         level = None
-    if level is None:
-        print("No session reasoning effort set.")
-    else:
-        print(f"Session reasoning effort: {level}")
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+    print("No session reasoning effort set." if level is None else f"Session reasoning effort: {level}")
     return 0
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse the command-line arguments.
-
-    Returns:
-        The parsed argparse namespace.
-    """
+    """Parse required independent repository and runtime inputs for each public command."""
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-
-    set_parser = sub.add_parser("set", help="record a session reasoning level")
-    set_parser.add_argument("--dir", required=True, help="session temp directory")
-    set_parser.add_argument("--reasoning", required=True, help="level to record")
-
-    clear_parser = sub.add_parser("clear", help="remove the session reasoning level")
-    clear_parser.add_argument("--dir", required=True, help="session temp directory")
-
-    status_parser = sub.add_parser("status", help="print the session reasoning level")
-    status_parser.add_argument("--dir", required=True, help="session temp directory")
-
+    for command in ("set", "clear", "status"):
+        child = sub.add_parser(command, help=f"{command} a repository-bound effort request")
+        child.add_argument("--root", required=True, help="independent repository/worktree directory")
+        child.add_argument("--dir", required=True, help="existing direct runtime scratch directory")
+        if command == "set":
+            child.add_argument("--reasoning", required=True, help="canonical reasoning level")
     return parser.parse_args()
 
 
 def main() -> int:
-    """Run the requested command.
-
-    Returns:
-        Process exit code: 0 on success, 2 on invalid input.
-    """
+    """Validate authority before dispatch; invalid input exits 2 without fallback or mutation."""
     args = parse_args()
-    session_dir = resolve_session_dir(args.dir)
+    root = resolve_repository_root(args.root)
+    session_dir = resolve_session_dir(args.dir, root)
     if session_dir is None:
-        print(
-            "Error: --dir must be an existing session directory inside the CodeOps temp root.",
-            file=sys.stderr,
-        )
+        print("Error: --root and --dir must identify safe, ignored repository runtime scratch.", file=sys.stderr)
         return 2
     if args.command == "set":
         if args.reasoning not in EFFORT_LEVELS:
-            print(
-                "Error: --reasoning must be one of: " + ", ".join(EFFORT_LEVELS) + ".",
-                file=sys.stderr,
-            )
+            print(f"Error: --reasoning must be one of: {', '.join(EFFORT_LEVELS)}.", file=sys.stderr)
             return 2
-        return set_level(session_dir, args.reasoning)
+        return set_level(session_dir, args.reasoning, root)
     if args.command == "clear":
-        return clear_level(session_dir)
-    return show_status(session_dir)
+        return clear_level(session_dir, root)
+    return show_status(session_dir, root)
 
 
 if __name__ == "__main__":
