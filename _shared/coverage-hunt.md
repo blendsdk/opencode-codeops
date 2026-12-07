@@ -80,7 +80,7 @@ packet is bounded by the cluster's categories and the excerpts listed here.
 | Field | Content |
 | ----- | ------- |
 | **Line 1 header** | The canonical header from `_shared/quality-profile.md`; the coverage hunt supplies only the cluster ID in `unit=`. Do not define a second header or a second independence enum. |
-| **Effort marker** | One standalone `[codeops-effort: <level>]` line immediately after the header. The lead selects the level from the effort table below; the auditor reports the applied mapping but never chooses the level. The marker and resolution rules live in `_shared/reasoning-effort.md`. |
+| **Effort marker** | When automatic contributions are enabled, one standalone `[codeops-effort: <level>]` line immediately after the header. The lead selects the level from the effort table below, unless a forced whole-run level overrides allocation. With `--no-auto-effort`, omit automatically derived child markers and automatic `effort=` header fields; preserve independently explicit markers and routing. The auditor reports applied mapping but never chooses the level. Rules live in `_shared/reasoning-effort.md`. |
 | **Mode** | `coverage-hunt` and the cluster ID. |
 | **Goal and baseline** | The original goal and smallest viable design from the requirements `README.md` `## Minimum-Sufficient Baseline`, the plan `00-index.md`, or the session-derived legacy baseline. |
 | **Scope context** | `strict` or `explore`, plus the confirmed product scope baseline. Missing context fails closed to `strict` and blocks the cluster. |
@@ -223,8 +223,13 @@ Placement:
 
 ## Effort Allocation
 
-The lead assigns one canonical level per cluster and per synthesis step. The auditor reports the
-requested and applied values; it never chooses the level.
+The lead assigns one canonical level per cluster and per synthesis step when automatic
+contributions are enabled. A forced `--auto-effort=<level>` takes precedence over this allocation;
+use that level for automatically composed child packet markers throughout the run.
+With contribution-only `--no-auto-effort`, suppress automatically derived coverage markers and
+automatic `effort=` header fields. Preserve independently explicit markers and routing choices;
+neither set nor clear shared state. Shared concurrent state may still influence effective effort.
+The auditor reports requested and applied values; it never chooses the level.
 
 | Unit | Default mode | Thorough mode |
 | ---- | ------------ | ------------- |

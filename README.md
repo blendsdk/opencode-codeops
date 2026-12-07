@@ -295,8 +295,22 @@ variant. A dispatch packet may carry one standalone marker line:
 [codeops-effort: xhigh]
 ```
 
-Reasoning-heavy skills also accept `--auto-effort` (use the skill's recommended level) or
-`--auto-effort=high` (explicit level), announce it, and clear it before the final run summary.
+Automatic effort is on by default for `make-requirements`, `make-plan`, `preflight`, `grill-me`,
+`exec-plan`, `retro-requirements` and `upgrade-plan`. Normal policy is `high`, except thorough
+preflight uses `xhigh` and execution follows each phase's suggestion. Bare `--auto-effort` keeps
+that policy; `--auto-effort=high` forces a level for the whole run and its automatic child markers.
+Default/bare execution without a phase suggestion clears its preceding contribution then inherits;
+a forced level remains active. Other skills keep reference-only advice.
+
+Use `--no-auto-effort` for contribution-only opt-out: no automatic set, clear or child markers.
+Explicit markers and routing remain valid; concurrent shared state can still influence effort.
+Only a run that successfully activated state clears at completion; this existing unconditional
+clear can remove a newer concurrent request. Avoid simultaneous automatic-effort workflows when
+predictable selection is needed. Duplicate/conflicting switches and invalid values error before
+state mutation; tokens after the first `--` remain target content.
+Notices distinguish requested and recorded levels from actually applied variants. Only the plugin
+capability line proves application; without it, application is unknown. Unavailable scratch or
+helper failure continues advise-only, with no OS-temp fallback.
 Resolution order: dispatch marker, then session `--auto-effort`, then
 `routing.roles.<agent>.reasoning` in `codeops/codeops.json`, then the inherited parent variant.
 

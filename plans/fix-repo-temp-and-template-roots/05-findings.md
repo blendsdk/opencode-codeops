@@ -170,6 +170,27 @@ security, binding, Python and hygiene specifications plus helper/Python hardenin
 | Architecture | No new module or service; bounded identity checks in existing helpers. No techdocs exist |
 | Remaining evidence | Phase 3 policy and real-host/installed-package acceptance are not yet verified |
 
+## Phase 3 entry
+
+Phase 2 checkpoint `99c0ba8` pushed. Baseline tree
+`65cba62559f506a688e4124bbfe22acd8943b78c`; strict scope and existing instruction-only design.
+Independent specification authoring precedes policy implementation.
+
+| Phase 3 specification check | Evidence |
+|---|---|
+| Authorship | Fresh generic fallback authored only `scripts/automatic-effort-defaults.spec.test.mjs`, 262 lines, from approved contracts without reading active implementation Markdown |
+| Red | Dedicated `node --test scripts/automatic-effort-defaults.spec.test.mjs`: 56 cases, 45 expected failures, 11 passes, zero skips; exit 1 |
+| Explained passes | Detector controls, retained forced-level behavior, unsupported-skill control, thorough/max policy, seven-skill membership and negative wording scans |
+| Validation | Syntax and junior-readable documentation self-check passed. No implementation policy changed before observed red; provider and precedence oracles preserved |
+
+| Default policy implementation | Evidence |
+|---|---|
+| Changes | Seven skill blocks now default on; default/bare and forced phase lifecycle separated; opt-out contributes no state or automatic markers; shared, quality, coverage, routing, execution, current FR-13 and release guidance aligned |
+| Focused green | New oracle plus reasoning/disclosure/coverage/hygiene regressions: 151 passed, zero failed/skipped |
+| Full green | `npm run verify`: type-check, all 1,663 tests passed, zero failed/skipped, version parity 4.0.1 |
+| Documentation | Junior-readable content/self-check and unchanged-provider/precedence boundaries confirmed; no parser, transport or new runtime mechanism |
+| Acceptance preparation | Packed and npm-installed a real isolated package; two fixture repositories plus linked worktree. Existing shared service selected an older global plugin, so acceptance uses a private actual OpenCode 2.4.5 server with an isolated config directory. User-global configuration remains untouched |
+
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green
 implementation gate. No tracker mutation is authorised. Repo integration is absent.

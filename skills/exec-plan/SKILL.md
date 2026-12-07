@@ -33,15 +33,28 @@ update.
 
 ## Auto-effort option
 
-If `$ARGUMENTS` contains exactly one exact standalone `--auto-effort` or `--auto-effort=<level>`
-token before the first `--` sentinel, remove it before resolving targets, paths, or modes; zero
-occurrences means each phase's `Reasoning:` level is printed as a suggestion only, more than one
-or an invalid level is an argument error. The accepted levels are `low`, `medium`, `high`,
-`xhigh`, and `max`. Announce `Auto-effort active — reasoning <level> applied for this run`; then read and apply
-[../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option. A bare
-flag follows each phase's suggestion; `--auto-effort=<level>` forces that level for the whole run,
-including every dispatch marker composed during it. The run clears the level before its final
-summary.
+Automatic effort is on by default, following each current phase's declared reasoning suggestion.
+Bare `--auto-effort` requests the same normal policy; `--auto-effort=<level>` forces the level
+for the whole run. Accept `low`, `medium`, `high`, `xhigh`, and `max`;
+canonical `max` requires explicit selection.
+Parse at most one exact standalone effort option before the first `--` sentinel and remove it
+before resolving targets. Repeated or conflicting switches, empty assignments, invalid levels
+and invalid value forms are argument errors before any state mutation. Tokens at or after `--`
+remain target content.
+`--no-auto-effort` is contribution-only: neither set nor clear shared state at entry or exit.
+Suppress automatic child dispatch markers; preserve independently explicit markers and routing.
+Its notice must state that shared concurrent state can still influence effective effort.
+Track successful activation in a local invocation record. Clear at completion only if this run
+successfully set state; an opted-out run must not clear.
+In default/bare phase-following mode, for a phase without a suggestion, clear this run's preceding
+contribution if successfully set, then inherit; do not invent a level. The forced whole-run
+`--auto-effort=<level>` takes precedence: retain it in no-suggestion phases and automatically
+composed child markers; do not clear it at phase boundaries.
+Announce `Automatic effort requested: <level>`; report recording separately, not as application.
+Use plugin capability evidence for applied mapping; without that evidence, application is unknown.
+If scratch or the helper fails, announce automatic effort unavailable and continue advise-only,
+with no OS-temp fallback. Read and apply the full command, lifecycle and accepted shared-clear
+limit in [../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md) §Auto-effort option.
 
 Execute the implementation plan at `plans/$ARGUMENTS/99-execution-plan.md`. The first
 argument is the feature name; an optional flag selects the commit mode.

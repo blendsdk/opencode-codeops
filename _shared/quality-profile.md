@@ -163,6 +163,13 @@ For the runtime reasoning-effort override (a dispatch marker, a session `--auto-
 a routing role default), see [reasoning-effort.md](reasoning-effort.md); the static resolution
 order above is unchanged.
 
+Automatic effort is on by default for the seven supporting skills in that contract.
+For contribution-only `--no-auto-effort`, suppress automatically selected phase/coverage child
+markers and automatic header `effort=` fields. Preserve independently explicit markers and routing.
+Opt-out does not set or clear shared state and cannot prevent concurrent influence. A forced
+`--auto-effort=<level>` has whole-run precedence over automatic allocation, including no-suggestion
+phases. Report requested/recorded effort separately from capability-evidenced application.
+
 Use `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/install_agents.py" --project . --roles ...` to create optional project agents. Generated agent files carry a CodeOps marker. The installer owns only marked files and preserves every hand-authored file. Use `--check` to detect missing or stale generated agents and `--dry-run` to preview changes. Project specialists are generated with `--custom <role>` from `codeops/specialists/<role>.md` and indexed into `AGENTS.md` with `--sync-agents-md`; their routing policy may also set `reasoning`.
 
 Dynamic packets are the correctness baseline. If a named agent is missing or a model pin is unavailable, spawn a generic subagent with the complete packet or run inline. Report the fallback and preserve required reviewer independence, sandbox intent, and every ambiguity/readiness/verification gate.

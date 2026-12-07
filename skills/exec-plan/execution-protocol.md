@@ -451,14 +451,15 @@ receives nothing else and must not need anything else:
 - the target file paths and the project's verify command;
 - the phase's reasoning marker line (`[codeops-effort: <level>]`), resolved from the run's forced
   `--auto-effort=<level>` level, else the phase's `Reasoning:` suggestion; omitted when neither
-  exists.
+  exists or contribution-only `--no-auto-effort` suppresses automatic packet contributions.
 
 Excerpting owned content into a packet is the intended retrieval mechanism, not restatement. The
 quoted AR/ST/spec content is context for the executor's *understanding* — it must not surface as a
 citation in shipped code (the executor carries the same doc-standard ban and self-check).
 
-**Reasoning marker.** Every dispatched unit — executor, reviewer, auditor, spec-test author,
-specialist, or scout — receives one standalone marker line in its packet:
+**Reasoning marker.** Unless opted out, every dispatched unit — executor, reviewer, auditor,
+spec-test author, specialist, or scout — receives one automatically selected marker when a
+forced run level or phase suggestion exists:
 
 ```text
 [codeops-effort: medium]
@@ -471,6 +472,11 @@ variant. The marker is packet context; it never appears in shipped code comments
 complexity-gate design challenger is excluded because its independence contract forbids extra
 packet shaping.
 
+With `--no-auto-effort`, suppress automatically derived phase/coverage child markers and automatic
+header `effort=` fields. Preserve independently explicit markers and routing choices. A forced
+whole-run level takes precedence over phase or coverage allocation, including no-suggestion
+phases; it is used for all automatically composed child markers.
+
 **Applied-level reporting.** For every dispatch, report the level and its source in the dispatch
 commentary, for example `Dispatch: executor — reasoning: medium (phase suggestion)`,
 `— reasoning: high (routing default)`, or `— inherited`. Reporting is observational; it never
@@ -480,17 +486,25 @@ gates a dispatch.
 
 1. Print `Suggested reasoning: <level> — <reason>` before the phase's first task when the phase
    header carries the line.
-2. Without `--auto-effort`, change nothing else — the session keeps its own variant.
-3. With `--auto-effort`, set the session level for the phase through
+2. Automatic effort follows the phase by default; bare `--auto-effort` uses the same policy.
+   `--no-auto-effort` neither sets nor clears shared state at entry or exit, and suppresses this
+   run's automatic packet contributions. Announce that shared concurrent state can still
+   influence effective effort.
+3. In default/bare phase-following mode, set the suggested session level through
     `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" set --root "$REPO_ROOT" --dir "$CODEOPS_TMPDIR" --reasoning <level>`
-   and update it when the next phase's suggestion differs; with `--auto-effort=<level>`, set that
-   level once and keep it for the whole run. A phase without a `Reasoning:` line leaves the
-   session level unchanged.
+   and update it when the phase suggestion changes. Track successful activation locally.
+   For a phase without a suggestion, clear this run's preceding contribution if successfully
+   made, then inherit; do not invent a level. The forced `--auto-effort=<level>` takes precedence:
+   retain it in no-suggestion phases and automatic child markers for the whole run. Do not clear
+   a forced request at phase boundaries.
 4. Derive local `REPO_ROOT` through the child-only Git environment filter in the
    [canonical hygiene protocol](../../_shared/workspace-hygiene.md), section
    `Repository context for effort commands` (`workspace-hygiene.md#repository-context-for-effort-commands`).
-   When `$CODEOPS_TMPDIR` is empty, root discovery fails or the helper fails, print an advise-only
-   note and continue without an alternate scratch root.
+   Announce `Automatic effort requested: <level>`; successful recording is not proof of actual
+   application. Use the plugin capability line as applied-mapping evidence; without it,
+   application is unknown/unavailable. When `$CODEOPS_TMPDIR` is empty, root discovery fails or
+   the helper fails, announce automatic effort unavailable and continue advise-only, with no
+   OS-temp fallback. A failed operation does not establish successful activation.
 
 **Division of labor.** The PARENT — never the executor — updates `99-execution-plan.md`
 (two-stage marks via `mark`, which also keeps the Progress header current) and the roadmap. The
@@ -640,8 +654,11 @@ the tool never blocks, delays, or changes any step.
    the final verify when the plan is complete (see §CI watch points and §Issue capture points). The
    end-of-plan ledger/docs commit is not watched.
 5. Handle the commit per the active commit mode (see [commit-modes.md](commit-modes.md)).
-6. If this run set a session level through `--auto-effort`, clear it before the summary:
+6. Only if this invocation successfully set automatic state (default or explicit), clear before the summary:
    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_effort.py" clear --root "$REPO_ROOT" --dir "$CODEOPS_TMPDIR"`.
+   An opted-out run must not clear at entry or completion. Report clear failure. Shared state is
+   not session-owned: the existing unconditional completion clear can remove a newer concurrent
+   contribution. Do not describe cleanup as ownership-safe.
 7. Report the session summary (must include `Execution Plan Updated: ✅`).
 8. **Cleanup:** delete every temporary artifact this session created — verify logs under
    `$CODEOPS_TMPDIR`, scratch directories, temporary diffs — per

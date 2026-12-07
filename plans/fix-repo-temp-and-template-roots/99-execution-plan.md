@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 17:36
-> **Progress**: 14/21 tasks (67%)
+> **Last Updated**: 2026-12-07 17:50
+> **Progress**: 17/21 tasks (81%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -168,18 +168,24 @@ the entire phase before its full gate and review.
 ## Phase 3: default automatic effort and acceptance (gh:8)
 
 > **Reasoning**: high — user-visible defaults, shared-state limitations and compatibility
+> **Phase baseline tree**: 65cba62559f506a688e4124bbfe22acd8943b78c
+
+**Scope mode:** strict; existing instruction blocks and shared contracts only. No executable
+Markdown parser, new transport, framework or session-ownership mechanism.
+**Expected modification set:** the Phase 3 source/test/reference paths named below, this plan's
+documents, `codeops/file-size-decisions.md` and T-14 roadmap metadata.
 
 **Reference:** [03-02](03-02-effort-runtime.md); AR-2/3/8/10.
 Phase 1's provenance behavior remains a mandatory regression gate for issue gh:5.
 
 ### Session 3.1 — Specification tests before implementation
 
-- [ ] 3.1.1 [spec-author] Add instruction-contract specifications for all supported options, defaults, packet/cleanup paths and truthful notices — `scripts/automatic-effort-defaults.spec.test.mjs`; ST-21–26/27b. Include forced-level/no-suggestion precedence and the canonical coverage-hunt opt-out exception.
-- [ ] 3.1.2 Run the declared default-effort specifications only and record red evidence — ST-21–26/27b; preserve unchanged provider/precedence oracles.
+- [x] 3.1.1 [spec-author] Add instruction-contract specifications for all supported options, defaults, packet/cleanup paths and truthful notices — `scripts/automatic-effort-defaults.spec.test.mjs`; ST-21–26/27b. Include forced-level/no-suggestion precedence and the canonical coverage-hunt opt-out exception. ✅ (completed: 2026-12-07 17:42; Oracle authorship validated against approved contracts; 56 content cases, expected red 45/11, no implementation edits)
+- [x] 3.1.2 Run the declared default-effort specifications only and record red evidence — ST-21–26/27b; preserve unchanged provider/precedence oracles. ✅ (completed: 2026-12-07 17:42; Expected-red exit 1 confirmed before implementation; log cleaned; provider and precedence oracles untouched)
 
 ### Session 3.2 — Implementation and green
 
-- [ ] 3.2.1 Deliver default automatic effort and verify it green as one task — 03-02, AR-2/3/8/10; ST-20–26/27b. Complete the ordered substeps below before task promotion.
+- [x] 3.2.1 Deliver default automatic effort and verify it green as one task — 03-02, AR-2/3/8/10; ST-20–26/27b. Complete the ordered substeps below before task promotion. ✅ (completed: 2026-12-07 17:50; 151 content/regression cases and full verify 1663 tests pass; typecheck/version4.0.1; documented accepted shared limits; no parser or transport)
 
 1. Update owning default/opt-out/state/disclosure rules in `_shared/reasoning-effort.md` and
    `_shared/quality-profile.md`, plus only current FR-13 in

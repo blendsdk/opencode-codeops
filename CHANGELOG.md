@@ -10,6 +10,10 @@ All notable changes to CodeOps are recorded here.
 
 ### Breaking Changes
 
+- Automatic effort is now on by default for the seven existing supporting skills. Use
+  `--no-auto-effort` for contribution-only opt-out; explicit markers and routing still apply.
+  Forced levels retain whole-run precedence. Notices distinguish recorded requests from actual
+  application. Runtime-shared influence and unconditional completion-clear limitations remain.
 - Runtime scratch is bound to the owning Git worktree's `codeops/tmp/<runtime-id>/`, with required
   repository context in path APIs and `--root` in every Python effort command. Install matching
   plugin and skills versions together; mixed old/new helper calls are rejected.

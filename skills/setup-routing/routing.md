@@ -40,9 +40,16 @@ An optional per-role `reasoning` field sets the reasoning level (`none`, `minima
 A role's `reasoning` entry is a project default, not the only source. The runtime resolution
 order is `dispatch marker > session auto-effort > routing role default > inherit parent variant`
 (see [../../_shared/reasoning-effort.md](../../_shared/reasoning-effort.md)). A dispatch marker
-comes from an execution plan's per-phase suggestion; a session level comes from an explicit
-`--auto-effort` run. Both override the routing default for their scope, and routing applies only
+comes from an execution plan's per-phase suggestion or forced run level; a session level comes
+from automatic effort, on by default for the seven supporting skills. Bare `--auto-effort`
+uses the normal policy; `--auto-effort=<level>` forces a level for the whole run.
+Both override the routing default for their scope, and routing applies only
 when a role entry exists — with no entry the child inherits the parent variant.
+
+`--no-auto-effort` is contribution-only: no automatic set, clear or child markers. Preserve
+independently explicit markers and routing. Runtime-shared concurrent state may still influence
+effective effort, and an activating run's completion clear can remove a newer contribution.
+Successful recording is not application evidence; use the plugin capability disclosure.
 
 The suggestion vocabulary is `low`, `medium`, `high`, `xhigh`, and `max`, while the routing field
 accepts the wider provider enum (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`).

@@ -76,7 +76,8 @@ mismatch is demonstrated.
       for the scan, not `max`; preflight’s dimensions and fan-out are unchanged. Plan suggestions
       use `xhigh` for adversarial/high-risk phases and `max` only by explicit user choice; these
       are applied through the existing execution phase-marker path, while plan authoring applies
-      them only with `--auto-effort`. On DeepSeek, `xhigh` resolves to `max`.
+      automatic effort by default with contribution-only `--no-auto-effort`. A forced level
+      takes whole-run precedence. On DeepSeek, `xhigh` resolves to `max`.
 - [ ] **FR-14 — Specialist default.** New generated specialists default to `xhigh`, not `max`.
       Existing generated agents with `reasoningEffort: max` remain valid as a documented legacy
       exception; the default-max metric is scoped to new effort selections.

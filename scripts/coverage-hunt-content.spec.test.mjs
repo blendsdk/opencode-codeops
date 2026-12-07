@@ -201,6 +201,9 @@ describe("dispatch packet", () => {
     assert.doesNotMatch(content, /\[codeops-dispatch agent=/)
     assert.match(content, /\[codeops-effort: <level>\]/)
     assert.match(content, /_shared\/reasoning-effort\.md/)
+    assert.match(content, /--no-auto-effort/)
+    assert.match(content, /omit automatically derived child markers/i)
+    assert.match(content, /preserve independently explicit markers and routing/i)
   })
 })
 
@@ -378,6 +381,10 @@ describe("compatibility and effort", () => {
 
   it("assigns canonical effort per cluster and thorough risk categories", () => {
     const content = read(PROTOCOL)
+    const allocation = section(content, "Effort Allocation")
+    assert.match(allocation, /--auto-effort=<level>[\s\S]*takes precedence/)
+    assert.match(allocation, /--no-auto-effort[\s\S]*suppress automatically derived coverage markers/)
+    assert.match(allocation, /Preserve independently explicit markers and routing/)
     assert.match(content, /C1[^\n]*`?high`?/i)
     assert.match(content, /C2[^\n]*`?high`?/i)
     assert.match(content, /C3[^\n]*`?high`?/i)
