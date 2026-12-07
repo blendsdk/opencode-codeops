@@ -1,7 +1,7 @@
 # Repository-local scratch and installer template roots
 
 > **Feature**: Reliable repository-local scratch, default automatic effort, and package-first agent templates
-> **Status**: Executing — task state and verification are owned by 99-execution-plan.md
+> **Status**: Complete — all execution tasks verified; evidence and compatibility handoff in 05-findings.md
 > **Created**: 2026-12-07 11:22
 > **Implements**: gh:8, gh:5
 > **Issue map**: 1.1.1 → gh:5; 1.1.2 → gh:5; 1.2.1 → gh:5; 1.3.1 → gh:5; 1.3.2 → gh:5; 1.3.3 → gh:5; 2.1.1 → gh:8; 2.1.2 → gh:8; 2.1.3 → gh:8; 2.1.4 → gh:8; 2.2.1 → gh:8; 2.3.1 → gh:8; 2.3.2 → gh:8; 2.3.3 → gh:8; 3.1.1 → gh:8; 3.1.2 → gh:8; 3.2.1 → gh:8; 3.3.1 → gh:8; 3.3.2 → gh:8, gh:5; 3.3.3 → gh:8, gh:5; 3.3.4 → gh:8, gh:5

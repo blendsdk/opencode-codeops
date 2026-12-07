@@ -250,6 +250,39 @@ precedence remain content/specification evidence, not claimed as live multi-phas
 Both direct mismatch roots started without an index and still have no index; no untracking or
 index write occurred. All seeded legacy state belongs to this acceptance fixture, not user data.
 
+## Compatibility and release handoff
+
+| Item | Handoff |
+|---|---|
+| Breaking contracts | Repository-context path APIs, required Python root/dir arguments and seven-skill default activation. Conventional breaking-change commits and Unreleased notes identify the required major-release assessment |
+| Upgrade/rollback | Install plugin and skills together; do not mix old/new helper contracts. Restore a coherent old pair for rollback. New code neither imports nor deletes legacy OS-temp state |
+| Accepted limits | Runtime-shared last writer wins; opt-out cannot isolate effective effort; an activating run's unconditional completion clear can remove newer concurrent state. No ownership/locking fix |
+| Release authority | Product version remains release-owned 4.0.1. No version/lockfile/schema bump, publication or deployment was performed. Release owner must use the existing release workflow |
+| Requirements | R-1–5: root/security/lifecycle specifications and actual binding/hygiene smokes; R-6–9: default/opt-out/provider/phase content specifications and real option/request smokes; R-10–12: provenance/parity specifications, required specialist reviews and installed generation smoke |
+| Documentation | No architecture docs exist; no architecture-doc or AGENTS.md refresh added without separate approval |
+| Size follow-ups | Immutable effort and hygiene specification split verdicts remain separate, unexecuted follow-up work; both production-file splits were explicitly declined |
+| Tracker/CI | Config read confirms repo integration absent. No capture, tracker mutation or CI watch. Local verification is not a remote-CI claim; Refs #8 and #5, not closing keywords |
+
+## Cleanup evidence
+
+Removed 16 owned acceptance sessions and evicted seven owned host locations, without touching
+other sessions/locations. Stopped both owned private servers (PIDs 420575 and 662915).
+Removed the owned fixture linked worktree with ordinary `git worktree remove`, without force.
+Deleted the exact owned acceptance tree `/tmp/scratch-acceptance-H6AXEm`, including npm-installed
+packages, tarball, isolated config, old/new fixtures, probe state, context captures, diffs and logs.
+All verification/commit-message logs created by this run were removed. Cleanup touched no
+user-global config, non-fixture repository, pre-existing worktree or user legacy state. Cleanup: done.
+
+Final post-cleanup gate: `npm run verify` passed type-check, all 1,669 tests with zero failures
+or skips, and version parity 4.0.1. The owned final verification log was deleted.
+
+## Issue closes
+
+| Issue | PR | Commits | Branch | State |
+|---|---|---|---|---|
+| gh:8 | — | 52535bd, 1280555, 99c0ba8, 93ebb22, e0c672a, 5dd1912 | main | blocked (repo integration off; closing not authorised) |
+| gh:5 | — | 4b6d85c, 25d7534, 6d3cb6e | main | blocked (repo integration off; closing not authorised) |
+
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green
 implementation gate. No tracker mutation is authorised. Repo integration is absent.
