@@ -1,0 +1,96 @@
+# Ambiguity Register: repository-local scratch and installer template roots
+
+> **Status**: ✅ GATE PASSED — all 12 items resolved
+> **Implements**: gh:8, gh:5
+> **CodeOps Artifact Schema**: 1
+> **Last Updated**: 2026-12-07 13:35
+
+## Planning boundaries
+
+| Boundary | Authorised scope |
+|---|---|
+| Planning target | Issues #8 and #5, including default-on automatic effort for the seven existing supporting skills. |
+| Context artifacts | Issue reports, source, tests, current requirements, shared contracts, standards, skills, installed SDK declarations, and official OpenCode V2 plugin documentation. |
+| Modification set now | This plan directory and its roadmap link. The original boundary was plan-only with no commits; the subsequent preflight request authorised local audit commits, and the user's later “I approve” authorises the six bounded plan corrections and checklist consolidation. No implementation, release, push or tracker mutation. |
+| Modification set at execution | The directly affected source, tests, shipped instructions and generated artifacts identified by the component specifications. Update only the current RD-03 default-effort clause; preserve historical decision records. |
+
+## Decisions
+
+| ID | Category | Decision | Authority | Status |
+|---|---|---|---|---|
+| AR-1 | Scope; naming | Use `<current-repository-or-worktree>/codeops/tmp/<runtime-id>/`, not the installed package or OS-temp root. | User selected “codeops/tmp (Recommended)”. | ✅ Resolved |
+| AR-2 | Behavior; failure | No repository or unavailable/unsafe scratch: warn, disable scratch-dependent automatic effort, use no OS-temp fallback, and continue ordinary work where possible. | User selected “Warn, disable auto-effort (Recommended)”. | ✅ Resolved |
+| AR-3 | Feature; behavior | Automatic effort is on by default for exactly the seven existing supporting skills, with an explicit opt-out. | User selected “On by default (Recommended)”. | ✅ Resolved |
+| AR-4 | Technical; provenance | Prefer templates beside the actual running installer; use `CODEOPS_PLUGIN_ROOT` only as fallback and disclose the selected source. | User selected “Own package first (Recommended)”. | ✅ Resolved |
+| AR-5 | Data protection | Scratch must be effectively Git-ignored without ignoring other CodeOps artifacts. | User explicitly requested Git exclusion and confirmed. | ✅ Resolved |
+| AR-6 | Scope | Create a detailed plan only. | Original request, enhanced prompt and subsequent confirmation. | ✅ Resolved |
+| AR-7 | Integration; ownership | Reuse an effective ignore rule, otherwise safely create `codeops/tmp/.gitignore` containing `*`. Preserve existing files; verify exclusion; disable scratch on conflict. Add `/codeops/tmp/` to this project's root `.gitignore` during implementation. | User selected “Scratch-local ignore (Recommended)”. | ✅ Resolved |
+| AR-8 | Data; concurrency | Keep runtime-shared, last-writer effort state. `--no-auto-effort` contributes no automatic state or child markers and does not clear others' state. Explicit markers/routing remain valid. Disclose concurrent influence and the existing completion-clear limitation. Do not promise isolation. | User selected “Keep bounded scope (Recommended)” after independent challenge. | ✅ Resolved |
+| AR-9 | Artifact scope | Save the standard plan in `plans/fix-repo-temp-and-template-roots/` and link it in the roadmap. | User selected “Repo CodeOps plan (Recommended)” after leaving Plan mode. | ✅ Resolved |
+| AR-10 | Technical; behavior; verification | Required explicit repository inputs; Git worktree-root discovery; matching plugin/Python paths; `--no-auto-effort`; reject duplicate/conflicting switches; preserve sentinel handling, schema and provider mappings; honest request/application notices; inherit for a phase without a suggestion. Update contradictory current instructions and specific RD-03 wording, plus explicitly superseded path/default assertions. Full gate: `npm run verify`. | User approved the complete bounded design through “Repo CodeOps plan (Recommended)”. | ✅ Resolved |
+| AR-11 | Security; retention | Conservative cleanup: per-task cleanup remains; never delete the shared runtime directory on unload; do not delete other runtimes whose inactivity is unproved. Document manual crash-leftover cleanup. No heartbeat or locking system. | User selected “Conservative cleanup (Recommended)”. | ✅ Resolved |
+| AR-12 | Error behavior; provenance | Environment fallback only when the local `agent-templates` directory is absent. A present local source with required missing/unreadable/invalid templates fails before output writes. Validate only templates needed by the invocation; resolve a symlinked script to its actual package; never mix sources. | User selected “Only when absent (Recommended)”. | ✅ Resolved |
+
+## Coverage Map
+
+> **Coverage**: 4/4 clusters · 12/12 categories · 11 candidates before deduplication · 3 residual limits · Effort: high/xhigh→unavailable · Independence: uniform-effort (declared; applied diversity unverified)
+> **Freshness**: Coverage as of 2026-12-07; session scope, current source, component design and final user decisions.
+
+| Cluster | Area | Examined | Not examined / limit | Candidates | Notes / limit | Confidence |
+|---|---|---|---|---|---|---|
+| C1 | Product and scope | Feature, scope and presentation; consumer ignore ownership; truthful effort notices | Written-plan audit occurs after authoring | 3 | Resolved by AR-2, AR-7, AR-8, AR-10 | High |
+| C2 | Behavior and edges | Root binding, unavailable storage, flags, integration boundaries | Real shared-server routing not exercised | 3 | AR-1, AR-2, AR-8, AR-10; proposal to clear others' state rejected | High |
+| C3 | Technical and data | Required context, API inputs, Python trust boundary, schema and state lifecycle | New API and permission fixtures not executed | 3 | AR-1, AR-8, AR-10; authoritative repository context must not come solely from `--dir` | High |
+| C4 | Risk and stakeholders | Symlinks, tracked/foreign files, cleanup ownership, consumer mutation | Attack fixtures and mixed-version package smoke not executed | 2 | AR-2, AR-7, AR-11; inline recheck after final decisions supersedes the earlier age-sweep assumption | High |
+
+**Source note:** C1 CV-001/002/003 → AR-7/8/10; C2 CV-01/02/03 → AR-1/2/8/10; C3 CV-01/02/03 → AR-1/8/10; C4 CV-001/002 → AR-2/7/11. Source-validity decisions also incorporate the installer specialist's review.
+
+## Resolution notes
+
+### Independent challenge: shared effort
+
+Two auditors disagreed about clearing shared state on opt-out. The independent challenger
+recommended contribution-only opt-out: clearing others' state neither provides isolation nor
+respects ownership. The user explicitly accepted the bounded contract and concurrent limitation.
+
+Confidence: High on the source facts and the accepted scope.
+Hardening: The review made concurrent influence and completion clearing explicit rather than
+describing the current mechanism as session-isolated.
+Challenger: converged on contribution-only opt-out; rejected clear-on-entry.
+
+### Scope and support machinery
+
+Reuse the existing helpers, CLI, plugin hooks and instruction-based skill options. No new
+dependency, parser framework, session transport, lock/heartbeat service, location registry,
+configurable temp-base setting, or schema is approved. Ordinary bounded path-validation helpers
+and regression tests are direct implementation work, not a new subsystem.
+
+### Compatibility and history
+
+Current requirements and shipped instructions will describe the new behavior. Do not rewrite
+completed plans or the historical requirements ambiguity register. The specific superseded
+RD-03 clause receives a scoped correction during execution. Artifact schema 1 remains unchanged.
+Product version changes remain the release tool's responsibility.
+
+### Approved preflight corrections
+
+After the six findings and the independent proportionality check were presented, the user
+replied **“I approve”**. This authorises PF-001–006's target-local plan corrections and the
+51-to-19 checklist consolidation, followed by a re-scan. Preserve the twelve decisions above.
+The [preflight report](00-preflight-report.md) owns finding history and verification.
+
+Keep the three phases and all original work. Use one implementation-and-green task per phase
+with ordered non-completion-gated substeps; retain red-first specifications, reviews and
+acceptance. ST-27a/27b separate phase-owned assertions without dropping an oracle.
+The Git environment correction is a child-only `GIT_` filter in existing helpers, not an
+environment framework. Other corrections are wording, direct propagation and existing-smoke
+extensions. No new subsystem or implementation is authorised by this approval.
+
+### Coverage limits
+
+1. Actual OpenCode shared-server location routing must be demonstrated at acceptance.
+2. Permission, symlink, tracked-content and partial-failure fixtures must run during implementation.
+3. Installed-package behavior and plugin/skill mixed versions require an acceptance smoke.
+
+These are explicit verification obligations, not permission to guess or enlarge the design.
+If acceptance contradicts the bounded root-binding design, stop and return to the user.

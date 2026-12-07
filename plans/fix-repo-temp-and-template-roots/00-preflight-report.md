@@ -1,10 +1,10 @@
 # Preflight Report: repository-local scratch and template roots
 
-> **Status**: ❌ PREFLIGHT BLOCKED — 2 critical/major unresolved; 4 minor corrections also open
-> **Iteration**: 1 — first scan
+> **Status**: ✅ PREFLIGHT PASSED — all 6 findings resolved; 0 new findings
+> **Iteration**: 2 — bounded re-scan after user-approved corrections
 > **Artifact**: Full implementation plan at `plans/fix-repo-temp-and-template-roots/`
-> **Reviewed revision**: HEAD `6c57d5bc5c6c3589114ccf0ae0d58489e7ab28cd`; nine uncommitted inputs identified below
-> **Input SHA-256**: `e10922c8846cc17dbfe6e6a0c160bbea5fae0b19e2dad7d8d5f4aa1f93fa6c56`
+> **Reviewed revision**: Runtime baseline `6c57d5bc5c6c3589114ccf0ae0d58489e7ab28cd`; corrective review starts at report-only commit `479e8c8`
+> **Input SHA-256**: `d3233d9f08f2ab750407241eab971966a58131d7279832035c9d3c3ceb63c8e2`
 > **Codebase Grounded**: At least 10 source/API files and 1 test file examined; 24 local links verified
 > **Independence**: uniform-effort — five fresh-context generic auditor packets; no model/effort override requested or verified
 > **Last Updated**: 2026-12-07
@@ -18,14 +18,15 @@
 | Context only | `AGENTS.md`, source and tests cited below, SDK declarations, shared workflow contracts, current RD-03, roadmap, official Git and OpenCode V2 documentation |
 | Product baseline | Issues gh:8/gh:5; worktree-local ignored scratch, seven-skill default effort, package-first templates; existing bounded helpers, CLI, hooks and instructions |
 | Scope mode | Strict; no optional additions proposed |
-| Modification set | This report only. No plan corrections, implementation, roadmap advancement, tracker changes, push or release |
-| Existing user work | Roadmap modifications and all nine untracked plan documents predated this audit and remain untouched |
-| Auto-design | Eligible technical resolutions may be selected and recorded; fixes and risk acceptance are not authorised |
+| Modification set | Nine target plan inputs and this report; the target's roadmap row may advance only after a pass. No implementation, tracker changes, push or release |
+| Existing user work | The roadmap link and nine plan documents predated iteration 1. User approval now authorises the six bounded corrections to them; unrelated work remains protected |
+| Auto-design | Technical resolutions were selected in iteration 1; the later user “I approve” explicitly authorises their bounded application. No risk acceptance |
 | Root invocation ID | `preflight-ses_dafcfc127ffev0hi3hCkzd0zmT` |
 | Policy version | `_shared/auto-design.md`, version 1 |
 
-This plan was not authored in this session. Fresh reviewer contexts reduce shared-context bias,
-but model diversity and applied effort diversity were not established. No dedicated
+The original plan was not authored in this session; the iteration 2 corrections were.
+This is a same-session corrective re-scan with separate reviewer contexts, not a fully
+independent fresh-session audit. Model diversity and applied effort diversity were not established. No dedicated
 `preflight-auditor` role was available, so complete bounded packets used generic reviewers.
 Accepted AR-8 shared-effort and completion-clear risks are not reopened.
 
@@ -41,11 +42,29 @@ Accepted AR-8 shared-effort and completion-clear risks are not reopened.
 | Host boundary | Installed shell/context declarations match the plan's API claims. Official V2 documentation says instance location is not every accessible session/event |
 | Size/proportionality | Existing keep-whole verdicts in `02-current-state.md:56–72` cover the bounded changes; no new support framework is required |
 
-### Input revision manifest
+### Iteration 2 input revision manifest (current)
+
+This is the passing revision, using the same aggregate algorithm defined below. Final index,
+roadmap-reference and verification-status wording is included; the report itself is excluded.
+
+| Input | SHA-256 |
+|---|---|
+| `00-ambiguity-register.md` | `963f889a93e549125facb1eeb1271b5272fb7a91f71fcb73f6e60d80d6e82526` |
+| `00-index.md` | `f50fe1bfa03f4adc1675eeb1423742d5c5ff031b8bcedc44d52a9d90d8c59756` |
+| `01-requirements.md` | `3400781c102c5a044eebc6a2a71789b528d44398fe81649194bb35f56ef5898d` |
+| `02-current-state.md` | `a12f68d086f8db75a6297fb8043e4258c974ebc4d82bdcdd50b5dad61d5a6fbf` |
+| `03-01-repository-scratch.md` | `1391fdb65219138cd14d46f73148be8b242e590d71406f395b2937e0e6be2bb7` |
+| `03-02-effort-runtime.md` | `ead23ef595e6f73f40c699b441b6312ebaba7dfbad34e5b2d4d5520fa085a230` |
+| `03-03-template-resolution.md` | `525acca0acdc33bfcb4d06317a65d5160ad419bf6a4430f150e2fa36a560cd04` |
+| `07-testing-strategy.md` | `3b8d05d8fe09810b2b42a17eb374a2684eef8ab4911f7f65959fd4e5fa12d64d` |
+| `99-execution-plan.md` | `86fe437d581b1a7d7207efeee2baca7374571ce426d826d97ea5686b568a79d6` |
+
+### Iteration 1 input revision manifest
 
 For each filename below, hash its exact bytes with SHA-256. The aggregate input hash is SHA-256
 of sorted UTF-8 records `filename + NUL + lowercase_digest + LF`. Generated audit reports and
-checkpoints are excluded.
+checkpoints are excluded. The iteration 1 aggregate was
+`e10922c8846cc17dbfe6e6a0c160bbea5fae0b19e2dad7d8d5f4aa1f93fa6c56`.
 
 | Input | SHA-256 |
 |---|---|
@@ -59,7 +78,7 @@ checkpoints are excluded.
 | `07-testing-strategy.md` | `6d3b4c4062e76872d38a1eda26e1048806c1a8bba8bb6f8b771ba2508fe37206` |
 | `99-execution-plan.md` | `010ccb97be6e5296b9515d844bc4aff4249ecd2caf5af7455dcc09815a0a2db1` |
 
-## Summary by dimension
+## Iteration 1 summary by dimension (historical)
 
 Finding IDs may appear in several dimensions; the six unique root causes are not additive.
 
@@ -87,7 +106,7 @@ Finding IDs may appear in several dimensions; the six unique root causes are not
 | Data and migration | New root/API contract, persistent scratch metadata, legacy state and mixed package versions. Dedicated review completed; PF-005 identifies the remaining mismatch oracle |
 | Not selected | No grammar/IR, financial flow or browser/HTTP application is changed; generic filesystem/CLI safety remains covered |
 
-## Summary by severity
+## Iteration 1 summary by severity (historical)
 
 | Severity | Count | State |
 |---|---|---|
@@ -97,6 +116,11 @@ Finding IDs may appear in several dimensions; the six unique root causes are not
 | Observation | 0 | — |
 
 ## Findings
+
+The six entries below preserve the original defects, options and delegated decisions from
+iteration 1. The iteration 2 correction evidence and current resolution ledger supersede their
+historical open states. User approval followed the independent proportionality review: all six
+corrections were retained; execution overhead, not the approved architecture, was simplified.
 
 ### PF-001: Git environment can redirect repository and index validation 🟠 MAJOR
 
@@ -345,18 +369,36 @@ only on skill-level overrides leaves the shared contract contradictory.
 **Reopen triggers:** Packet ownership is consolidated elsewhere or the shared contract already acquires the required exception.
 **Resolution state:** Open — fix permission required.
 
+## Iteration 2 correction evidence
+
+The user explicitly approved the bounded corrections and 51-to-19 consolidation, then authorised
+application and re-scan through that approval. No implementation has started.
+
+| Finding | Applied plan correction | Recheck |
+|---|---|---|
+| PF-001 | `03-01` names one child-only, case-insensitive `GIT_` environment filter; `03-02` and R-1–4 validation use the same policy; ST-6/7/10/15 cover redirects, injected config, real index and parent-environment preservation | Verified — risk and grounding |
+| PF-002 | `99-execution-plan.md` now has 19 tasks: 5/7/7 across the unchanged phases. Each implementation session is one green task with ordered non-gated substeps; all original paths/work and test-first/review/acceptance obligations remain | Verified — delivery and soundness |
+| PF-003 | ST-27a covers Phase 2 hygiene; ST-27b covers Phase 3 default/opt-out policy. Tasks and test-file ownership name their respective clauses; 31 cases total without renumbering other IDs | Verified — delivery, soundness and fit |
+| PF-004 | R-9, `03-02`, ST-25 and Phase 3 explicitly preserve forced-run state/markers through no-suggestion phases; default/bare phase-following mode clears and inherits | Verified — soundness |
+| PF-005 | ST-30 and the existing acceptance smoke define both mismatch directions, expected CLI rejection, new-skill advise-only continuation and coherent recovery; no compatibility shim or claim that old code implements new guarantees | Verified — fit and migration |
+| PF-006 | `_shared/coverage-hunt.md` and existing content tests are explicit in the affected map, `03-02`, ST-23/27b, Phase 3 substeps and declared regressions | Verified — grounding and delivery |
+
+This is a plan-only correction: the guard and new behavior still require red-first implementation
+tests during execution. Independent re-scan covers all 13 dimensions and the concurrency and
+migration lenses, checking fix consequences without expanding scope.
+
 ## Resolution ledger
 
 | Finding | Technical ruling | Fix applied | Risk accepted |
 |---|---|---|---|
-| PF-001 | Delegated, independently challenged: bounded child-only Git environment policy, otherwise unavailable | No | No |
-| PF-002 | Delegated, independently challenged: atomic implementation-and-green task per phase | No | No |
-| PF-003 | Delegated: split hygiene/default-policy oracles | No | No |
-| PF-004 | Delegated: preserve forced-run precedence | No | No |
-| PF-005 | Delegated: extend existing mixed-version smoke | No | No |
-| PF-006 | Delegated: align canonical coverage packet rules | No | No |
+| PF-001 | Resolved — user approved; separate-context recheck passed | Plan only | No |
+| PF-002 | Resolved — user approved; separate-context recheck passed | Plan only | No |
+| PF-003 | Resolved — user approved; separate-context recheck passed | Plan only | No |
+| PF-004 | Resolved — user approved; separate-context recheck passed | Plan only | No |
+| PF-005 | Resolved — user approved; separate-context recheck passed | Plan only | No |
+| PF-006 | Resolved — user approved; separate-context recheck passed | Plan only | No |
 
-## Verification and limits
+## Iteration 1 verification and limits (historical)
 
 | Check | Result |
 |---|---|
@@ -378,7 +420,7 @@ Repo integration is absent. No issue candidates are recorded and no tracker call
 The roadmap does not advance while major findings remain open. Selecting a correction does
 not resolve a finding until the authorised edit is applied and verified.
 
-## Verdict and next steps
+## Iteration 1 verdict (historical)
 
 **❌ PREFLIGHT BLOCKED — 2 critical/major unresolved.** All six findings have eligible technical
 corrections selected; none is applied, dismissed, deferred or accepted as risk. Baseline test
@@ -390,6 +432,39 @@ success does not demonstrate the proposed behavior or repair the plan's executio
 | Apply authorised corrections and run iteration 2 across the unchanged target | Preflight lead |
 | Advance only T-14 to Plan Preflighted if the corrected artifact passes | Roadmap workflow |
 
-Implementation remains **0/51 tasks**; no phase or issue is complete. Any changed task count must
-be recomputed during the authorised PF-002 correction. Consider a human filesystem/security
-review in addition to the automated review of this root-boundary design.
+The historical implementation count was **0/51 tasks**. The authorised consolidation now has
+**0/19 tasks**; parser validation reports no problems or warnings. No implementation or issue is
+complete. Consider a human filesystem/security review in addition to automated review of this
+root-boundary design.
+
+## Iteration 2 result and next steps
+
+**✅ PREFLIGHT PASSED — all 6 findings resolved.** No new or residual findings; no finding was
+dismissed, deferred or waived. All 13 dimensions and both selected domain lenses were rechecked
+by their five assigned reviewer contexts. No third iteration is required.
+
+| Cluster | Dimensions / lens | Result |
+|---|---|---|
+| Soundness | 1, 3, 12 | Clean; forced-run precedence and phase-owned oracles verified |
+| Grounding | 2, 13, including all ten alignment subchecks | Clean; owning-contract propagation verified |
+| Delivery | 4, 5, 11 | Clean; complete green task boundaries and retained work verified |
+| Risk | 6, 8, 9; distributed/concurrent | Clean; bounded Git policy and accepted AR-8 limits verified |
+| Fit | 7, 10; data/migration | Clean; concrete mismatch expectations and recovery verified |
+
+| Verification | Result |
+|---|---|
+| Full gate repeated after corrections | `npm run verify`: type-check, 1,440 tests in 475 suites, zero failures/skips, version parity 4.0.1 |
+| Task parser | Ready; 19 not started; phase totals 5/7/7; no problems or warnings |
+| Mapping and retention | 19 unique issue mappings, no missing/phantom tasks; all 89 explicit original execution paths retained directly or in named grouped lists |
+| Specifications and links | 31 unique cases; all 27 input links and the explicit cross-document anchor valid |
+| Test map | `node bin/codeops-test.mjs check --strict`: `map ok` |
+| Modification scope | Plan inputs/report and only the T-14 roadmap transition; no source, tests, generated agents, versions or tracker state changed |
+| Runtime acceptance | Still future execution work; no claim that either issue is implemented or fixed |
+
+Roadmap T-14 advances to **Plan Preflighted**, not Executing or Done. Implementation is
+**0/19 tasks**: Phase 1 has 5 remaining, Phase 2 has 7, and Phase 3 has 7.
+
+| Next action | Owner |
+|---|---|
+| Start the plan only on a separate execution request | User / exec-plan |
+| Retain red-first implementation, required reviews and mandatory live/package acceptance | Executor |

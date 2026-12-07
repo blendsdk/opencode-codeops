@@ -1,0 +1,201 @@
+# Execution Plan: repository-local scratch and template roots
+
+> **Parent**: [Index](00-index.md)
+> **Last Updated**: 2026-12-07
+> **Progress**: 0/19 tasks (0%)
+> **CodeOps Artifact Schema**: 1
+
+## Implementation Phases
+
+| Phase | Title | Tasks | Dependency |
+|---|---|---|---|
+| 1 | Correct installer template provenance | 5 | None |
+| 2 | Deliver the coordinated repository-scratch contract | 7 | Phase 1, including required specialist review |
+| 3 | Enable automatic effort by default and prove acceptance | 7 | Phase 2 |
+
+**Total: 19 tasks across 3 implementation phases and 9 ordered sessions.**
+No implementation task is complete merely because this plan exists.
+
+> **EXECUTION RULE — every executing agent**
+>
+> The phase checkboxes below are the sole progress authority. Each task appears once.
+> Record implementation as `[~]`, verification as `[x]`, and blockers as `[!]` with a visible
+> reason using:
+> `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan plans/fix-repo-temp-and-template-roots --task <id> --state implemented|done|blocked`.
+> For a blocker also pass `--note "<short reason>"`. The helper updates timestamps and the
+> progress header. Resume the first `[~]`, otherwise the first `[ ]`; never batch marks or
+> hand-edit completion. Only verified `[x]` tasks count as done.
+
+Record a phase-start baseline through the executor's existing snapshot mechanism. Task-local
+verification uses the valid test map and explicitly included feature specs; each phase's full
+gate is mandatory. Commit behavior belongs to `exec-plan` and the `git-commit` skill, not this
+plan. No commit, push, release or issue close is authorised merely by planning approval.
+
+Each Session *.2 contains one atomic implementation-and-green task. Its numbered substeps are
+an ordered work checklist, not independently completion-gated tasks. Mark that task `[~]`
+before verification and promote it only after its whole implementation and declared specs are
+green. Factual resume notes may identify the last substep worked on without claiming verified
+completion. Do not skip tests, relax the executor's task gate or add task-transaction machinery.
+The consolidation preserves all original work; specification authoring/red evidence, later
+hardening, required reviews and acceptance remain separate.
+
+## Phase 1: installer provenance (gh:5)
+
+> **Reasoning**: high — source provenance, generation compatibility and output ownership
+
+**Reference:** [03-03](03-03-template-resolution.md); AR-4/12.
+Required independent specialist: `agent-pipeline-reviewer`.
+
+### Session 1.1 — Specification tests before implementation
+
+- [ ] 1.1.1 [spec-author] Add copied-package provenance specifications — `scripts/install-agent-root.spec.test.mjs`; ST-1–5.
+- [ ] 1.1.2 Run only the declared provenance specification file and record red evidence — ST-1–5; explain any pre-existing passes.
+
+### Session 1.2 — Implementation and green
+
+- [ ] 1.2.1 Deliver installer provenance and verify it green as one task — `scripts/install_agents.py`; 03-03, AR-4/12, ST-1–5. Complete the ordered substeps below before task promotion.
+
+1. Implement real-script-package-first selection and required-template preflight before output writes.
+2. Add one stderr source notice and correct failure advice without altering generated content.
+3. Run `scripts/install-agent-root.spec.test.mjs` green and existing installer/golden regressions.
+
+### Session 1.3 — Implementation tests and phase gate
+
+- [ ] 1.3.1 Add focused resolver/preflight error and source/output isolation tests — `scripts/install-agent-root.impl.test.mjs`; 03-03.
+- [ ] 1.3.2 Obtain `agent-pipeline-reviewer` review, resolve findings and run the full phase gate — `scripts/install_agents.py` and provenance tests; record evidence in execution findings.
+
+**Declared specs:** `scripts/install-agent-root.spec.test.mjs`.
+**Verify (gate):** `npm run verify`.
+
+## Phase 2: coordinated repository-scratch contract (gh:8)
+
+> **Reasoning**: high — filesystem security, shared-runtime boundaries and path compatibility
+
+**Reference:** [03-01](03-01-repository-scratch.md), 03-02 binding/Python sections, 03-03 regeneration;
+AR-1/2/4/5/7/10/11/12.
+
+This is one coordinated phase: changing the required root APIs alone would break their consumers.
+Do not declare a helper-only phase complete while the plugin, Python CLI, fixtures or shipped
+hygiene instructions still use incompatible contracts. Keep each task bounded, but complete
+the entire phase before its full gate and review.
+
+### Session 2.1 — Specification tests before implementation
+
+- [ ] 2.1.1 [spec-author] Add real-Git root/ignore and filesystem-boundary specifications — `bin/repository-tmp.spec.test.mjs`, `tests/security/security.repository-scratch.spec.test.mjs`; ST-6–13.
+- [ ] 2.1.2 [spec-author] Add real plugin-to-Python binding specifications and independent-root CLI cases — `plugin/repository-effort.spec.test.mjs`, `scripts/effort.spec.test.mjs`; ST-14–20/30.
+- [ ] 2.1.3 [spec-author] Add conservative-lifecycle and contradictory-hygiene specifications — `plugin/temp-lifecycle.spec.test.mjs`, `scripts/hygiene-content.spec.test.mjs`; ST-12/27a/28. Do not introduce the Phase 3 ST-27b oracle yet.
+- [ ] 2.1.4 Run Phase 2 declared specifications only; record red failures and explicitly identify the superseded legacy path/sweep assertions — ST-6–20/27a/28/30, AR-10/11. ST-30's installed-version mismatch matrix remains live acceptance work in 3.3.3.
+
+### Session 2.2 — Implementation and green
+
+- [ ] 2.2.1 Deliver the coordinated repository-scratch contract and verify it green as one task — 03-01/02 binding/Python, 03-03 regeneration; ST-6–20/27a/28 and the Phase 2 legacy-state portion of ST-30. Complete all ordered substeps below before task promotion.
+
+1. Implement strict explicit-CWD Git-root discovery and required repository-aware path APIs in
+   `bin/lib/tmp-hygiene.mjs` and `bin/lib/tmp-hygiene.d.mts`. Apply the child-only `GIT_` filter
+   consistently to root/index/ignore calls; cover the new ST-6/7/10 environment cases.
+2. Implement narrow ignore provisioning, tracked-content refusal and safe path readiness in the
+   existing temp helper; add this project's anchored `.gitignore` rule.
+3. Remove age-only runtime deletion and unused sweep-only exports/declarations without a
+   replacement service. Preserve foreign/runtime directories under AR-11.
+4. Require the same repository context and safe state/read/trace targets in
+   `bin/lib/reasoning-effort.mjs` and its `.d.mts`; ST-11/16/19.
+5. Add independently verified `--root` to Python set/clear/status and handle atomic-write failures
+   in `scripts/codeops_effort.py`; use the identical child-only Git rule; ST-14–16.
+6. Bind setup-scoped runtime identity, shell export, reads, tracing and failure notices in
+   `plugin/index.ts`; remove the startup sweep; ST-8/14/17–19.
+7. Migrate only superseded temp-path fixtures/assertions in `bin/tmp-hygiene.impl.test.mjs`,
+   `bin/reasoning-effort.spec.test.mjs`, `bin/reasoning-effort.impl.test.mjs`,
+   `bin/effort-vocabulary.spec.test.mjs`, `bin/effort-vocabulary.impl.test.mjs` and
+   `plugin/temp-lifecycle.spec.test.mjs`; preserve unrelated oracles.
+8. Update `_shared/workspace-hygiene.md`, `standards/coding-standards.md` and
+   `standards/coding-standards-full.md`. Correct active fallback and safe `--root` examples in
+   `_shared/issue-capture.md`, `skills/exec-plan/execution-protocol.md` and
+   `skills/git-commit/SKILL.md`; ST-27a. Leave default activation to Phase 3.
+9. Align only hygiene footers in these existing skill sources:
+   `analyze-agents`, `analyze-project`, `assess-file-size`, `clean-comments`, `exec-plan`,
+   `git-commit`, `grill-me`, `issues`, `make-plan`, `make-requirements`, `organize-tests`,
+   `outcome-review`, `preflight`, `retro-requirements`, `roadmap`, `setup-codeops`, `setup-repo`,
+   `setup-routing`, `techdocs` and `upgrade-plan` (`skills/<name>/SKILL.md`); ST-27a.
+10. Align the 14 `agent-templates/` hygiene sources: `codebase-scout.md`,
+    `design-challenger.md`, `perf-auditor.md`, `phase-reviewer.md`, `plan-task-executor.md`,
+    `plan-task-executor-opus.md`, `preflight-auditor.md`, `security-auditor.md`,
+    `spec-test-author.md`, `financial-integrity-auditor.md`, `concurrency-auditor.md`,
+    `semantics-reviewer.md`, `domain-specialist-reviewer.md` and
+    `domain-specialist-executor.md`; ST-27a.
+11. Regenerate all 12 packaged catalog roles and existing managed local catalog copies through
+    the canonical generator: `explorer`, `design-challenger`, `performance-auditor`,
+    `correctness-reviewer`, `executor`, `demanding-executor`, `preflight-auditor`,
+    `security-auditor`, `spec-test-author`, `financial-integrity-auditor`, `concurrency-auditor`
+    and `semantics-reviewer` (`agents/<role>.md` and `.opencode/agents/<role>.md`).
+    Preserve hand-authored files and use ordinary output directories; 03-03, ST-28.
+12. Regenerate `scripts/fixtures/catalog-executor.golden.md` and
+    `.opencode/agents/agent-pipeline-reviewer.md` through the canonical generator; ST-28.
+13. Document scratch/cleanup behavior and scoped compatibility in `README.md` and `CHANGELOG.md`.
+14. Run every Phase 2 declared specification green and generation/parity regressions.
+    Fix implementation, not accepted oracles. ST-30's live mismatch matrix belongs to 3.3.3.
+
+### Session 2.3 — Implementation tests and phase gate
+
+- [ ] 2.3.1 Add bounded failure/interleaving coverage using existing patterns — `plugin/repository-effort.impl.test.mjs`, `scripts/effort.impl.test.mjs`, `bin/tmp-hygiene.impl.test.mjs`; 03-01/02.
+- [ ] 2.3.2 Obtain security/concurrency review and required `agent-pipeline-reviewer` artifact review; remeasure touched files, check the test map and run the full phase gate — record actual scope and limitations in execution findings.
+
+**Declared specs:** `bin/repository-tmp.spec.test.mjs`,
+`tests/security/security.repository-scratch.spec.test.mjs`,
+`plugin/repository-effort.spec.test.mjs`, `scripts/effort.spec.test.mjs`,
+`scripts/hygiene-content.spec.test.mjs`, `plugin/temp-lifecycle.spec.test.mjs`.
+**Verify (gate):** `npm run verify`.
+
+## Phase 3: default automatic effort and acceptance (gh:8)
+
+> **Reasoning**: high — user-visible defaults, shared-state limitations and compatibility
+
+**Reference:** [03-02](03-02-effort-runtime.md); AR-2/3/8/10.
+Phase 1's provenance behavior remains a mandatory regression gate for issue gh:5.
+
+### Session 3.1 — Specification tests before implementation
+
+- [ ] 3.1.1 [spec-author] Add instruction-contract specifications for all supported options, defaults, packet/cleanup paths and truthful notices — `scripts/automatic-effort-defaults.spec.test.mjs`; ST-21–26/27b. Include forced-level/no-suggestion precedence and the canonical coverage-hunt opt-out exception.
+- [ ] 3.1.2 Run the declared default-effort specifications only and record red evidence — ST-21–26/27b; preserve unchanged provider/precedence oracles.
+
+### Session 3.2 — Implementation and green
+
+- [ ] 3.2.1 Deliver default automatic effort and verify it green as one task — 03-02, AR-2/3/8/10; ST-20–26/27b. Complete the ordered substeps below before task promotion.
+
+1. Update owning default/opt-out/state/disclosure rules in `_shared/reasoning-effort.md` and
+   `_shared/quality-profile.md`, plus only current FR-13 in
+   `requirements/RD-03-independence-and-effort.md`. Preserve whole-run forced-level precedence
+   and the accepted shared-state limitation.
+2. Align the six non-execution option blocks: `skills/make-requirements/SKILL.md`,
+   `skills/make-plan/SKILL.md`, `skills/preflight/SKILL.md`, `skills/grill-me/SKILL.md`,
+   `skills/retro-requirements/SKILL.md` and `skills/upgrade-plan/SKILL.md`; ST-21–24/26.
+3. Align `skills/exec-plan/SKILL.md` and `skills/exec-plan/execution-protocol.md`: automatic
+   packet composition, default/bare no-suggestion inheritance, forced-level precedence,
+   opt-out and wrap-up; ST-23–26.
+4. Align `_shared/coverage-hunt.md` packet/allocation rules and existing
+   `scripts/coverage-hunt-content.spec.test.mjs` assertions with contribution-only opt-out.
+   Preserve independent explicit markers/routing; add no transport.
+5. Align `skills/setup-routing/routing.md`, `README.md` and `CHANGELOG.md`; ST-27b.
+6. Run default-effort specifications green and existing reasoning/disclosure/coverage-content
+   regressions; ST-20–26/27b. Keep Phase 2 ST-27a hygiene assertions as regressions.
+
+### Session 3.3 — Implementation tests, full gate and acceptance
+
+- [ ] 3.3.1 Add focused content/lifecycle hardening without a Markdown-execution harness — `scripts/automatic-effort-defaults.impl.test.mjs`; 03-02, ST-21–26/27b.
+- [ ] 3.3.2 Review the final change, remeasure touched files, check the map and run full verification with every feature specification included — `npm run verify`; ST-1–26/27a/27b/28 and automated legacy-state checks from ST-30; live evidence remains 3.3.3.
+- [ ] 3.3.3 Perform isolated installed-package and real-host multi-repository/worktree acceptance; record actual applied-effort evidence and blockers — ST-29/30, 07 acceptance smoke.
+- [ ] 3.3.4 Record acceptance/cleanup evidence and release compatibility handoff in execution findings; leave issue closing, commits and publication to separately authorised workflows.
+
+**Declared specs:** `scripts/automatic-effort-defaults.spec.test.mjs`,
+`scripts/reasoning-effort-content.spec.test.mjs`, `scripts/effort-disclosure-content.spec.test.mjs`,
+`scripts/coverage-hunt-content.spec.test.mjs`,
+plus the previous phases' regression specifications.
+**Verify (gate):** `npm run verify`.
+
+## Completion criteria
+
+All tasks verified, all R-1–12 satisfied, required reviews completed, full gate green, mandatory
+live/package smokes evidenced, and only owned temporary artifacts cleaned. A blocked smoke or
+unresolved material review finding prevents a completion claim.
+
+The contribution-only opt-out and existing concurrent state-clear risk remain accepted
+limitations under AR-8. Do not report them as fixed. No issue is closed by this checklist alone.
