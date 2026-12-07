@@ -12,7 +12,8 @@ All notable changes to CodeOps are recorded here.
 
 - Agent generation uses templates beside the real running installer before considering
   `CODEOPS_PLUGIN_ROOT`. Only an absent local template directory permits fallback. Required
-  templates are checked before output writes.
+  templates are checked before output writes. Fallback roots must be absolute; check mode
+  requires templates only for managed outputs it actually compares.
 
 ## 4.0.1 — 2026-12-02
 

@@ -21,6 +21,7 @@
 | scripts/codeops_repo_overview.spec.test.mjs | keep-whole | One issue-list projection oracle; splitting would duplicate the fake-CLI fixture harness and divide a single immutable contract. | 329 | 2026-12-02 |
 | scripts/codeops_repo_pipelines.spec.test.mjs | keep-whole | One pipeline-command concern in one describe; no independent reuse; a further cut would duplicate the same harness imports and cross-cutting fixtures. | 583 | 2026-12-02 |
 | scripts/coverage-hunt-content.spec.test.mjs | keep-whole | One oracle for one shared protocol; every describe reads the same document through shared section helpers; a split would duplicate them | 414 | 2026-12-02 |
+| scripts/install_agents.py | keep-whole | Split declined by user: Keep installer whole for the bounded provenance fix; no new brief module, compatibility wrappers or fixture changes. | 1477 | 2026-12-07 |
 | scripts/issue-capture-content.impl.test.mjs | keep-whole | One protocol concern inside the 200–500 aim band; the drift block shares private helpers, so a split would duplicate or export them. | 366 | 2026-12-02 |
 | scripts/issue-capture-content.spec.test.mjs | keep-whole | One oracle for one protocol contract; the integration groups guard the same phrases and change together. The only seam duplicates helpers and adds a third map registration. | 1041 | 2026-12-02 |
 | scripts/page-removal-content.spec.test.mjs | keep-whole | One oracle for one RD's removal contract; every case shares the read, section, payload, and fixture helpers, so a split would duplicate or export them | 372 | 2026-12-02 |

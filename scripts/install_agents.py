@@ -432,7 +432,10 @@ def find_plugin_root() -> Optional[Path]:
         env_root = os.environ.get("CODEOPS_PLUGIN_ROOT")
         if not env_root:
             return None
-        candidate = Path(env_root).resolve()
+        fallback = Path(env_root)
+        if not fallback.is_absolute():
+            raise BriefError("CODEOPS_PLUGIN_ROOT must be an absolute package path for environment fallback")
+        candidate = fallback.resolve()
         if not os.path.lexists(candidate / "agent-templates"):
             return None
         source = "environment fallback"
@@ -441,7 +444,7 @@ def find_plugin_root() -> Optional[Path]:
     print(f"Agent templates: {json.dumps(str(directory))} ({source})", file=sys.stderr)
     try:
         resolved = directory.resolve(strict=True)
-        if candidate not in resolved.parents or not resolved.is_dir():
+        if (resolved != candidate and candidate not in resolved.parents) or not resolved.is_dir():
             raise BriefError(f"invalid agent-templates directory: {directory!s}")
         if not os.access(resolved, os.R_OK | os.X_OK):
             raise BriefError(f"unreadable agent-templates directory: {directory!s}")
@@ -1407,13 +1410,23 @@ def main() -> int:
                 raise BriefError(f"refusing to read through a symlinked brief path: {brief_path}")
             if project not in brief_path.resolve().parents:
                 raise BriefError(f"brief path escapes the project root: {brief_path}")
+            if not brief_path.is_file():
+                raise BriefError(f"brief is not a regular file: {brief_path}")
             brief = parse_brief(brief_path, args.custom)
             names = [CUSTOM_TEMPLATES[brief["kind"]]]
         else:
             names = [ROLE_TO_TEMPLATE[role] for role in roles]
             if args.check:
                 briefs, _ = collect_briefs(project)
-                names.extend(CUSTOM_TEMPLATES[brief["kind"]] for brief in briefs.values())
+                candidates = {role: ROLE_TO_TEMPLATE[role] for role in roles}
+                candidates.update({role: CUSTOM_TEMPLATES[brief["kind"]] for role, brief in briefs.items()})
+                names = []
+                # Missing and hand-authored outputs are reported, not compared.
+                # Match run_check's ownership rules before requiring an input.
+                for role, name in candidates.items():
+                    output = project / ".opencode" / "agents" / f"{role}.md"
+                    if not output.is_symlink() and is_codeops_generated(output):
+                        names.append(name)
         # Read each required input once, before creating any output directory.
         templates = {name: read_template(plugin_root, name) for name in dict.fromkeys(names)}
     except (BriefError, OSError, RuntimeError) as exc:

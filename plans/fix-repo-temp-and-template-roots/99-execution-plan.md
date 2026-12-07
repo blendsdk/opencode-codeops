@@ -1,19 +1,19 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 14:37
-> **Progress**: 4/19 tasks (21%)
+> **Last Updated**: 2026-12-07 15:21
+> **Progress**: 6/20 tasks (30%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
 
 | Phase | Title | Tasks | Dependency |
 |---|---|---|---|
-| 1 | Correct installer template provenance | 5 | None |
+| 1 | Correct installer template provenance | 6 | None |
 | 2 | Deliver the coordinated repository-scratch contract | 7 | Phase 1, including required specialist review |
 | 3 | Enable automatic effort by default and prove acceptance | 7 | Phase 2 |
 
-**Total: 19 tasks across 3 implementation phases and 9 ordered sessions.**
+**Total: 20 tasks across 3 implementation phases and 9 ordered sessions.**
 No implementation task is complete merely because this plan exists.
 
 > **EXECUTION RULE — every executing agent**
@@ -71,7 +71,8 @@ Required independent specialist: `agent-pipeline-reviewer`.
 ### Session 1.3 — Implementation tests and phase gate
 
 - [x] 1.3.1 Add focused resolver/preflight error and source/output isolation tests — `scripts/install-agent-root.impl.test.mjs`; 03-03. ✅ (completed: 2026-12-07 14:37; 7 hardening probes and 124 installer tests pass; reader-construction descriptor leak fixed; npm run verify passed)
-- [ ] 1.3.2 Obtain `agent-pipeline-reviewer` review, resolve findings and run the full phase gate — `scripts/install_agents.py` and provenance tests; record evidence in execution findings.
+- [x] 1.3.3 Resolve file-size verdict for `scripts/install_agents.py` — explicit user decision required; no extraction authorised. ✅ (completed: 2026-12-07 15:21; User declined split; helper-recorded keep-whole row is current at 1477 lines; full gate passed)
+- [x] 1.3.2 Obtain `agent-pipeline-reviewer` review, resolve findings and run the full phase gate — `scripts/install_agents.py` and provenance tests; record evidence in execution findings. ✅ (completed: 2026-12-07 15:21; All four approved findings fixed; single correctness and specialist re-reviews clean; 128 targeted tests and final npm run verify passed)
 
 **Declared specs:** `scripts/install-agent-root.spec.test.mjs`.
 **Verify (gate):** `npm run verify`.

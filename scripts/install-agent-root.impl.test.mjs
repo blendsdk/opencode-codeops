@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url"
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 /** Python setup creates isolated source/output trees and always removes owned fixtures. */
 const PRELUDE = `
-import contextlib, io, json, os, pathlib, shutil, sys, tempfile
+import contextlib, io, json, os, pathlib, shutil, subprocess, sys, tempfile
 from unittest.mock import patch
 sys.path.insert(0, ${JSON.stringify(join(ROOT, "scripts"))})
 import install_agents as ia
@@ -169,11 +169,92 @@ brief = project / "codeops" / "specialists" / "source-reviewer.md"
 brief.parent.mkdir(parents=True)
 brief.write_text("---\\nrole: source-reviewer\\nkind: reviewer\\ndescription: Source check\\n---\\n\\nBody\\n", encoding="utf-8")
 sys.argv = ["install_agents.py", "--project", str(project), "--roles", "executor", "--check"]
-with contextlib.redirect_stdout(io.StringIO()):
+with contextlib.redirect_stdout(io.StringIO()) as output:
     status = ia.main()
 print(json.dumps({"status": status, "unchanged": catalog.read_bytes() == before,
-                  "files": sorted(path.name for path in agents.iterdir())}))
+                  "files": sorted(path.name for path in agents.iterdir()),
+                  "missingReported": "MISSING: source-reviewer" in output.getvalue()}))
 `)
-    assert.deepEqual(result, { status: 1, unchanged: true, files: ["executor.md"] })
+    assert.deepEqual(result, { status: 1, unchanged: true, files: ["executor.md"], missingReported: true })
+  })
+
+  it("should reject a FIFO brief before reading it during custom dry-run", () => {
+    const result = probe(`
+brief = project / "codeops" / "specialists" / "source-reviewer.md"
+brief.parent.mkdir(parents=True)
+os.mkfifo(brief)
+try:
+    completed = subprocess.run(
+        [sys.executable, ia.__file__, "--project", str(project), "--custom", "source-reviewer", "--dry-run"],
+        capture_output=True, text=True, timeout=3)
+except subprocess.TimeoutExpired:
+    result = {"timedOut": True}
+else:
+    result = {"timedOut": False, "status": completed.returncode, "error": completed.stderr,
+              "outputAbsent": not (project / ".opencode").exists()}
+print(json.dumps(result))
+`)
+    assert.equal(result.timedOut, false, "non-regular briefs must be rejected without waiting for input")
+    assert.equal(result.status, 1)
+    assert.match(result.error, /brief/i)
+    assert.equal(result.outputAbsent, true)
+  })
+
+  it("should allow a template-directory link to the selected package root", () => {
+    const result = probe(`
+(local / "agent-templates").rmdir()
+(local / "agent-templates").symlink_to(".")
+(local / "plan-task-executor.md").write_text("root-local body\\n", encoding="utf-8")
+selected = ia.find_plugin_root()
+print(json.dumps({"selected": selected == local,
+                  "body": "root-local body" in ia.generate_agent_file(selected, "executor", {})}))
+`)
+    assert.deepEqual(result, { selected: true, body: true })
+  })
+
+  it("should reject a relative environment fallback instead of binding it to CWD", () => {
+    const result = probe(`
+(local / "agent-templates").rmdir()
+(fallback / "agent-templates" / "plan-task-executor.md").write_text("fallback body\\n", encoding="utf-8")
+os.chdir(base)
+os.environ["CODEOPS_PLUGIN_ROOT"] = "fallback"
+sys.argv = ["install_agents.py", "--project", str(project), "--roles", "executor", "--dry-run"]
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+    status = ia.main()
+print(json.dumps({"status": status, "error": errors.getvalue(),
+                  "outputAbsent": not (project / ".opencode").exists()}))
+`)
+    assert.equal(result.status, 1)
+    assert.match(result.error, /CODEOPS_PLUGIN_ROOT.*absolute/i)
+    assert.equal(result.outputAbsent, true)
+  })
+
+  it("should report missing and hand-authored outputs without demanding unused templates", () => {
+    const result = probe(`
+brief = project / "codeops" / "specialists" / "source-reviewer.md"
+brief.parent.mkdir(parents=True)
+brief.write_text("---\\nrole: source-reviewer\\nkind: reviewer\\ndescription: Source check\\n---\\n\\nBody\\n", encoding="utf-8")
+agents = project / ".opencode" / "agents"
+agents.mkdir(parents=True)
+catalog = agents / "executor.md"
+custom = agents / "source-reviewer.md"
+states = []
+for existing in (False, True):
+    if existing:
+        catalog.write_text("hand-authored catalog", encoding="utf-8")
+        custom.write_text("hand-authored specialist", encoding="utf-8")
+    sys.argv = ["install_agents.py", "--project", str(project), "--roles", "executor", "--check"]
+    with contextlib.redirect_stdout(io.StringIO()) as output:
+        status = ia.main()
+    states.append({"status": status, "output": output.getvalue()})
+print(json.dumps(states))
+`)
+    assert.equal(result.length, 2)
+    assert.equal(result[0].status, 1)
+    assert.match(result[0].output, /MISSING:.*executor\.md/)
+    assert.match(result[0].output, /MISSING: source-reviewer/)
+    assert.equal(result[1].status, 1)
+    assert.match(result[1].output, /HAND-AUTHORED.*executor\.md/)
+    assert.match(result[1].output, /HAND-AUTHORED: source-reviewer/)
   })
 })
