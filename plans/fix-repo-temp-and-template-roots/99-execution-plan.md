@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 17:50
-> **Progress**: 17/21 tasks (81%)
+> **Last Updated**: 2026-12-07 18:01
+> **Progress**: 18/21 tasks (86%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -206,7 +206,7 @@ Phase 1's provenance behavior remains a mandatory regression gate for issue gh:5
 
 ### Session 3.3 — Implementation tests, full gate and acceptance
 
-- [ ] 3.3.1 Add focused content/lifecycle hardening without a Markdown-execution harness — `scripts/automatic-effort-defaults.impl.test.mjs`; 03-02, ST-21–26/27b.
+- [x] 3.3.1 Add focused content/lifecycle hardening without a Markdown-execution harness — `scripts/automatic-effort-defaults.impl.test.mjs`; 03-02, ST-21–26/27b. ✅ (completed: 2026-12-07 18:01; Five hardening cases and full verify1668 pass; transient unchanged adapter retry isolated and full gate repeated; typecheck/version4.0.1)
 - [ ] 3.3.2 Review the final change, remeasure touched files, check the map and run full verification with every feature specification included — `npm run verify`; ST-1–26/27a/27b/28 and automated legacy-state checks from ST-30; live evidence remains 3.3.3.
 - [ ] 3.3.3 Perform isolated installed-package and real-host multi-repository/worktree acceptance; record actual applied-effort evidence and blockers — ST-29/30, 07 acceptance smoke.
 - [ ] 3.3.4 Record acceptance/cleanup evidence and release compatibility handoff in execution findings; leave issue closing, commits and publication to separately authorised workflows.

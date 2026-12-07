@@ -191,6 +191,14 @@ Independent specification authoring precedes policy implementation.
 | Documentation | Junior-readable content/self-check and unchanged-provider/precedence boundaries confirmed; no parser, transport or new runtime mechanism |
 | Acceptance preparation | Packed and npm-installed a real isolated package; two fixture repositories plus linked worktree. Existing shared service selected an older global plugin, so acceptance uses a private actual OpenCode 2.4.5 server with an isolated config directory. User-global configuration remains untouched |
 
+| Phase 3 hardening | Evidence |
+|---|---|
+| Cases | Five editorial/lifecycle checks for shared-block drift, special phase/thorough modes, independently rooted commands, packet opt-out and unsupported-skill controls; no Markdown execution |
+| Focused | New specification and implementation files: 61 passed, zero failed/skipped |
+| First full run | 1,667/1,668 passed; unchanged issue-adapter rate-limit retry failed under full-suite load. Isolated retry case passed; Git diff confirms its adapter/tests/fixtures unchanged |
+| Repeated full gate | `npm run verify`: type-check, 1,668 passed, zero failed/skipped, version parity 4.0.1 |
+| Size/map | Phase changed-file assessment returns no `assess` or skipped paths; strict map check passes. Documentation self-check clean |
+
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green
 implementation gate. No tracker mutation is authorised. Repo integration is absent.
