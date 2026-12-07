@@ -473,7 +473,13 @@ def read_template(plugin_root: Path, template_name: str) -> str:
             raise BriefError(f"agent template escapes selected package: {path!s}")
         flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
         descriptor = os.open(resolved, flags)
-        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        try:
+            handle = os.fdopen(descriptor, "r", encoding="utf-8")
+        except OSError:
+            # The context manager cannot own the descriptor until construction succeeds.
+            os.close(descriptor)
+            raise
+        with handle:
             if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                 raise BriefError(f"agent template is not a regular file: {path!s}")
             return handle.read()

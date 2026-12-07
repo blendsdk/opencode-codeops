@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 14:31
-> **Progress**: 3/19 tasks (16%)
+> **Last Updated**: 2026-12-07 14:37
+> **Progress**: 4/19 tasks (21%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -70,7 +70,7 @@ Required independent specialist: `agent-pipeline-reviewer`.
 
 ### Session 1.3 — Implementation tests and phase gate
 
-- [ ] 1.3.1 Add focused resolver/preflight error and source/output isolation tests — `scripts/install-agent-root.impl.test.mjs`; 03-03.
+- [x] 1.3.1 Add focused resolver/preflight error and source/output isolation tests — `scripts/install-agent-root.impl.test.mjs`; 03-03. ✅ (completed: 2026-12-07 14:37; 7 hardening probes and 124 installer tests pass; reader-construction descriptor leak fixed; npm run verify passed)
 - [ ] 1.3.2 Obtain `agent-pipeline-reviewer` review, resolve findings and run the full phase gate — `scripts/install_agents.py` and provenance tests; record evidence in execution findings.
 
 **Declared specs:** `scripts/install-agent-root.spec.test.mjs`.
