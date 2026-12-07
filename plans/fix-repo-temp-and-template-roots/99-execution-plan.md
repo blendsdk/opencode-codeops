@@ -1,8 +1,8 @@
 # Execution Plan: repository-local scratch and template roots
 
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-07 16:51
-> **Progress**: 11/20 tasks (55%)
+> **Last Updated**: 2026-12-07 16:59
+> **Progress**: 12/20 tasks (60%)
 > **CodeOps Artifact Schema**: 1
 
 ## Implementation Phases
@@ -155,7 +155,7 @@ the entire phase before its full gate and review.
 
 ### Session 2.3 — Implementation tests and phase gate
 
-- [ ] 2.3.1 Add bounded failure/interleaving coverage using existing patterns — `plugin/repository-effort.impl.test.mjs`, `scripts/effort.impl.test.mjs`, `bin/tmp-hygiene.impl.test.mjs`; 03-01/02.
+- [x] 2.3.1 Add bounded failure/interleaving coverage using existing patterns — `plugin/repository-effort.impl.test.mjs`, `scripts/effort.impl.test.mjs`, `bin/tmp-hygiene.impl.test.mjs`; 03-01/02. ✅ (completed: 2026-12-07 16:59; 15 hardening probes pass; schema/status errors fixed; npm run verify passed all 1603 tests, typecheck and version parity; no skips)
 - [ ] 2.3.2 Obtain security/concurrency review and required `agent-pipeline-reviewer` artifact review; remeasure touched files, check the test map and run the full phase gate — record actual scope and limitations in execution findings.
 
 **Declared specs:** `bin/repository-tmp.spec.test.mjs`,

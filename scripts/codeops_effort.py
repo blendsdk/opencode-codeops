@@ -185,10 +185,14 @@ def clear_level(session_dir: Path, root: Path) -> int:
 
 def show_status(session_dir: Path, root: Path) -> int:
     """Read bounded regular state without following links; malformed state means no request."""
+    try:
+        validate_directory(session_dir, root)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        print("Error: reasoning-effort storage is unavailable.", file=sys.stderr)
+        return 2
     level = None
     descriptor = None
     try:
-        validate_directory(session_dir, root)
         descriptor = os.open(state_path(session_dir),
                              os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         info = os.fstat(descriptor)
@@ -196,7 +200,9 @@ def show_status(session_dir: Path, root: Path) -> int:
             raw = os.read(descriptor, MAX_STATE_BYTES + 1)
             if len(raw) <= MAX_STATE_BYTES:
                 payload = json.loads(raw.decode("utf-8"))
-                if isinstance(payload, dict) and payload.get("schema") == 1:
+                # Python booleans compare equal to integers, but JSON true is not schema 1.
+                if (isinstance(payload, dict) and payload.get("schema") == 1
+                        and not isinstance(payload.get("schema"), bool)):
                     value = payload.get("reasoning")
                     if value in EFFORT_LEVELS:
                         level = value
