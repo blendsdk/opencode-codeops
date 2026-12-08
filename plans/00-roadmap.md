@@ -3,7 +3,7 @@
 > **Feature-Set**: opencode-codeops
 > **Status**: In Progress
 > **Created**: 2026-10-04
-> **Last Updated**: 2026-12-07
+> **Last Updated**: 2026-12-08
 > **Progress**: 12 / 12 (100%)
 > **CodeOps Artifact Schema**: 1
 
@@ -31,6 +31,7 @@
 | T-12 | Read CI job logs that `gh` 2.103 refuses for terminal escape sequences (found by the 4.0.0 live smoke) | — | — | Done | ✅ | 2026-12-02 19:17 | — |
 | T-13 | `install`/`update` replaces an earlier CodeOps plugin pin instead of adding a second one | — | — | Done | ✅ | 2026-12-02 19:40 | — |
 | T-14 | T-14 — Repository-local scratch and installer template roots (gh:8, gh:5) | — | [fix-repo-temp-and-template-roots](fix-repo-temp-and-template-roots/00-index.md) | Done | ✅ | 2026-12-07 | — |
+| T-15 | Bound adapter fixture output capture and surface subprocess errors | — | — | Done | ✅ | 2026-12-08 | — |
 | REQ-ANALYZE-AGENTS | Active specialist discovery: the analyze-agents skill with durable evidence | — | [analyze-agents](analyze-agents/00-index.md) | Done | ✅ | 2026-10-09 | T-07 |
 | REQ-LIVE-TASK-SIDEBAR | Live CodeOps task progress in the sidebar — foundation slices 0–1 (counting fix + TUI spike) | — | [live-task-sidebar](live-task-sidebar/00-index.md) | Done | ✅ | 2026-10-10 | — |
 | REQ-LIVE-TASK-PROGRESS | Live CodeOps task progress in the sidebar — the full feature (slice 2: progress tool, live state, sidebar view, exec-plan reporting) | — | [live-task-progress](live-task-progress/00-index.md) | Done | ✅ | 2026-10-10 20:39 | — |

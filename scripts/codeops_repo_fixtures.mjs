@@ -152,6 +152,7 @@ function readJsonLines(path) {
  * @param {boolean} [options.noGh] - Run with only the fake `git` on `PATH`.
  * @param {Record<string, string>} [options.env] - Extra environment variables.
  * @returns {{status: number, stdout: string, stderr: string, json: () => any}}
+ * @throws {Error} The original spawn, timeout or output-capture error, before any partial JSON is parsed.
  */
 export function run(fixture, bin, args, { cwd, noGh = false, env = {} } = {}) {
   const path = noGh ? bin.bin : `${bin.bin}:${process.env.PATH}`
@@ -160,8 +161,11 @@ export function run(fixture, bin, args, { cwd, noGh = false, env = {} } = {}) {
     encoding: "utf8",
     input: "",
     timeout: 30000,
+    // Full pagination JSON exceeds Node's default 1 MiB; retain a bounded capture budget.
+    maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, ...bin.env, ...env, PATH: path },
   })
+  if (result.error) throw result.error
   return {
     status: result.status,
     stdout: result.stdout,
