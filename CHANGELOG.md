@@ -37,6 +37,19 @@ All notable changes to CodeOps are recorded here.
 
 ## Compatibility
 
+- CodeOps 5.0.0 binds runtime scratch to the owning Git worktree's
+  `codeops/tmp/<runtime-id>/`. Install matching plugin and skills versions together: every Python
+  effort command requires both `--root` and `--dir`, and path APIs require repository context.
+  Mixed old/new helper calls are rejected; roll back the plugin and skills as a coherent pair.
+- Scratch must be effectively Git-ignored. Unsafe, tracked or unavailable storage disables
+  scratch-dependent automatic effort with no OS-temp fallback. Legacy OS-temp state is not read,
+  copied or deleted. Shared runtime directories are preserved on unload and are not deleted by
+  age alone; crash leftovers require owner-reviewed manual cleanup.
+- Automatic effort is on by default for the seven existing supporting skills. Use
+  `--no-auto-effort` for contribution-only opt-out; independent explicit markers and routing
+  remain valid. Forced levels keep whole-run precedence. Recording a request is not proof of
+  actual application. State remains shared: concurrent runs can influence effective effort, and
+  an activating run's unconditional completion clear can remove a newer concurrent request.
 - A `codeops.json` with a `repo` section is a CodeOps 4.0.0 feature. CodeOps 3.x ignores the
   section, so repository integration stays off there; 4.0.0 validates it.
 - CodeOps 4.0.0 removes the local Discovery page, its `codeops_discovery_publish`,
