@@ -2,32 +2,35 @@
 
 All notable changes to CodeOps are recorded here.
 
-## Unreleased
-
-### Added
-
-- Agent generation reports its selected template source on stderr.
+## 5.0.0 — 2026-12-08
 
 ### Breaking Changes
 
-- Automatic effort is now on by default for the seven existing supporting skills. Use
-  `--no-auto-effort` for contribution-only opt-out; explicit markers and routing still apply.
-  Forced levels retain whole-run precedence. Notices distinguish recorded requests from actual
-  application. Runtime-shared influence and unconditional completion-clear limitations remain.
-- Runtime scratch is bound to the owning Git worktree's `codeops/tmp/<runtime-id>/`, with required
-  repository context in path APIs and `--root` in every Python effort command. Install matching
-  plugin and skills versions together; mixed old/new helper calls are rejected.
+- effort: enable automatic effort in supporting skills by default
+- runtime: bind scratch to its owning Git worktree
+
+### Documentation
+
+- release: preserve scratch migration warnings after versioning
+- plan: complete repository scratch and effort acceptance handoff
+- plan: verify installed-package and real-host acceptance
+- plan: record final effort review and verification gate
+- plan: resolve preflight findings and simplify execution
+- preflight: audit repository scratch and template-root plan
+
+### Tests
+
+- repo: prevent pagination fixture output truncation
+- effort: harden automatic policy lifecycle guidance
 
 ### Fixes
 
-- Agent generation uses templates beside the real running installer before considering
-  `CODEOPS_PLUGIN_ROOT`. Only an absent local template directory permits fallback. Required
-  templates are checked before output writes. Fallback roots must be absolute; check mode
-  requires templates only for managed outputs it actually compares.
-- Scratch is effectively Git-ignored before export. Unsafe, tracked or unavailable storage warns
-  and disables automatic scratch effort without an OS-temp fallback. Legacy state is left alone.
-- Preserve shared and foreign runtime directories on unload and stop age-only deletion.
-  Crash leftovers require owner-reviewed manual cleanup; run-owned artifact cleanup remains.
+- skills: pin effort argument authority across version skew
+- runtime: reject detectable scratch directory replacement
+- effort: harden typed state and unavailable status reads
+- agents: preserve brief and check preflight boundaries
+- agents: close template descriptors on reader failure
+- agents: prefer the running installer's template package
 
 ## 4.0.1 — 2026-12-02
 
