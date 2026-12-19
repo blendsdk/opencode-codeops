@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 16:09
-> **Progress**: 6/14 tasks (43%)
+> **Last Updated**: 2026-12-19 16:20
+> **Progress**: 8/14 tasks (57%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -72,7 +72,7 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 
 ## Phase 2: Update loop, upgrade and docs
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: `666e89f7bbd855fdbb72eed10f8928ec9c0ab34d`
 > **Reasoning**: high — writes into many repositories; correctness and safety sensitive
 
 ### Step 2.1: Update loop and command integration
@@ -80,8 +80,8 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 **Reference**: [03-02](03-02-update-loop.md) · AR-7, AR-8, AR-12..AR-14, AR-16, AR-17, AR-19..AR-21
 **Objective**: One `install`/`update`/`upgrade` updates every registered project that is behind, safely and visibly.
 
-- [ ] 2.1.1 [spec-author] Write ST-22..ST-38 in `bin/project-loop.spec.test.mjs` (07)
-- [ ] 2.1.2 Red phase: run the declared spec file; every case except ST-34 fails
+- [x] 2.1.1 [spec-author] Write ST-22..ST-38 in `bin/project-loop.spec.test.mjs` (07) ✅ (completed: 2026-12-19 16:20; ST-22..ST-38 in a new spec file)
+- [x] 2.1.2 Red phase: run the declared spec file; every case except ST-34 fails ✅ (completed: 2026-12-19 16:20; red: 15/17 fail; guards ST-34 and ST-38 (absence-only) pass)
 - [ ] 2.1.3 Implement `bin/lib/project-loop.mjs` and wire it into `bin/index.mjs` (loop, `--all-projects`, `status`, help) (03-02 §runProjectLoop, §bin/index.mjs changes); give every remaining install/update call in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule)
 - [ ] 2.1.4 Implement the upgrade integration: the registry question in `dispatch` and the `allProjects` input in `bin/lib/upgrade.mjs` (03-02 §Upgrade); pass a temporary `home` in `bin/upgrade.spec.test.mjs` (07 §Home isolation rule)
 - [ ] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass
