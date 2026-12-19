@@ -56,7 +56,14 @@ export function formatSelection(result) {
   }
   if (result.deferred.length > 0) {
     lines.push("deferred:")
-    for (const entry of result.deferred) lines.push(`  ${entry.id}  ${entry.reason}`)
+    for (const entry of result.deferred) {
+      lines.push(`  ${entry.id}  ${entry.reason}${entry.nextGate ? `, next gate: ${entry.nextGate}` : ""}`)
+    }
+    const owed = result.deferred.flatMap((entry) => (entry.changedTests ?? []).map((path) => ({ path, entry })))
+    if (owed.length > 0) {
+      lines.push("owed:")
+      for (const { path, entry } of owed) lines.push(`  ${path}  ${entry.id}  next gate: ${entry.nextGate ?? "a later gate"}`)
+    }
   }
   if (result.skipped.length > 0) lines.push(`skipped: ${result.skipped.join(", ")}`)
   lines.push(`budget: ${result.budget.estimatedSec}s (${result.budget.status})`)

@@ -118,14 +118,30 @@ function expandFullCommands(policy) {
 }
 
 /**
+ * Name the first later gate that runs a deferred tier.
+ *
+ * @param {string} tier Group tier.
+ * @returns {"phase"|"release"} `phase` for phase-tier groups, otherwise `release`.
+ */
+function nextGateFor(tier) {
+  return tier === "phase" ? "phase" : "release"
+}
+
+/**
  * Compute the task-budget status without ever dropping a group.
+ *
+ * Groups kept outside the gate's tiers by an explicit include count too, so
+ * the estimate reflects what the task run actually executes.
  *
  * @param {object[]} selected Selected groups.
  * @param {object} policy Map policy.
+ * @param {string[]|null} allowedTiers Tiers the gate allows, or `null` for every tier.
  * @returns {{estimatedSec: number, status: string, breakdown?: object[]}} Budget summary.
  */
-function budgetFor(selected, policy) {
-  const taskGroups = selected.filter((group) => group.tier === "task")
+function budgetFor(selected, policy, allowedTiers) {
+  const taskGroups = selected.filter(
+    (group) => group.tier === "task" || (allowedTiers !== null && !allowedTiers.includes(group.tier)),
+  )
   const estimatedSec = taskGroups.reduce((total, group) => total + (group.durationSec ?? 0), 0)
   const target = policy.budgets?.taskTargetSeconds ?? 120
   const acceptable = policy.budgets?.taskAcceptableSeconds ?? 180
@@ -178,7 +194,8 @@ function expandGroupCommand(group, files, caseSensitive) {
  * @param {string[]} [input.changed=[]] Changed repository paths.
  * @param {string[]|null} [input.files=null] Tracked repository files for command expansion.
  * @param {string} [input.gate="task"] Gate name.
- * @param {string[]} [input.include=[]] Extra paths that must be considered changed.
+ * @param {string[]} [input.include=[]] Extra paths that must be considered changed; an
+ *   existing included test keeps its owning group at every gate and is never ignored.
  * @param {boolean} [input.explicitFull=false] Force the full suite.
  * @param {Record<string, string>} [input.env={}] Environment values.
  * @param {object|null} [input.base=null] Resolved base evidence.
@@ -236,8 +253,10 @@ export function selectTests({
     })
   }
 
+  // An explicit include is never filtered out: it can add coverage, never remove it.
+  const includeSet = new Set(include.map(normalizeRepoPath))
   const ignoreGlobs = (policy.ignorePaths ?? []).map((entry) => entry.glob)
-  const relevant = changedPaths.filter((path) => !matchesAnyGlob(path, ignoreGlobs, matchOptions))
+  const relevant = changedPaths.filter((path) => includeSet.has(path) || !matchesAnyGlob(path, ignoreGlobs, matchOptions))
   if (changedPaths.length > 0 && relevant.length === 0) {
     return {
       schema: 1,
@@ -258,20 +277,27 @@ export function selectTests({
     }
   }
 
-  const includeSet = new Set(include.map(normalizeRepoPath))
+  const fold = (path) => (caseSensitive ? path : path.toLowerCase())
+  const fileSet = files === null ? null : new Set(files.map((file) => fold(normalizeRepoPath(file))))
   const reasons = new Map()
   const unknownPaths = []
 
   for (const path of relevant) {
     let matched = false
+    const present = fileSet === null || fileSet.has(fold(path))
     for (const group of groups) {
+      const hasTests = Array.isArray(group.tests)
       const sourceMatch = matchesAnyGlob(path, group.sources ?? [], matchOptions)
-      const testMatch = Array.isArray(group.tests) && matchesAnyGlob(path, group.tests, matchOptions)
-      if (sourceMatch) addReason(reasons, group.id, "direct-source")
+      const testMatch = hasTests && matchesAnyGlob(path, group.tests, matchOptions)
+      // A file the group owns as a test is a test change for that group, even
+      // when its sources glob also covers it, so it does not seed dependents.
       if (testMatch) addReason(reasons, group.id, "direct-test")
-      if (sourceMatch || testMatch) {
-        matched = true
-        if (includeSet.has(path)) addReason(reasons, group.id, "included")
+      else if (sourceMatch) addReason(reasons, group.id, "direct-source")
+      if (sourceMatch || testMatch) matched = true
+      // Only a group that can execute an existing included file is exempt from
+      // tier deferral; a spec that is not written yet stays an ordinary change.
+      if (includeSet.has(path) && present && (testMatch || (!hasTests && sourceMatch))) {
+        addReason(reasons, group.id, "included")
       }
     }
     if (!matched) unknownPaths.push(path)
@@ -300,14 +326,17 @@ export function selectTests({
     }
   }
 
-  const queue = [...reasons.keys()]
+  // Dependents consume a group's sources, not its tests, so only source
+  // changes seed the downstream closure.
+  const queue = [...reasons.keys()].filter((id) => reasons.get(id).has("direct-source"))
+  const visited = new Set(queue)
   while (queue.length > 0) {
     const current = queue.shift()
     for (const dependent of dependents.get(current) ?? []) {
-      if (!reasons.has(dependent)) {
-        addReason(reasons, dependent, "dependent")
-        queue.push(dependent)
-      }
+      if (visited.has(dependent)) continue
+      visited.add(dependent)
+      if (!reasons.has(dependent)) addReason(reasons, dependent, "dependent")
+      queue.push(dependent)
     }
   }
 
@@ -326,9 +355,17 @@ export function selectTests({
   for (const id of [...reasons.keys()]) {
     const group = byId.get(id)
     if (!group) continue
-    if (allowedTiers !== null && !allowedTiers.includes(group.tier)) {
+    if (allowedTiers !== null && !allowedTiers.includes(group.tier) && !reasons.get(id).has("included")) {
       reasons.delete(id)
-      deferred.push({ id: group.id, reason: "deferred-tier" })
+      const changedTests = Array.isArray(group.tests)
+        ? relevant.filter(
+            (path) =>
+              !includeSet.has(path) &&
+              (fileSet === null || fileSet.has(fold(path))) &&
+              matchesAnyGlob(path, group.tests, matchOptions),
+          )
+        : []
+      deferred.push({ id: group.id, reason: "deferred-tier", nextGate: nextGateFor(group.tier), changedTests })
     }
   }
 
@@ -369,7 +406,7 @@ export function selectTests({
     commands.push({ id: group.id, argv: command.argv, cwd: command.cwd })
   }
 
-  const budget = budgetFor(selectedGroups, policy)
+  const budget = budgetFor(selectedGroups, policy, allowedTiers)
   if (budget.status === "over-budget") {
     warnings.push({
       code: "budget.over-budget",
@@ -403,6 +440,59 @@ export function selectTests({
     fullCommand: policy.full ?? null,
     unknownPaths: [],
   }
+}
+
+/**
+ * Find included paths that the final command set will not execute.
+ *
+ * An include names a test that must run. A path deleted (or renamed away)
+ * since the baseline can never run, so it is always uncovered — even in a full
+ * run. A path that does not exist and was not deleted, such as a spec a later
+ * plan phase has not written yet, is reported separately and is not required.
+ * A full run covers every existing path. Otherwise a path is covered only when
+ * a remaining command belongs to a group that will execute it: a `{tests}`
+ * command must name the file, and a target-based group must own it through its
+ * `tests` glob, or through `sources` when it declares no tests.
+ *
+ * @param {object} input Coverage input.
+ * @param {object|null} input.map Loaded map; its policy decides case sensitivity.
+ * @param {string} input.mode Selection mode (`full`, `groups`, or `none`).
+ * @param {string[]} [input.include=[]] Included paths for this invocation.
+ * @param {Array<{id: string, argv: string[]}>} [input.commands=[]] Commands that will run.
+ * @param {string[]|null} [input.files=null] Tracked and untracked, non-ignored files; `null` skips the presence check.
+ * @param {string[]} [input.deleted=[]] Paths deleted or renamed away since the baseline.
+ * @returns {{uncovered: string[], notCreated: string[]}} Sorted, de-duplicated paths.
+ * @example
+ * findUncoveredIncludes({ map, mode: "groups", include: ["a.spec.test.ts"], commands, files })
+ */
+export function findUncoveredIncludes({ map, mode, include = [], commands = [], files = null, deleted = [] }) {
+  const caseSensitive = map?.policy?.caseSensitive !== false
+  const matchOptions = { caseSensitive }
+  const fold = (path) => (caseSensitive ? path : path.toLowerCase())
+  const byId = new Map((map?.groups ?? []).map((group) => [group.id, group]))
+  const fileSet = files === null ? null : new Set(files.map((file) => fold(normalizeRepoPath(file))))
+  const deletedSet = new Set(deleted.map((path) => fold(normalizeRepoPath(path))))
+
+  const covers = (path) =>
+    commands.some((command) => {
+      const group = byId.get(command.id)
+      if (!group) return false
+      if (isTargetBasedGroup(group)) {
+        return Array.isArray(group.tests)
+          ? matchesAnyGlob(path, group.tests, matchOptions)
+          : matchesAnyGlob(path, group.sources ?? [], matchOptions)
+      }
+      return command.argv.some((token) => fold(normalizeRepoPath(token)) === fold(path))
+    })
+
+  const uncovered = []
+  const notCreated = []
+  for (const path of [...new Set(include.map(normalizeRepoPath))].sort()) {
+    if (deletedSet.has(fold(path))) uncovered.push(path)
+    else if (fileSet !== null && !fileSet.has(fold(path))) notCreated.push(path)
+    else if (mode !== "full" && !covers(path)) uncovered.push(path)
+  }
+  return { uncovered, notCreated }
 }
 
 /**

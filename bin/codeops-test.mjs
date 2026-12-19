@@ -20,7 +20,7 @@ import { classifyRef, buildPlan, nightlyDecision } from "./lib/test-branch-polic
 import { loadMap, MapLoadError, normalizeRepoPath } from "./lib/test-map.mjs"
 import { exitCodeFor, validateMap } from "./lib/test-map-validate.mjs"
 import { formatSelection, formatSelectionJson } from "./lib/test-selection-explain.mjs"
-import { selectTests, ALL_GATES } from "./lib/test-selection.mjs"
+import { findUncoveredIncludes, selectTests, ALL_GATES } from "./lib/test-selection.mjs"
 import { collectChanges, SelectionError } from "./lib/test-selection-changes.mjs"
 import { createProvenanceRecord, verifyProvenance } from "./lib/test-provenance.mjs"
 import {
@@ -299,8 +299,12 @@ function fallbackResult({ reason, gate, policy, mapHash, changed = [] }) {
 /**
  * Load the map and compute a selection for the current options.
  *
+ * Besides the selection, it returns the file inventory and the paths that no
+ * longer exist since the baseline (deletions and the old side of renames), so
+ * `run` can check that every included test really executes.
+ *
  * @param {object} options Parsed options.
- * @returns {{root: string, map: object|null, mapHash: string|null, result: object, mapError: string|null}}
+ * @returns {{root: string, map: object|null, mapHash: string|null, result: object, mapError: string|null, files: string[]|null, deleted: string[]}}
  */
 function computeSelection(options) {
   const root = resolveRoot(options.root)
@@ -315,6 +319,8 @@ function computeSelection(options) {
       mapHash: null,
       mapError: error.code,
       result: fallbackResult({ reason: error.code, gate: options.gate ?? "task", policy: null, mapHash: null }),
+      files: null,
+      deleted: [],
     }
   }
 
@@ -333,6 +339,8 @@ function computeSelection(options) {
         mapHash,
         mapError: report.errors[0].code,
         result: fallbackResult({ reason: report.errors[0].code, gate, policy: map.policy, mapHash }),
+        files,
+        deleted: [],
       }
     }
   }
@@ -361,6 +369,8 @@ function computeSelection(options) {
         mapHash,
         changed: options.include,
       }),
+      files,
+      deleted: [],
     }
   }
 
@@ -375,7 +385,12 @@ function computeSelection(options) {
     env: process.env,
     base: changes.base,
   })
-  return { root, map, mapHash, result, mapError: null }
+  const present = new Set(files)
+  const deleted = [
+    ...changes.deleted,
+    ...changes.renames.map((rename) => rename.from).filter((path) => !present.has(normalizeRepoPath(path))),
+  ]
+  return { root, map, mapHash, result, mapError: null, files, deleted }
 }
 
 /**
@@ -464,12 +479,14 @@ async function commandRun(options) {
     }
   }
 
-  if (result.mode === "none") {
+  // With an include, a "nothing to run" selection still has to prove the
+  // included tests ran, so it continues with an empty command list.
+  if (result.mode === "none" && options.include.length === 0) {
     process.stdout.write("no tests required\n")
     return 0
   }
 
-  let commands = result.commands ?? []
+  let commands = result.mode === "none" ? [] : result.commands ?? []
   if (result.mode === "full") {
     commands = options.fullCommands.length > 0
       ? options.fullCommands.map((argv, index) => ({ id: `full.${index + 1}`, argv, cwd: "." }))
@@ -494,6 +511,22 @@ async function commandRun(options) {
   const executable = []
   const results = []
   const probes = new Map()
+  const { uncovered, notCreated } = findUncoveredIncludes({
+    map,
+    mode: result.mode,
+    include: options.include,
+    commands,
+    files: computed.files,
+    deleted: computed.deleted,
+  })
+  const deletedSet = new Set(computed.deleted.map(normalizeRepoPath))
+  for (const path of uncovered) {
+    const tail = deletedSet.has(path)
+      ? `include.uncovered: ${path} (deleted since the baseline; restore it or stop including it)`
+      : `include.uncovered: ${path} (no selected command runs this file; check the path exists and matches a group's tests glob, and do not filter its group out with --group)`
+    results.push({ id: "include", status: "failed", exitCode: 1, durationMs: 0, logPath: null, output: `${tail}\n`, tail })
+  }
+  if (uncovered.length > 0 && options.failFast) commands = []
   for (const command of commands) {
     const group = groupById.get(command.id)
     if (group) {
@@ -553,6 +586,16 @@ async function commandRun(options) {
 
   if (result.mode === "full" && !options.quiet) {
     process.stdout.write(`mode: full (${result.reason ?? "forced"})\n`)
+  }
+  if (!options.quiet) {
+    for (const entry of result.deferred ?? []) {
+      for (const path of entry.changedTests ?? []) {
+        process.stdout.write(`owed: ${path} (${entry.id}) at ${entry.nextGate ?? "a later gate"}\n`)
+      }
+    }
+  }
+  for (const path of notCreated) {
+    process.stdout.write(`include.not-created: ${path} (not found among tracked or untracked files; not run)\n`)
   }
   process.stdout.write(failed ? "FAIL\n" : "PASS\n")
   printMetrics(result, options)

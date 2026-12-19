@@ -25,6 +25,10 @@ export interface SelectedGroup {
 export interface DeferredGroup {
   id: string
   reason: string
+  /** First later gate that runs the group's tier. */
+  nextGate: "phase" | "release"
+  /** Changed, existing, non-included tests the group owes at that gate. */
+  changedTests: string[]
 }
 
 /** One expanded command. */
@@ -72,6 +76,16 @@ export declare function selectTests(input: {
   env?: Record<string, string>
   base?: SelectionBase | null
 }): SelectionResult
+
+/** Find included paths that the final command set will not execute. */
+export declare function findUncoveredIncludes(input: {
+  map: TestMap | null
+  mode: SelectionResult["mode"]
+  include?: string[]
+  commands?: Array<Pick<SelectionCommand, "id" | "argv">>
+  files?: string[] | null
+  deleted?: string[]
+}): { uncovered: string[]; notCreated: string[] }
 
 /** Check whether a group relies on target discovery. */
 export declare function groupUsesTargetDiscovery(group: TestMapGroup): boolean
