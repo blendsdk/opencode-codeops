@@ -2,30 +2,48 @@
 
 All notable changes to CodeOps are recorded here.
 
-## Unreleased
-
-### Features
-
-- selection: deferred groups report their next gate and the changed tests they owe (`owed:` in
-  `run` and `select`, `nextGate` and `changedTests` in the selection JSON)
-- install: keep every CodeOps project on the machine up to date. `register-projects --scan-folder
-  <folder>` records projects in `~/.codeops/project-registry.json` (opening a project in OpenCode or
-  installing into it registers it too); after `install`, `update`, and `upgrade`, registered projects
-  whose folder is gone are dropped and project installs that are behind are updated after one
-  confirmation (`--all-projects` skips it), never downgraded
+## 5.1.0 — 2026-12-19
 
 ### Fixes
 
-- selection: an explicitly included test keeps its group at every gate instead of being deferred
-  by tier, so `codeops-test run --include <spec>` no longer prints `PASS` without running it
-- selection: `run` fails with `include.uncovered` when an existing included test is not executed
-  (for example after `--group` filtering or a replayed docs-only selection) or was deleted since
-  the baseline; an include that does not exist yet prints `include.not-created` and does not fail
-- selection: editing a test file runs only its own group; downstream dependents are selected only
-  for source changes. Keep shared test helpers and fixtures in a group's `sources` or in
-  `fullOnPaths` so they still widen the run
-- selection: included paths are never dropped by `ignorePaths` and count toward the threshold and
-  the task budget
+- registry: use a neutral version in the version-order doc example
+- registry: keep upgrading when a registered project fails; decline aborted prompts
+- registry: keep registered projects a scan did not reach
+- selection: label case-folded deleted includes and clarify sources coverage
+- selection: run included tests, stop leaf-test fan-out, refuse uncovered includes
+
+### Documentation
+
+- readme: describe upgrading every install, including registered projects
+- plan: complete project-registry with review evidence
+- plan: record project-registry phase 2 gate
+- registry: document keeping every project up to date
+- plan: record project-registry phase 2 green phase
+- plan: record project-registry phase 1 gate
+- plan: record project-registry phase 1 green phase
+- plan: resolve project-registry preflight findings
+- plan: create project-registry plan
+- plan: complete mandatory-test-selection with review evidence
+- changelog: list owed-test reporting as a feature
+- selection: document mandatory includes, owed tests and leaf-test scope
+- plan: record mandatory-test-selection green phase
+- plan: resolve mandatory-test-selection preflight findings
+- plan: create mandatory-test-selection plan for gh:9
+
+### Tests
+
+- registry: cover version ordering, failure tails and answers
+- registry: specify the registered-project update loop and upgrade
+- registry: cover containment, unreachable folders and failed writes
+- registry: specify the project registry, scan and registration
+- scratch: keep non-repository fixtures outside repository-local scratch
+- selection: cover include case folding, owed deletions and older selections
+- selection: specify mandatory includes, owed tests and leaf-test scope
+
+### Features
+
+- registry: update registered projects after install, update and upgrade
+- registry: record CodeOps projects in ~/.codeops and add register-projects
 
 ## 5.0.0 — 2026-12-08
 
