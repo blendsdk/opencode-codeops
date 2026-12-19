@@ -26,9 +26,12 @@ test was not executed (gh:9).
 - [ ] **R3** — A changed path matching a group's `tests` glob counts as a test change for that group
   only; downstream fan-out seeds only from `direct-source` matches; a match on another group's
   `sources` still fans out; mixed changes take the union (AR-4).
-- [ ] **R4** — `run` fails visibly (exit 1, `include.uncovered`) whenever an included path is not
-  executed by the final command set, including mode `none`, `--selection` replays and `--group`
-  filtering (AR-5, AR-13, AR-15, AR-16).
+- [ ] **R4** — `run` fails visibly (exit 1, `include.uncovered`) whenever an included path that
+  exists is not executed by a partial selection's final command set — including mode `none`,
+  `--selection` replays and `--group` filtering — and whenever an included path was deleted or
+  renamed away since a resolved baseline, in every mode. An include that does not exist and was not deleted (a later phase's
+  spec not written yet) prints `include.not-created` and does not fail; this is a documented limit
+  that also covers misspelled paths (AR-5, AR-13, AR-15, AR-16, AR-21, AR-22).
 - [ ] **R5** — Existing full fallbacks (full-on paths, unknown paths, invalid map, threshold, forced,
   empty group, unresolved baseline) are unchanged; includes are never removed by `ignorePaths` and
   count toward threshold and budget (AR-6, AR-8, AR-18).
@@ -49,6 +52,7 @@ test was not executed (gh:9).
 ### Compatibility
 - Selection result stays schema 1; new `deferred` fields are additive (AR-7). Map schema unchanged.
 - Callers that pass non-test paths with `--include` now get `include.uncovered` (AR-13); no in-repo caller does.
+- Exec-plan keeps passing every declared spec file; not-yet-written ones are reported as `include.not-created` instead of failing (AR-21), so exec-plan needs no change.
 
 ### Security
 - Include paths never reach argv directly; argv is still built from the tracked-file list (C4 finding).
@@ -67,4 +71,4 @@ test was not executed (gh:9).
    spec is run or listed as owed; a co-located leaf edit excludes `app`; `src/core.ts` still selects `app`.
 2. [ ] The CLI false-PASS reproduction exits 1 when the included spec fails and runs it when it passes.
 3. [ ] `node bin/codeops-test.mjs run --gate task --baseline HEAD` passes per task and `npm run verify` passes at the end.
-4. [ ] `_shared/test-selection.md`, both standards files and `CHANGELOG.md` Unreleased are updated.
+4. [ ] `_shared/test-selection.md` (§Selection rules 3, 4–5 and 7, §Spec tests and `--include`, §Evidence), both standards files and `CHANGELOG.md` Unreleased are updated.

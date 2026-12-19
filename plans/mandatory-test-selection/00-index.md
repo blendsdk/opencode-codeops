@@ -67,8 +67,8 @@ $ codeops-test run --gate task --baseline HEAD --include tests/e2e/flow.spec.js
 a.e2e PASS 41ms
 PASS
 
+# after editing src/a/change.js
 $ codeops-test run --gate task --baseline HEAD --include tests/e2e/flow.spec.js --group a.unit
-a.unit PASS 38ms
 include FAIL 0ms
 include.uncovered: tests/e2e/flow.spec.js (no selected command runs this file; ...)
 FAIL
@@ -81,7 +81,7 @@ FAIL
 | Included owner vs tier deferral | Kept at every gate (AR-2, AR-14) |
 | Changed slower-tier test | Deferred, listed as owed with next gate (AR-3, AR-7) |
 | Fan-out seeds | Only `direct-source` groups; same-group test match is test-only (AR-4) |
-| Uncovered include in `run` | Visible `include.uncovered` failure, exit 1 (AR-5, AR-13, AR-15, AR-16) |
+| Uncovered include in `run` | Visible `include.uncovered` failure, exit 1 (AR-5, AR-13, AR-15, AR-16); deleted include fails in every mode (AR-22); not-yet-created include is a note (AR-21) |
 | Includes vs ignorePaths / threshold / budget | Always relevant; count toward threshold and budget (AR-6, AR-8, AR-18) |
 
 ## Specialist Agents

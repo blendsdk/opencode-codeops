@@ -19,8 +19,9 @@ dependency, schema or exit code.
   - `testMatch` = G has a `tests` array and it matches; `sourceMatch` = G's `sources` match.
   - `testMatch` → add `direct-test`. Otherwise `sourceMatch` → add `direct-source`.
   - The path is "matched" when either is true (unknown-path logic unchanged).
-  - When the path is included and (`testMatch`, or G has no `tests` array and `sourceMatch`) → add
-    `included`.
+  - When the path is included, present (in `files`, or `files` is `null`) and (`testMatch`, or G
+    has no `tests` array and `sourceMatch`) → add `included` (AR-21). An absent include still
+    counts as a changed path, exactly as today.
 
 ### 2. Fan-out (AR-4)
 
@@ -52,7 +53,7 @@ gate's tiers (kept by the include exemption). Status rules and the over-budget w
 
 Unchanged code paths; kept included groups count in `selectedCount`.
 
-### 6. New export: `findUncoveredIncludes` (AR-13)
+### 6. New export: `findUncoveredIncludes` (AR-13, AR-21, AR-22)
 
 ```js
 /**
@@ -61,17 +62,24 @@ Unchanged code paths; kept included groups count in `selectedCount`.
  * @param {string} input.mode Selection mode.
  * @param {string[]} [input.include=[]] Included paths for this invocation.
  * @param {Array<{id: string, argv: string[]}>} [input.commands=[]] Final commands that will run.
- * @returns {string[]} Sorted, de-duplicated included paths no command executes.
+ * @param {string[]|null} [input.files=null] Tracked and untracked-not-ignored files; null skips the presence check.
+ * @param {string[]} [input.deleted=[]] Paths deleted relative to the baseline.
+ * @returns {{uncovered: string[], notCreated: string[]}} Sorted, de-duplicated paths.
  */
-export function findUncoveredIncludes({ map, mode, include = [], commands = [] })
+export function findUncoveredIncludes({ map, mode, include = [], commands = [], files = null, deleted = [] })
 ```
 
-- `mode === "full"` → `[]`.
-- Otherwise path P is covered when some command C has a group G (`C.id === G.id`) and:
-  - G expands `{tests}`: C.argv contains P (normalised; case-folded when `caseSensitive === false`);
-  - G is target-based: G's `tests` glob matches P, or G has no `tests` array and `sources` matches P.
-- Every other path is returned (missing, deleted, gitignored, source-only match on a `{tests}`
-  group, owner filtered out).
+Each normalised include P is classified in this order:
+
+1. P in `deleted` → `uncovered` (every mode, including `full`).
+2. `files` given and P not in `files` → `notCreated` (every mode).
+3. `mode === "full"` → covered.
+4. Otherwise P is covered when some command C has a group G (`C.id === G.id`) and:
+   - G expands `{tests}`: C.argv contains P (normalised; case-folded when `caseSensitive === false`);
+   - G is target-based: G's `tests` glob matches P, or G has no `tests` array and `sources` matches P.
+5. Every other P → `uncovered` (source-only match on a `{tests}` group, owner filtered out by
+   `--group`, mode `none`). A gitignored file is absent from the file list, so step 2 classifies
+   it as `notCreated`; the note's wording covers that case.
 
 ## Explain (`bin/lib/test-selection-explain.mjs`) (AR-7, AR-16)
 
@@ -85,11 +93,18 @@ export function findUncoveredIncludes({ map, mode, include = [], commands = [] }
 1. Mode `none`: print `no tests required` and return 0 **only** when `options.include` is empty;
    otherwise continue with an empty command list.
 2. Full-mode command resolution and `--group` filtering unchanged.
-3. After `--group` filtering: `uncovered = findUncoveredIncludes({ map, mode: result.mode,
-   include: options.include, commands })`. Each path pushes one result entry
+3. After `--group` filtering: `{ uncovered, notCreated } = findUncoveredIncludes({ map, mode:
+   result.mode, include: options.include, commands, files: <tracked file list>, deleted:
+   <collectChanges deleted paths plus the `from` side of every rename or copy that is no longer
+   in the file list, [] when the change collection fell back> })` — a renamed-away path no longer
+   exists, exactly like a deletion. `computeSelection`
+   returns the `deleted` list alongside the result. Each uncovered path pushes one result entry
    `{ id: "include", status: "failed", exitCode: 1, durationMs: 0, logPath: null, output, tail }`
-   with `tail = "include.uncovered: <path> (no selected command runs this file; check the path exists and matches a group's tests glob, and do not filter its group out with --group)"`.
-   With `--fail-fast` and any uncovered path, no command is executed.
+   with `tail = "include.uncovered: <path> (no selected command runs this file; check the path exists and matches a group's tests glob, and do not filter its group out with --group)"`,
+   or for a deleted path `"include.uncovered: <path> (deleted since the baseline; restore it or stop including it)"`.
+   With `--fail-fast` and any uncovered path, no command is executed. Each `notCreated` path prints
+   `include.not-created: <path> (not found among tracked or untracked files; not run)` (always,
+   even with `--quiet`) and does not fail the run.
 4. Existing result printing prints `include FAIL 0ms` + tail; the final line is `FAIL`; exit 1.
    `--record` captures the entries unchanged.
 5. Unless `--quiet`, before the final `PASS`/`FAIL` line print `owed: <path> (<id>) at <nextGate>`
@@ -102,6 +117,8 @@ export function findUncoveredIncludes({ map, mode, include = [], commands = [] }
 | Error Case | Handling Strategy | AR Ref |
 | ---------- | ----------------- | ------ |
 | Included path not executed by any final command | `include.uncovered` failed entry, exit 1 | AR-5, AR-13 |
+| Included path deleted since the baseline | `include.uncovered` in every mode, exit 1 | AR-22 |
+| Included path does not exist and was not deleted | `include.not-created` note, run not failed | AR-21 |
 | Mode `none` with includes (fresh or replayed) | Empty command list → every include uncovered | AR-15 |
 | `--group` drops the include's owner | uncovered | AR-15 |
 | Kept group's requirement missing | existing `requires.missing` failure | AR-19 |

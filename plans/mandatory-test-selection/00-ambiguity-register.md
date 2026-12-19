@@ -1,7 +1,7 @@
 ## Ambiguity Register: Mandatory Test Selection
 
-> **Status**: ✅ GATE PASSED — all 20 items resolved
-> **Last Updated**: 2026-12-19 14:52
+> **Status**: ✅ GATE PASSED — all 22 items resolved
+> **Last Updated**: 2026-12-19 15:20
 > **Mode**: auto-design (root invocation ID `mp-mts-20261219-1427`, policy version 1) · scope: strict
 
 | # | Category | Ambiguity / Gap | Options Presented | User Decision | Status |
@@ -26,6 +26,8 @@
 | 18 | Non-functional | Task budget ignores slower-tier groups kept by an include (CV C4-001) | Count kept included groups / warn only / leave | Authority: AI — delegated by --auto-design (see note) | ✅ Resolved |
 | 19 | Stakeholder conflicts | A kept slower-tier group runs its whole test set and `requires` probes at the task gate (CV C4-002) | Whole group (conservative) / narrow `{tests}` to the included files | Authority: AI — delegated by --auto-design (see note) | ✅ Resolved |
 | 20 | Naming & terminology | `nextGate` derivation rule (CV C3-003) | Resolved from evidence by AR-7 (phase tier → `phase`, every other tier → `release`) | Evidence: AR-7, `GATE_TIERS` bin/lib/test-selection.mjs:27-34 | ✅ Resolved |
+| 21 | Integration points | Exec-plan includes every declared spec file on every task, so a later phase's not-yet-written spec would fail every earlier task under AR-13 (preflight PF-002) | Change exec-plan to include only existing files (reserved: outside modification set) / classify absent includes inside the selector and runner | Authority: AI — delegated by --auto-design (see note; refines AR-13 and AR-14) | ✅ Resolved |
+| 22 | Edge cases | A deleted or misspelled include can end in PASS through a full fallback (preflight PF-005) | Deleted includes fail in every mode, not-yet-created includes are a visible note / leave as a known limit | Authority: AI — delegated by --auto-design (see AR-21 note) | ✅ Resolved |
 
 
 ## Coverage Map
@@ -234,4 +236,25 @@ Hardening: in-context.
 Policy version: 1
 Root invocation ID: mp-mts-20261219-1427
 Reopen triggers: user reports task-gate cost from a kept slow group.
+```
+
+**AR-21 (preflight PF-002) and AR-22 (preflight PF-005):**
+```text
+Authority: AI — delegated by --auto-design
+Eligibility: failure-classification algorithm inside goal item 4; keeps the modification set (no exec-plan edit), so no reserved scope expansion.
+Objective: existing required tests are never skipped silently, while multi-phase plans whose later spec files do not exist yet keep working.
+Decision: an included path is classified with the tracked/untracked file list and the baseline diff's deleted paths:
+  - present (in the file list) → required: it must be executed (AR-13 coverage rule; mode full covers it);
+  - deleted relative to the baseline → required and never coverable: `include.uncovered: <path> (deleted ...)` in every mode, including full;
+  - absent and not deleted (not created yet, misspelled, or gitignored) → not required: `run` prints `include.not-created: <path> (not found among tracked or untracked files; not run)` before the final line, without failing. "Deleted" includes the old side of a rename or copy that is no longer in the file list; when the baseline cannot be resolved the run already falls back to the full suite and the deleted check is unavailable (preflight PF-008, PF-009, PF-011).
+  The selector adds the `included` reason (tier-deferral exemption) only for present paths when a file list is given; an absent include still counts as a changed path as before.
+  `findUncoveredIncludes` gains `files` and `deleted` inputs and returns `{ uncovered, notCreated }`.
+Evidence: skills/exec-plan/execution-protocol.md:111-113 passes every declared spec file each task; bin/lib/test-selection-changes.mjs collectChanges returns `deleted`; bin/codeops-test.mjs listTrackedFiles.
+Rejected alternatives: editing exec-plan to pass only existing files — outside the confirmed modification set and a skill-contract change (reserved); failing every absent include — breaks every multi-phase plan before its later specs exist.
+Strongest counterargument: a misspelled include is only a visible note, not a failure.
+Confidence: Med-High — would change if misspelled includes prove common in practice.
+Hardening: independent preflight auditor raised the gap; resolution checked against exec-plan's include flow.
+Policy version: 1
+Root invocation ID: mp-mts-20261219-1427
+Reopen triggers: the user wants exec-plan to filter includes instead; evidence of misspelled includes passing unnoticed.
 ```
