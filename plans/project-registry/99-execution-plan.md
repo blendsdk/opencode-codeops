@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-19 16:22
-> **Progress**: 10/14 tasks (71%)
+> **Progress**: 11/14 tasks (79%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -84,7 +84,7 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 - [x] 2.1.2 Red phase: run the declared spec file; every case except ST-34 fails ✅ (completed: 2026-12-19 16:20; red: 15/17 fail; guards ST-34 and ST-38 (absence-only) pass)
 - [x] 2.1.3 Implement `bin/lib/project-loop.mjs` and wire it into `bin/index.mjs` (loop, `--all-projects`, `status`, help) (03-02 §runProjectLoop, §bin/index.mjs changes); give every remaining install/update call in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule) ✅ (completed: 2026-12-19 16:22; loop + index wiring; task verify PASS; tsc clean; real ~/.codeops untouched)
 - [x] 2.1.4 Implement the upgrade integration: the registry question in `dispatch` and the `allProjects` input in `bin/lib/upgrade.mjs` (03-02 §Upgrade); pass a temporary `home` in `bin/upgrade.spec.test.mjs` (07 §Home isolation rule) ✅ (completed: 2026-12-19 16:22; dispatch asks, upgrade forwards --all-projects/guard env; upgrade() reads no registry so upgrade.spec needs no home)
-- [ ] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass
+- [x] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass ✅ (completed: 2026-12-19 16:22; green: 17/17 loop spec; bin.runtime and plugin.runtime PASS)
 - [ ] 2.1.6 Write the loop impl tests in `bin/project-loop.impl.test.mjs` (07 §Implementation Tests, loop rows)
 - [ ] 2.1.7 Document the feature in `README.md` §Installation and add a `### Features` entry to `CHANGELOG.md` `## Unreleased` (AR-26)
 - [ ] 2.1.8 Phase gate: `npm run verify` green
