@@ -1,0 +1,123 @@
+# Execution Plan: Project Registry
+
+> **Document**: 99-execution-plan.md
+> **Parent**: [Index](00-index.md)
+> **Last Updated**: 2026-12-19 15:49
+> **Progress**: 0/14 tasks (0%)
+> **CodeOps Artifact Schema**: 1
+
+## Overview
+
+Two phases, each in the compressed specification-first form: phase 1 builds the registry,
+`register-projects` and registration; phase 2 builds the update loop and wires it into
+`install`/`update`/`upgrade`/`status`, then documents the feature.
+
+**🚨 Update this document after EACH completed task!**
+
+---
+
+## Implementation Phases
+
+| Phase | Title | Tasks |
+| ----- | ----- | ----- |
+| 1 | Registry, scan and registration | 6 |
+| 2 | Update loop, upgrade and docs | 8 |
+
+**Total: 14 tasks across 2 phases**
+
+> **⚠️ EXECUTION RULE — APPLIES TO EVERY AGENT EXECUTING THIS PLAN:**
+>
+> The task checkboxes in the phase sections below are the **single source of truth** for
+> progress. Every task line appears exactly once in this document. The executing agent MUST:
+>
+> 1. **Record every transition with one call** —
+>    `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_plan.py" mark --plan <this plan's folder>
+>    --task <id> --state implemented` on implementation (`[~]`), `--state done` on verify pass
+>    (`[x]`), `--state blocked --note "<short reason>"` on a blocker (`[!]`). `mark` writes the
+>    timestamped status suffix, refreshes the Progress header and Last Updated stamp (only `[x]`
+>    counts as complete), and prints the progress bar — never batch or hand-edit updates (the one
+>    exception: restoring a resolved `[!]` task to `[ ]` before it is implemented).
+> 2. **Resume** by scanning the phase sections top-to-bottom: the first `[~]` task is resumed
+>    first, else the first `[ ]` task. The plan lifecycle is `Ready`, `Executing`, `Done`, or
+>    `Blocked`, derived from these markers.
+
+---
+
+## Phase 1: Registry, scan and registration
+
+> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Reasoning**: medium — new self-contained module and command following existing patterns
+
+### Step 1.1: Registry, scan and registration
+
+**Reference**: [03-01](03-01-registry-and-scan.md) · AR-2..AR-6, AR-10, AR-11, AR-15..AR-19, AR-23, AR-24
+**Objective**: The registry exists, `register-projects` fills and cleans it, and opening or installing a project registers it.
+
+- [ ] 1.1.1 [spec-author] Write ST-1..ST-17 in `bin/project-registry.spec.test.mjs` and ST-18..ST-21 in `plugin/project-registration.spec.test.mjs` (07)
+- [ ] 1.1.2 Red phase: run both declared spec files; every case fails (07 §Specification Tests)
+- [ ] 1.1.3 Implement `bin/lib/project-registry.mjs` + `bin/lib/project-registry.d.mts`, the `register-projects` command and top-level project-install registration in `bin/index.mjs`, and plugin registration in `plugin/index.ts` (03-01)
+- [ ] 1.1.4 Green phase: both declared spec files pass; existing `bin/` and `plugin/` suites still pass
+- [ ] 1.1.5 Write impl tests in `bin/project-registry.impl.test.mjs` (07 §Implementation Tests, registry/scan rows)
+- [ ] 1.1.6 Phase gate: `npm run verify` green
+
+**Deliverables**:
+- [ ] `register-projects` works end to end against temporary homes
+- [ ] All verification passing
+
+**Test slices**: `bin.runtime`, `plugin.runtime` (task tier)
+**Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase tree> --include bin/project-registry.spec.test.mjs --include plugin/project-registration.spec.test.mjs`
+**Verify (gate)**: `npm run verify`
+
+---
+
+## Phase 2: Update loop, upgrade and docs
+
+> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Reasoning**: high — writes into many repositories; correctness and safety sensitive
+
+### Step 2.1: Update loop and command integration
+
+**Reference**: [03-02](03-02-update-loop.md) · AR-7, AR-8, AR-12..AR-14, AR-16, AR-17, AR-19..AR-21
+**Objective**: One `install`/`update`/`upgrade` updates every registered project that is behind, safely and visibly.
+
+- [ ] 2.1.1 [spec-author] Write ST-22..ST-38 in `bin/project-loop.spec.test.mjs` (07)
+- [ ] 2.1.2 Red phase: run the declared spec file; every case except ST-34 fails
+- [ ] 2.1.3 Implement `bin/lib/project-loop.mjs` and wire it into `bin/index.mjs` (loop, `--all-projects`, `status`, help) (03-02 §runProjectLoop, §bin/index.mjs changes)
+- [ ] 2.1.4 Implement the upgrade integration in `bin/lib/upgrade.mjs` and its `dispatch` call (03-02 §Upgrade)
+- [ ] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass
+- [ ] 2.1.6 Write the loop impl tests in `bin/project-loop.impl.test.mjs` (07 §Implementation Tests, loop rows)
+- [ ] 2.1.7 Document the feature in `README.md` §Installation and add a `### Features` entry to `CHANGELOG.md` `## Unreleased` (AR-26)
+- [ ] 2.1.8 Phase gate: `npm run verify` green
+
+**Deliverables**:
+- [ ] Loop, status and upgrade behave per 03-02
+- [ ] README and CHANGELOG updated
+- [ ] All verification passing
+
+**Test slices**: `bin.runtime` (task tier)
+**Task verify**: `node bin/codeops-test.mjs run --gate task --baseline <phase tree> --include bin/project-loop.spec.test.mjs`
+**Verify (gate)**: `npm run verify`
+
+---
+
+## Dependencies
+
+```
+Phase 1 (registry module)
+    ↓
+Phase 2 (loop uses the registry module)
+```
+
+---
+
+## Success Criteria
+
+**Feature is complete when:**
+
+1. ✅ All phases completed
+2. ✅ `npm run verify` passing
+3. ✅ No warnings/errors
+4. ✅ No dead code
+5. ✅ Writes only into validated project `.opencode/` folders; registry private and fail-closed
+6. ✅ README and CHANGELOG updated
+7. ✅ Post-completion project re-analysis (handled by the exec-plan skill)
