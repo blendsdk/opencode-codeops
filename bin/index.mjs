@@ -31,7 +31,14 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { PLUGIN_NAME, readConfiguredPlugin, registerPlugin } from "./lib/opencode-plugin.mjs"
-import { projectRoot, registerProject, registerProjectsCommand } from "./lib/project-registry.mjs"
+import { isYes, runProjectLoop } from "./lib/project-loop.mjs"
+import {
+  projectRoot,
+  readRegistry,
+  registerProject,
+  registerProjectsCommand,
+  registryPath,
+} from "./lib/project-registry.mjs"
 
 /** Commands this CLI understands. */
 const COMMANDS = new Set(["install", "update", "upgrade", "status", "uninstall", "register-projects", "help"])
@@ -60,7 +67,8 @@ Options:
   --force            Replace same-named files this package does not own
   --link             Symlink to the source instead of copying (development)
   --no-plugin        Do not register the plugin in the OpenCode config
-  --no-project       upgrade: skip the current project scope
+  --no-project       upgrade: skip the current project scope and the registered projects
+  --all-projects     install/update/upgrade: update the registered projects without asking
   -h, --help         Show this help
 
 upgrade installs the globally pinned npm package (CODEOPS_VERSION, default
@@ -72,7 +80,11 @@ codeops/.codeops.yml) the files go to .opencode/; otherwise to ~/.config/opencod
 
 install/update also register the CodeOps plugin in the OpenCode config (unless
 --no-plugin), so standards injection and CODEOPS_PLUGIN_ROOT are enabled. Restart
-OpenCode after installing for the plugin to load.`)
+OpenCode after installing for the plugin to load.
+
+After install/update, the projects recorded in ~/.codeops/project-registry.json
+(see register-projects) are checked: missing folders are dropped and project
+installs older than this version are updated after one confirmation.`)
 }
 
 /**
@@ -137,7 +149,7 @@ async function runCombined(command, rest, io) {
     cwd
   )
   const passed = rest.filter(
-    (arg) => arg !== "--project" && arg !== "--global" && arg !== "--no-plugin"
+    (arg) => arg !== "--project" && arg !== "--global" && arg !== "--no-plugin" && arg !== "--all-projects"
   )
   const scoped = [scope === "project" ? "--project" : "--global", ...passed]
 
@@ -179,9 +191,87 @@ async function runCombined(command, rest, io) {
       const entry = plugins.find((item) => String(item).startsWith(PLUGIN_NAME))
       console.log(entry ? `plugin: configured (${entry})` : "plugin: not configured")
     }
+    const home = io.home ?? homedir()
+    const registered = readRegistry(home)
+    console.log(
+      registered.ok
+        ? `projects: ${registered.registry.projects.length} registered (${registryPath(home)})`
+        : `projects: registry unreadable (${registered.reason})`
+    )
   }
 
   return code
+}
+
+/**
+ * Reads one answer line from the terminal.
+ *
+ * @param question - Prompt to show
+ * @returns The typed line
+ */
+async function askLine(question) {
+  const { createInterface } = await import("node:readline/promises")
+  const terminal = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    return await terminal.question(question)
+  } finally {
+    terminal.close()
+  }
+}
+
+/**
+ * True when both standard input and output are terminals.
+ *
+ * @returns Whether a question can be answered
+ */
+function isInteractive() {
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY)
+}
+
+/**
+ * Installs or updates the current scope, then the registered projects.
+ *
+ * @param argv - Install options
+ * @param io - Injectable environment for tests
+ * @returns The install exit code, or 1 when a registered project failed
+ */
+async function installThenProjects(argv, io) {
+  const code = await runCombined("install", argv, io)
+  if (code !== 0 || process.env.CODEOPS_PROJECT_LOOP === "off") return code
+
+  const skills = await import("./install-skills.mjs")
+  const { failed } = await runProjectLoop({
+    home: io.home ?? homedir(),
+    version: io.version ?? skills.readPackageVersion(),
+    allProjects: argv.includes("--all-projects"),
+    dryRun: argv.includes("--dry-run"),
+    interactive: io.interactive ?? isInteractive(),
+    ask: io.ask ?? askLine,
+    log: console.log,
+    installProject: io.installProject,
+  })
+  return failed > 0 ? 1 : code
+}
+
+/**
+ * Decides whether `upgrade` should also update the registered projects.
+ *
+ * The question is asked here, in the user's terminal, because the new
+ * version's installer runs as a child process without one.
+ *
+ * @param rest - Upgrade options
+ * @param io - Injectable environment for tests
+ * @returns True when the registered projects should be updated
+ */
+async function upgradeAllProjects(rest, io) {
+  if (rest.includes("--no-project")) return false
+  const registered = readRegistry(io.home ?? homedir())
+  if (!registered.ok || registered.registry.projects.length === 0) return false
+  if (rest.includes("--all-projects")) return true
+  if (!(io.interactive ?? isInteractive())) return false
+  const count = registered.registry.projects.length
+  const answer = await (io.ask ?? askLine)(`Also update the ${count} registered projects? [Y/n] `)
+  return isYes(answer)
 }
 
 /**
@@ -210,7 +300,7 @@ export async function dispatch(argv, io = {}) {
     return 0
   }
 
-  if (first.startsWith("-")) return runCombined("install", argv, io)
+  if (first.startsWith("-")) return installThenProjects(argv, io)
 
   if (first === "register-projects") return registerProjectsCommand(rest, { home: io.home ?? homedir() })
 
@@ -225,6 +315,7 @@ export async function dispatch(argv, io = {}) {
     const result = upgrade({
       cwd: io.cwd ?? process.cwd(),
       project: !rest.includes("--no-project"),
+      allProjects: await upgradeAllProjects(rest, io),
       dryRun: rest.includes("--dry-run"),
       run: io.run,
     })
@@ -233,6 +324,7 @@ export async function dispatch(argv, io = {}) {
   }
 
   const command = first === "update" ? "install" : first
+  if (command === "install") return installThenProjects(rest, io)
   return runCombined(command, rest, io)
 }
 

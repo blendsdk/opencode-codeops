@@ -7,7 +7,9 @@
  * replaces the globally installed npm package with the requested release,
  * removes every stale CodeOps plugin entry from OpenCode's config, then runs
  * the new version's installer for the global scope and, when the working
- * directory is a CodeOps project, for the project scope as well.
+ * directory is a CodeOps project, for the project scope as well. The new
+ * version's global install also walks the registered projects; whether it may
+ * update them is decided by the caller, which can ask in a real terminal.
  *
  * The command is intentionally boring: each step is one child process whose
  * failure is reported instead of hidden. Package installation runs before the
@@ -52,13 +54,19 @@ export function isProjectScope(cwd, run) {
   return existsSync(join(root, ".opencode")) || existsSync(join(root, "codeops", ".codeops.yml"))
 }
 
+/** Child output lines that belong to the registered-project summary. */
+const PROJECT_LINE = /^(updated|current|skipped|failed|removed|behind) [^(]|^Projects:|^\[dry-run\] would update /
+
 /**
  * Upgrade CodeOps globally and, when applicable, in the current project.
  *
  * @param details - Upgrade inputs
  * @param details.cwd - Working directory (defaults to the process directory)
  * @param details.version - Dist-tag or exact version (defaults to `latest`)
- * @param details.project - Whether to refresh a detected project scope
+ * @param details.project - Whether to refresh a detected project scope and the
+ *   registered projects
+ * @param details.allProjects - Let the new version update the registered
+ *   projects without asking
  * @param details.dryRun - Print the planned commands without running them
  * @param details.run - Command runner, injectable for tests
  * @param details.log - Output sink, injectable for tests
@@ -68,6 +76,7 @@ export function upgrade({
   cwd = process.cwd(),
   version = process.env.CODEOPS_VERSION ?? "latest",
   project = true,
+  allProjects = false,
   dryRun = false,
   run = defaultRun,
   log = console.log,
@@ -78,11 +87,14 @@ export function upgrade({
 
   const spec = `${PLUGIN_NAME}@${version}`
   const includeProject = project && isProjectScope(cwd, run)
+  const globalArgs = ["-y", spec, "install", "--global", ...(project && allProjects ? ["--all-projects"] : [])]
+  // Without the project scope, the new version must not touch registered projects either.
+  const globalOptions = project ? { cwd } : { cwd, env: { ...process.env, CODEOPS_PROJECT_LOOP: "off" } }
 
   if (dryRun) {
     log(`[dry-run] would install ${spec} globally`)
     log(`[dry-run] would remove stale ${PLUGIN_NAME} plugin entries from OpenCode`)
-    log(`[dry-run] would run: npx -y ${spec} install --global`)
+    log(`[dry-run] would run: npx ${globalArgs.join(" ")}`)
     if (includeProject) log(`[dry-run] would run: npx -y ${spec} install --project --no-plugin`)
     log("[dry-run] no files or packages were changed")
     return { code: 0, message: "dry run" }
@@ -120,13 +132,16 @@ export function upgrade({
   }
 
   log("Installing global skills, agents, and plugin...")
-  const global = run("npx", ["-y", spec, "install", "--global"], { cwd })
+  const global = run("npx", globalArgs, globalOptions)
   if (global.status !== 0) {
     return {
       code: 1,
       message: `global installer failed: ${describeRunFailure(global)}. ` +
-        `Retry with: npx -y ${spec} install --global`,
+        `Retry with: npx ${globalArgs.join(" ")}`,
     }
+  }
+  for (const line of String(global.stdout ?? "").split(/\r?\n/)) {
+    if (PROJECT_LINE.test(line)) log(line)
   }
 
   if (includeProject) {
