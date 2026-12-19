@@ -154,6 +154,22 @@ function isLinkInstall(root) {
 }
 
 /**
+ * Ask a question, treating an aborted prompt (Ctrl-C or Ctrl-D) as "no".
+ *
+ * @param {(question: string) => Promise<string>} ask Prompt function.
+ * @param {string} question Question to show.
+ * @returns {Promise<string>} The answer, or `"n"` when the prompt was aborted.
+ */
+export async function askOrDecline(ask, question) {
+  try {
+    return await ask(question)
+  } catch (error) {
+    if (error?.name === "AbortError" || error?.code === "ABORT_ERR") return "n"
+    throw error
+  }
+}
+
+/**
  * True for an empty answer or yes.
  *
  * @param {string} answer Line typed by the user.
@@ -255,7 +271,8 @@ export async function runProjectLoop({
       let proceed = allProjects
       if (!proceed && interactive) {
         const noun = candidates.length === 1 ? "project" : "projects"
-        const answer = await ask(
+        const answer = await askOrDecline(
+          ask,
           `Update ${candidates.length} registered ${noun}? This writes into each project's .opencode/ folder. [Y/n] `,
         )
         proceed = isYes(answer)

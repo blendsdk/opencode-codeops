@@ -133,15 +133,28 @@ export function upgrade({
 
   log("Installing global skills, agents, and plugin...")
   const global = run("npx", globalArgs, globalOptions)
-  if (global.status !== 0) {
+  const childLines = String(global.stdout ?? "").split(/\r?\n/)
+  let inFailure = false
+  for (const line of childLines) {
+    if (PROJECT_LINE.test(line)) {
+      log(line)
+      inFailure = line.startsWith("failed ")
+    } else if (inFailure && line.startsWith("  ")) {
+      log(line)
+    } else {
+      inFailure = false
+    }
+  }
+  // The global install exits 1 when only a registered project failed; that is
+  // reported at the end and must not stop the current project's upgrade.
+  const summary = childLines.find((line) => line.startsWith("Projects:")) ?? ""
+  const projectFailures = Number(/(\d+) failed/.exec(summary)?.[1] ?? 0)
+  if (global.status !== 0 && projectFailures === 0) {
     return {
       code: 1,
       message: `global installer failed: ${describeRunFailure(global)}. ` +
         `Retry with: npx ${globalArgs.join(" ")}`,
     }
-  }
-  for (const line of String(global.stdout ?? "").split(/\r?\n/)) {
-    if (PROJECT_LINE.test(line)) log(line)
   }
 
   if (includeProject) {
@@ -159,5 +172,8 @@ export function upgrade({
   }
 
   log(`Upgrade complete: ${spec}. Restart OpenCode to load the new version.`)
+  if (projectFailures > 0) {
+    return { code: 1, message: `${projectFailures} registered project(s) failed to update; see the lines above` }
+  }
   return { code: 0, message: `upgraded to ${spec}` }
 }

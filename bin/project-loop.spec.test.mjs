@@ -345,6 +345,33 @@ describe("upgrade", () => {
     assert.ok(!lines.some((line) => line.startsWith("skipped (not managed")))
   })
 
+  it("reports a failed registered project without stopping the upgrade of the current project", () => {
+    const cwd = tempDir("loop-upgrade-project-")
+    mkdirSync(join(cwd, ".opencode"))
+    const calls = []
+    const run = (command, args, options = {}) => {
+      calls.push({ command, args, options })
+      if (command === "git") return { status: 0, stdout: `${cwd}\n`, stderr: "" }
+      if (command === "opencode") return { status: 0, stdout: "[]", stderr: "" }
+      if (command === "npx" && args.includes("--global")) {
+        return {
+          status: 1,
+          stdout: "failed /broken (exit 2)\n  boom\n  more\nProjects: 0 updated, 0 current, 0 skipped, 1 failed, 0 removed\n",
+          stderr: "",
+        }
+      }
+      return { status: 0, stdout: "", stderr: "" }
+    }
+    const lines = []
+    const result = upgradeModule.upgrade({ cwd, allProjects: true, run, log: (line) => lines.push(String(line)) })
+    assert.equal(result.code, 1)
+    assert.match(result.message, /1 registered project/)
+    assert.ok(lines.includes("failed /broken (exit 2)"))
+    assert.ok(lines.includes("  boom"))
+    assert.ok(calls.some((call) => call.command === "npx" && call.args.includes("--project")))
+    assert.ok(lines.some((line) => line.startsWith("Upgrade complete")))
+  })
+
   it("asks in the terminal and forwards the answer", async () => {
     const setup = standardSetup()
     for (const [answer, forwarded] of [["y", true], ["n", false]]) {

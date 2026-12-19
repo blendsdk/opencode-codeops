@@ -31,7 +31,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { PLUGIN_NAME, readConfiguredPlugin, registerPlugin } from "./lib/opencode-plugin.mjs"
-import { isYes, runProjectLoop } from "./lib/project-loop.mjs"
+import { askOrDecline, isYes, runProjectLoop } from "./lib/project-loop.mjs"
 import {
   projectRoot,
   readRegistry,
@@ -270,7 +270,7 @@ async function upgradeAllProjects(rest, io) {
   if (rest.includes("--all-projects")) return true
   if (!(io.interactive ?? isInteractive())) return false
   const count = registered.registry.projects.length
-  const answer = await (io.ask ?? askLine)(`Also update the ${count} registered projects? [Y/n] `)
+  const answer = await askOrDecline(io.ask ?? askLine, `Also update the ${count} registered projects? [Y/n] `)
   return isYes(answer)
 }
 

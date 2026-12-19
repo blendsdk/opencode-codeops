@@ -11,7 +11,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { compareVersions, failureTail, isYes } from "./lib/project-loop.mjs"
+import { askOrDecline, compareVersions, failureTail, isYes } from "./lib/project-loop.mjs"
 
 describe("version ordering", () => {
   it("compares numerically, not as text", () => {
@@ -43,5 +43,14 @@ describe("confirmation answers", () => {
   it("accepts an empty answer and yes in any case, nothing else", () => {
     for (const answer of ["", " ", "y", "Y", "yes", "YES"]) assert.equal(isYes(answer), true, answer)
     for (const answer of ["n", "no", "nope", "ja"]) assert.equal(isYes(answer), false, answer)
+  })
+})
+
+describe("aborted prompts", () => {
+  it("treats Ctrl-C or Ctrl-D as no and rethrows other errors", async () => {
+    const abort = Object.assign(new Error("aborted"), { name: "AbortError", code: "ABORT_ERR" })
+    assert.equal(await askOrDecline(async () => { throw abort }, "q"), "n")
+    assert.equal(await askOrDecline(async () => "y", "q"), "y")
+    await assert.rejects(askOrDecline(async () => { throw new Error("other") }, "q"), /other/)
   })
 })
