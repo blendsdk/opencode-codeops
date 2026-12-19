@@ -53,6 +53,7 @@ plus `.opencode/skills/.opencode-codeops.json` `{"version": v, ...}` and an agen
 | ST-14 | `--scan-folder` without value; `--depth 0`; `--depth 11`; unknown `--foo` | exit 2 each | AR-20 |
 | ST-15 | scan folder `<scan>/missing-dir` that does not exist while the registry has `<scan>/missing-dir/p` | `note: folder not found: <…>`; `removed <…/p>`; exit 0 | AR-18, AR-8 |
 | ST-16 | `updateRegistry(home, add P)` where the file gains entry Q between the caller's read and the write (inject by writing Q before calling) | final registry contains both P and Q | AR-17 |
+| ST-39 | registry lists `<scan>/l1/l2/l3/l4/p` (installed, deeper than the default depth); `register-projects --scan-folder <scan>` | the entry is kept; no `removed` line | AR-4, AR-19 (review RV-001) |
 | ST-17 | top-level `dispatch(["install", "--project", "--no-plugin"], { cwd: installed-able repo with codeops/codeops.json, home })` | after exit 0 the repo root is registered | AR-12 |
 
 ### Plugin (`plugin/project-registration.spec.test.mjs`)

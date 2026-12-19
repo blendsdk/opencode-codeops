@@ -209,6 +209,18 @@ describe("a re-scan cleans only what it scanned", () => {
     assert.match(output, new RegExp(`removed ${nowPlain}`))
   })
 
+  it("keeps a registered project the scan did not reach", async () => {
+    const home = tempDir("registry-home-")
+    const scan = tempDir("registry-scan-")
+    const deep = installed(join(scan, "l1", "l2", "l3", "l4", "p"))
+    seedRegistry(home, [deep])
+
+    const { code, output } = await registerProjects(home, ["--scan-folder", scan])
+    assert.equal(code, 0, output)
+    assert.deepEqual(registeredPaths(home), [deep])
+    assert.doesNotMatch(output, /removed /)
+  })
+
   it("accepts several scan folders in one run", async () => {
     const home = tempDir("registry-home-")
     const first = tempDir("registry-scan-")

@@ -59,12 +59,14 @@ Path: `join(home, ".codeops", "project-registry.json")`.
 1. Validate: each `--scan-folder` needs a value; `--depth` is an integer 1–10; unknown options →
    usage error, exit 2.
 2. Read the registry; a failed read → `error: cannot read <path>: <reason>`, exit 1, no write.
-3. With scan folders: scan; for every registered entry under a scanned (or missing scanned)
-   folder: keep it if the scan found it, otherwise remove it (`removed <path>`). Add every found
-   project that is not registered (`added <path>`), refresh `lastSeen` of found ones. Entries
-   outside every scanned folder are kept untouched, except that entries whose folder is missing
-   are removed (AR-8).
-4. Without scan folders: print every entry (`<path>`), remove missing ones (`removed <path>`).
+3. With scan folders: scan; a registered entry the scan did not find is removed (`removed <path>`)
+   only when its folder is missing (anywhere, AR-8) or, under a scanned folder, when it is present
+   but no longer a CodeOps project (AR-4); an entry the scan merely did not reach (deeper than
+   `--depth`, hidden, unreadable) or an unreachable one (AR-19) is kept (review RV-001). Add every
+   found project that is not registered (`added <path>`), refresh `lastSeen` of found ones. A scan
+   folder that cannot be resolved for another reason than "missing" prints
+   `note: folder unreachable: <folder> (<code>)`.
+4. Without scan folders: print every entry (`<path>`), then remove missing ones (`removed <path>`).
 5. Print `Registry: A added, K kept, R removed, T total`; when unreadable directories were skipped,
    print `note: N unreadable folders skipped`; for a missing scan folder print
    `note: folder not found: <folder>`.

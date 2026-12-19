@@ -9,6 +9,7 @@
 | bin/codeops-test.spec.test.mjs | keep-whole | One CLI-contract oracle; every case shares the makeRepo, runCli and git fixture harness with cleanup; a split would duplicate the harness. | 365 | 2026-12-19 |
 | bin/install-skills.spec.test.mjs | keep-whole | One installer-contract oracle; every group shares the temp-dir lifecycle and helpers, so a split would export test internals. | 322 | 2026-12-02 |
 | bin/lib/reasoning-effort.mjs | keep-whole | Split declined by user: Keep the existing effort helper whole for this bounded root fix; preserve its public API without a new trace module. | 739 | 2026-12-07 |
+| bin/project-registry.spec.test.mjs | keep-whole | Single-feature spec suite with shared fixtures; splitting would duplicate or export them and spread one spec across files | 374 | 2026-12-19 |
 | bin/test-selection.impl.test.mjs | keep-whole | One impl suite for test-selection paired with its spec file; shared map fixture; 35 lines over with 2 commits; a split would duplicate the fixture or break the pairing | 335 | 2026-12-19 |
 | bin/test-selection.spec.test.mjs | keep-whole | One selector oracle; every case shares the fixtureMap, FILES and select helpers, so a split would duplicate or export the fixture. | 338 | 2026-12-19 |
 | plugin/repository-effort.spec.test.mjs | keep-whole | One repository-binding oracle shares private Git/Python/host fixtures and cleanup; splitting would export test scaffolding or duplicate it without separating an independent concern. | 384 | 2026-12-07 |

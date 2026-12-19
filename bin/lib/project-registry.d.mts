@@ -34,7 +34,7 @@ export declare function folderState(path: string): string
 export declare function scanFolders(
   folders: string[],
   options?: { depth?: number }
-): { projects: string[]; missingFolders: string[]; unreadable: number; scanned: string[] }
+): { projects: string[]; missingFolders: string[]; unreachableFolders: string[]; unreadable: number; scanned: string[] }
 export declare function registerProject(root: string | undefined, options?: { home?: string }): boolean
 export declare function registerProjectsCommand(
   args: string[],

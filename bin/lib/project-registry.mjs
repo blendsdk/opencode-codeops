@@ -331,14 +331,16 @@ export function folderState(path) {
  * Canonicalize a folder given on the command line.
  *
  * @param {string} folder Folder as typed.
- * @returns {{path: string, exists: boolean}} Real path when it exists, else the absolute path.
+ * @returns {{path: string, state: string}} Real path when it resolves, else the absolute path, with
+ *   `present`, `missing`, or `unreachable:<code>`.
  */
 function canonicalFolder(folder) {
   const absolute = resolve(folder)
   try {
-    return { path: realpathSync.native(absolute), exists: true }
-  } catch {
-    return { path: absolute, exists: false }
+    return { path: realpathSync.native(absolute), state: "present" }
+  } catch (error) {
+    const missing = error.code === "ENOENT" || error.code === "ENOTDIR"
+    return { path: absolute, state: missing ? "missing" : `unreachable:${error.code ?? "unknown"}` }
   }
 }
 
@@ -352,19 +354,24 @@ function canonicalFolder(folder) {
  *
  * @param {string[]} folders Scan folders.
  * @param {{depth?: number}} [options] Scan options.
- * @returns {{projects: string[], missingFolders: string[], unreadable: number, scanned: string[]}} Scan result.
+ * @returns {{projects: string[], missingFolders: string[], unreachableFolders: string[], unreadable: number, scanned: string[]}} Scan result.
  */
 export function scanFolders(folders, { depth = DEFAULT_SCAN_DEPTH } = {}) {
   const projects = new Set()
   const missingFolders = []
+  const unreachableFolders = []
   const scanned = []
   let unreadable = 0
 
   for (const folder of folders) {
     const canonical = canonicalFolder(folder)
     scanned.push(canonical.path)
-    if (!canonical.exists) {
+    if (canonical.state === "missing") {
       missingFolders.push(canonical.path)
+      continue
+    }
+    if (canonical.state !== "present") {
+      unreachableFolders.push(`${canonical.path} (${canonical.state.slice("unreachable:".length)})`)
       continue
     }
     let level = [canonical.path]
@@ -396,7 +403,7 @@ export function scanFolders(folders, { depth = DEFAULT_SCAN_DEPTH } = {}) {
     }
   }
 
-  return { projects: [...projects].sort(), missingFolders, unreadable, scanned }
+  return { projects: [...projects].sort(), missingFolders, unreachableFolders, unreadable, scanned }
 }
 
 /**
@@ -502,19 +509,24 @@ export function registerProjectsCommand(args, { home = homedir(), log = console.
 
   if (options.folders.length === 0) {
     for (const path of existing) {
+      say(path)
       if (folderState(path) === "missing") removed.add(path)
-      else say(path)
     }
   } else {
     const scan = scanFolders(options.folders, { depth: options.depth })
     const found = new Set(scan.projects)
     seen = found
     for (const path of existing) {
+      if (found.has(path)) continue
+      // A project the scan did not reach (too deep, hidden, unreadable) is kept;
+      // only a folder that is gone, or no longer a CodeOps project, is removed.
+      const state = folderState(path)
       const underScan = scan.scanned.some((folder) => contains(folder, path))
-      if (underScan ? !found.has(path) : folderState(path) === "missing") removed.add(path)
+      if (state === "missing" || (underScan && state === "present" && !isCodeOpsProject(path))) removed.add(path)
     }
     for (const path of scan.projects) if (!existing.includes(path)) added.push(path)
     for (const folder of scan.missingFolders) say(`note: folder not found: ${folder}`)
+    for (const folder of scan.unreachableFolders) say(`note: folder unreachable: ${folder}`)
     if (scan.unreadable > 0) say(`note: ${scan.unreadable} unreadable folders skipped`)
   }
 
