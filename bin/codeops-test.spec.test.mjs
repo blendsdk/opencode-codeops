@@ -363,3 +363,112 @@ describe("ST-58 plan modes", () => {
     assert.deepEqual(noMapPlan.matrix, { include: [] })
   })
 })
+
+/** Last non-empty output line. */
+function lastLine(result) {
+  return result.stdout.trim().split("\n").pop()
+}
+
+describe("an included test is run or the run fails", () => {
+  it("runs an included release-tier spec at the task gate and reports its failure", () => {
+    const root = makeRepo()
+    updateMap(root, (map) => {
+      map.groups[2].run.command = ["node", "runner.mjs", "--fail", "{tests}"]
+    })
+    const result = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/e2e/flow.spec.js"])
+    assert.equal(result.status, 1, result.stdout)
+    assert.match(result.stdout, /a\.e2e FAIL/)
+    assert.equal(lastLine(result), "FAIL")
+  })
+
+  it("runs an included release-tier spec and passes when it passes", () => {
+    const root = makeRepo()
+    const result = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/e2e/flow.spec.js"])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /a\.e2e PASS/)
+    assert.equal(lastLine(result), "PASS")
+  })
+
+  it("fails when a group filter removes the included test's owner", () => {
+    const root = makeRepo()
+    dirtyA(root)
+    const result = runCli(root, [
+      "run",
+      "--gate",
+      "task",
+      "--baseline",
+      "HEAD",
+      "--include",
+      "tests/e2e/flow.spec.js",
+      "--group",
+      "a.unit",
+    ])
+    assert.equal(result.status, 1, result.stdout)
+    assert.match(result.stdout, /include FAIL/)
+    assert.match(result.stdout, /include\.uncovered: tests\/e2e\/flow\.spec\.js/)
+    assert.equal(lastLine(result), "FAIL")
+  })
+
+  it("runs the new side of a renamed test and fails for the old side", () => {
+    const root = makeRepo()
+    git(root, ["mv", "tests/a/case.test.js", "tests/a/renamed.test.js"])
+    const renamed = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/a/renamed.test.js"])
+    assert.equal(renamed.status, 0, renamed.stdout + renamed.stderr)
+    assert.match(renamed.stdout, /a\.unit PASS/)
+
+    const old = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/a/case.test.js"])
+    assert.equal(old.status, 1, old.stdout)
+    assert.match(old.stdout, /include\.uncovered: tests\/a\/case\.test\.js/)
+    assert.match(old.stdout, /deleted/)
+  })
+
+  it("runs an included untracked test", () => {
+    const root = makeRepo()
+    writeFileSync(join(root, "tests", "a", "new.test.js"), "// new\n")
+    const record = join(root, "..", `${root.split("/").pop()}-record.json`)
+    const result = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/a/new.test.js"], {
+      env: { CODEOPS_RUN_RECORD: record },
+    })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.ok(JSON.parse(readFileSync(record, "utf8")).argv.includes("tests/a/new.test.js"))
+    rmSync(record, { force: true })
+  })
+
+  it("does not accept a docs-only selection file for an included test", () => {
+    const root = makeRepo()
+    mkdirSync(join(root, "docs"), { recursive: true })
+    writeFileSync(join(root, "docs", "readme.md"), "# docs\n")
+    const selected = runCli(root, ["select", "--gate", "task", "--baseline", "HEAD", "--json"])
+    assert.equal(parseJson(selected).mode, "none")
+    const file = join(root, "..", `${root.split("/").pop()}-selection.json`)
+    writeFileSync(file, selected.stdout)
+
+    const withInclude = runCli(root, ["run", "--selection", file, "--include", "tests/a/case.test.js"])
+    assert.equal(withInclude.status, 1, withInclude.stdout)
+    assert.match(withInclude.stdout, /include\.uncovered: tests\/a\/case\.test\.js/)
+
+    const plain = runCli(root, ["run", "--selection", file])
+    assert.equal(plain.status, 0, plain.stdout + plain.stderr)
+    assert.match(plain.stdout, /no tests required/)
+    rmSync(file, { force: true })
+  })
+
+  it("notes an included test that does not exist yet without failing", () => {
+    const root = makeRepo()
+    const result = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD", "--include", "tests/a/later.test.js"])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /a\.unit PASS/)
+    assert.match(result.stdout, /include\.not-created: tests\/a\/later\.test\.js/)
+    assert.equal(lastLine(result), "PASS")
+  })
+})
+
+describe("a changed slower-tier test is listed as owed by run", () => {
+  it("prints the owed test and its next gate", () => {
+    const root = makeRepo()
+    writeFileSync(join(root, "tests", "e2e", "flow.spec.js"), "// e2e changed\n")
+    const result = runCli(root, ["run", "--gate", "task", "--baseline", "HEAD"])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /owed: tests\/e2e\/flow\.spec\.js \(a\.e2e\) at release/)
+  })
+})

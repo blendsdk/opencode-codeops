@@ -12,7 +12,9 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import { normalizePolicy } from "./lib/test-map.mjs"
+import { formatSelection } from "./lib/test-selection-explain.mjs"
 import { parseNameStatusZ, resolveBaseline, SelectionError } from "./lib/test-selection-changes.mjs"
+import * as selection from "./lib/test-selection.mjs"
 import { selectTests } from "./lib/test-selection.mjs"
 
 /** Build the standard policy used by the cases. */
@@ -334,5 +336,254 @@ describe("ST-61 PR smoke", () => {
     const task = select(["web/billing/invoice-dialog/Dialog.tsx"], { gate: "task" })
     assert.ok(!selectedIds(task).includes("ui.shell.unit"))
     assert.ok(selectedIds(task).includes("shared.auth.contract"))
+  })
+})
+
+/** The three-group map from the mandatory-test report: two task groups and one slower phase group. */
+function issueMap(extra = {}) {
+  return {
+    schema: 1,
+    policy: policy({ fullThreshold: 1, fullOnPaths: [], ...extra }),
+    groups: [
+      group("core", "demo", "task", ["src/core*.ts"], ["src/core.spec.test.ts"]),
+      group("app", "demo", "task", ["src/app.ts"], ["src/app.spec.test.ts"], { dependsOn: ["core"] }),
+      group("slow", "demo", "phase", ["src/slow.ts"], ["src/slow.spec.test.ts"], { durationSec: 300 }),
+    ],
+  }
+}
+
+/** Tracked files for the three-group map. */
+const ISSUE_FILES = [
+  "src/core.spec.test.ts",
+  "src/app.spec.test.ts",
+  "src/slow.spec.test.ts",
+  "src/core.ts",
+  "src/app.ts",
+  "src/slow.ts",
+]
+
+/** Run selection against the three-group map. */
+function selectIssue(changed, options = {}) {
+  return select(changed, { map: options.map ?? issueMap(), files: options.files ?? ISSUE_FILES, ...options })
+}
+
+/** Reasons recorded for one selected group, or undefined when it was not selected. */
+function reasonsOf(result, id) {
+  return result.selected.find((entry) => entry.id === id)?.reasons
+}
+
+describe("an explicitly included test always runs", () => {
+  it("keeps the owner of an included slower-tier spec at the task gate", () => {
+    const result = selectIssue([], { include: ["src/slow.spec.test.ts"] })
+    assert.equal(result.mode, "groups")
+    assert.ok(reasonsOf(result, "slow")?.includes("included"))
+    const command = result.commands.find((entry) => entry.id === "slow")
+    assert.ok(command, "the slow group must produce a command")
+    assert.ok(command.argv.includes("src/slow.spec.test.ts"))
+    assert.ok(!result.deferred.some((entry) => entry.id === "slow"))
+  })
+
+  it("runs an included spec alongside an unrelated leaf test edit", () => {
+    const result = selectIssue(["src/app.spec.test.ts"], { include: ["src/slow.spec.test.ts"] })
+    assert.deepEqual(selectedIds(result).sort(), ["app", "slow"])
+  })
+
+  it("counts a kept slower-tier group in the task budget", () => {
+    const result = selectIssue([], { include: ["src/slow.spec.test.ts"] })
+    assert.equal(result.budget.estimatedSec, 300)
+  })
+
+  it("does not let ignore rules drop an included spec on a records-only change", () => {
+    const result = selectIssue(["plans/notes.md"], { include: ["src/slow.spec.test.ts"] })
+    assert.equal(result.mode, "groups")
+    assert.ok(selectedIds(result).includes("slow"))
+  })
+
+  it("never answers 'no tests required' when something was included", () => {
+    const result = selectIssue(["plans/notes.md"], { include: ["docs/guide.md"] })
+    assert.notEqual(result.mode, "none")
+    assert.equal(result.mode, "full")
+    assert.equal(result.reason, "unknown-path")
+  })
+
+  it("still falls back to the full suite for an unowned included spec", () => {
+    const result = selectIssue([], { include: ["src/unowned.spec.test.ts"] })
+    assert.equal(result.mode, "full")
+    assert.equal(result.reason, "unknown-path")
+  })
+
+  it("lets a kept included group reach the full-suite threshold", () => {
+    const result = selectIssue(["src/app.ts"], { map: issueMap({ fullThreshold: 0.6 }), include: ["src/slow.spec.test.ts"] })
+    assert.equal(result.mode, "full")
+    assert.equal(result.reason, "threshold")
+  })
+
+  it("does not exempt an included spec that does not exist yet", () => {
+    const files = ISSUE_FILES.filter((file) => file !== "src/slow.spec.test.ts")
+    const result = selectIssue([], { include: ["src/slow.spec.test.ts"], files })
+    assert.ok(!selectedIds(result).includes("slow"))
+    assert.ok(!result.selected.some((entry) => entry.reasons.includes("included")))
+    const deferred = result.deferred.find((entry) => entry.id === "slow")
+    assert.equal(deferred?.nextGate, "phase")
+
+    const empty = selectIssue(["src/slow.ts"], { gate: "phase", files })
+    assert.equal(empty.mode, "full")
+    assert.equal(empty.reason, "map.empty-group")
+  })
+})
+
+describe("a changed slower-tier test is deferred and listed as owed", () => {
+  it("records the next gate and the changed test", () => {
+    const result = selectIssue(["src/slow.spec.test.ts"])
+    assert.ok(!selectedIds(result).includes("slow"))
+    assert.deepEqual(result.deferred, [
+      { id: "slow", reason: "deferred-tier", nextGate: "phase", changedTests: ["src/slow.spec.test.ts"] },
+    ])
+  })
+
+  it("selects it at the phase gate", () => {
+    const result = selectIssue(["src/slow.spec.test.ts"], { gate: "phase" })
+    assert.ok(selectedIds(result).includes("slow"))
+    assert.equal(result.deferred.length, 0)
+  })
+
+  it("shows the next gate and the owed test in the summary", () => {
+    const text = formatSelection(selectIssue(["src/slow.spec.test.ts"]))
+    const lines = text.split("\n")
+    assert.ok(lines.some((line) => line.includes("slow") && line.includes("deferred-tier") && line.includes("next gate: phase")), text)
+    const owedAt = lines.findIndex((line) => line.trim() === "owed:")
+    assert.ok(owedAt >= 0, text)
+    assert.ok(
+      lines.slice(owedAt + 1).some((line) => line.includes("src/slow.spec.test.ts") && line.includes("slow") && line.includes("next gate: phase")),
+      text,
+    )
+  })
+})
+
+describe("a leaf test edit stays local", () => {
+  it("runs only the owning group for a co-located test edit", () => {
+    const result = selectIssue(["src/core.spec.test.ts"])
+    assert.deepEqual(selectedIds(result), ["core"])
+    assert.ok(reasonsOf(result, "core").includes("direct-test"))
+    assert.ok(!reasonsOf(result, "core").includes("direct-source"))
+  })
+
+  it("still widens a production change to its dependents", () => {
+    const result = selectIssue(["src/core.ts"])
+    assert.ok(reasonsOf(result, "core").includes("direct-source"))
+    assert.ok(reasonsOf(result, "app").includes("dependent"))
+  })
+
+  it("takes the union of a test edit and a production change", () => {
+    const result = selectIssue(["src/core.spec.test.ts", "src/core.ts"])
+    assert.deepEqual(selectedIds(result).sort(), ["app", "core"])
+  })
+
+  it("keeps fan-out when the test file is another group's source", () => {
+    const map = {
+      schema: 1,
+      policy: policy({ fullThreshold: 1, fullOnPaths: [] }),
+      groups: [
+        group("a", "a", "task", ["lib/a/**"], ["test/**/*.test.ts"]),
+        group("b", "b", "task", ["test/shared/**"], ["test/b/*.check.ts"]),
+        group("c", "c", "task", ["lib/c/**"], ["test/c/*.check.ts"], { dependsOn: ["b"] }),
+        group("z", "z", "task", ["lib/z/**"], ["test/z/*.spec.ts"]),
+      ],
+    }
+    const files = ["test/shared/fixture.test.ts", "test/b/one.check.ts", "test/c/one.check.ts", "test/z/one.spec.ts"]
+    const result = select(["test/shared/fixture.test.ts"], { map, files })
+    assert.equal(result.mode, "groups")
+    assert.deepEqual(selectedIds(result).sort(), ["a", "b", "c"])
+    assert.ok(reasonsOf(result, "a").includes("direct-test"))
+    assert.ok(reasonsOf(result, "b").includes("direct-source"))
+    assert.ok(reasonsOf(result, "c").includes("dependent"))
+  })
+
+  it("reaches dependents through a group that only had a test edit", () => {
+    const map = {
+      schema: 1,
+      policy: policy({ fullThreshold: 1, fullOnPaths: [] }),
+      groups: [
+        group("p", "p", "task", ["lib/p/**"], ["test/p/*.test.ts"]),
+        group("q", "q", "task", ["lib/q/**"], ["test/q/*.test.ts"], { dependsOn: ["p"] }),
+        group("r", "r", "task", ["lib/r/**"], ["test/r/*.test.ts"], { dependsOn: ["q"] }),
+        group("z", "z", "task", ["lib/z/**"], ["test/z/*.test.ts"]),
+      ],
+    }
+    const files = ["test/p/one.test.ts", "test/q/y.test.ts", "test/r/one.test.ts", "test/z/one.test.ts"]
+    const result = select(["lib/p/x.ts", "test/q/y.test.ts"], { map, files })
+    assert.equal(result.mode, "groups")
+    assert.deepEqual(selectedIds(result).sort(), ["p", "q", "r"])
+  })
+})
+
+describe("included tests that no command runs are reported", () => {
+  /** A file-based group and two target-based groups for coverage checks. */
+  function coverageMap() {
+    return {
+      schema: 1,
+      policy: policy(),
+      groups: [
+        group("g", "g", "task", ["s/**"], ["t/**/*.test.js"]),
+        { id: "tg", slice: "tg", tier: "task", sources: ["u/**"], tests: ["t/**/*.test.js"], run: { command: ["npm", "test"] } },
+        { id: "tn", slice: "tn", tier: "task", sources: ["n/**"], run: { command: ["make", "check"] } },
+      ],
+    }
+  }
+
+  it("treats a full run as covering every existing include but never a deleted one", () => {
+    assert.deepEqual(
+      selection.findUncoveredIncludes({
+        map: coverageMap(),
+        mode: "full",
+        include: ["x.test.js", "d.test.js"],
+        files: ["x.test.js"],
+        deleted: ["d.test.js"],
+        commands: [],
+      }),
+      { uncovered: ["d.test.js"], notCreated: [] },
+    )
+  })
+
+  it("requires a file-based command to name the included file", () => {
+    assert.deepEqual(
+      selection.findUncoveredIncludes({
+        map: coverageMap(),
+        mode: "groups",
+        include: ["t/a.test.js", "t/missing.test.js", "s/x.spec.js"],
+        files: ["t/a.test.js", "s/x.spec.js"],
+        commands: [{ id: "g", argv: ["node", "--test", "t/a.test.js"] }],
+      }),
+      { uncovered: ["s/x.spec.js"], notCreated: ["t/missing.test.js"] },
+    )
+  })
+
+  it("accepts target-based groups that own the included file", () => {
+    assert.deepEqual(
+      selection.findUncoveredIncludes({
+        map: coverageMap(),
+        mode: "groups",
+        include: ["t/a.test.js", "n/b.c"],
+        files: ["t/a.test.js", "n/b.c"],
+        commands: [
+          { id: "tg", argv: ["npm", "test"] },
+          { id: "tn", argv: ["make", "check"] },
+        ],
+      }),
+      { uncovered: [], notCreated: [] },
+    )
+  })
+
+  it("reports an include when nothing runs", () => {
+    assert.deepEqual(
+      selection.findUncoveredIncludes({
+        map: coverageMap(),
+        mode: "none",
+        include: ["t/a.test.js"],
+        files: ["t/a.test.js"],
+        commands: [],
+      }),
+      { uncovered: ["t/a.test.js"], notCreated: [] },
+    )
   })
 })

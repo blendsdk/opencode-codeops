@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 14:55
-> **Progress**: 0/7 tasks (0%)
+> **Last Updated**: 2026-12-19 14:51
+> **Progress**: 2/7 tasks (29%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -43,7 +43,7 @@ impl tests → docs → gate.
 
 ## Phase 1: Mandatory includes, leaf-test fan-out and no false PASS
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: `669164d8ad05c78f1630884c1b66ec47e7a201b8` (HEAD tree after the plan commits, before the spec-test edits)
 > **Reasoning**: high — fail-closed verification guard; a mistake produces a silent green result
 
 ### Step 1.1: Selector and runner fix
@@ -51,8 +51,8 @@ impl tests → docs → gate.
 **Reference**: [03-01](03-01-selector-and-runner.md) · AR-2..AR-8, AR-13..AR-22
 **Objective**: Included tests always run or fail visibly; leaf test edits stay local; deferred tests are listed as owed.
 
-- [ ] 1.1.1 [spec-author] Write spec tests ST-1..ST-20 in `bin/test-selection.spec.test.mjs` and ST-21..ST-28 in `bin/codeops-test.spec.test.mjs` (07)
-- [ ] 1.1.2 Red phase: run the two declared spec files; confirm every case except the documented regression guards fails (07 §Specification Tests)
+- [x] 1.1.1 [spec-author] Write spec tests ST-1..ST-20 in `bin/test-selection.spec.test.mjs` and ST-21..ST-28 in `bin/codeops-test.spec.test.mjs` (07) ✅ (completed: 2026-12-19 14:51; 27 ST cases added to both spec files; files load)
+- [x] 1.1.2 Red phase: run the two declared spec files; confirm every case except the documented regression guards fails (07 §Specification Tests) ✅ (completed: 2026-12-19 14:51; red: 21 new cases fail; guards ST-3/5/6/8/14/15/25, ST-24a, ST-26b green)
 - [ ] 1.1.3 Implement 03-01 §Selector and §Explain in `bin/lib/test-selection.mjs` and `bin/lib/test-selection-explain.mjs`, and §Runner in `bin/codeops-test.mjs`
 - [ ] 1.1.4 Green phase: both declared spec files pass; the full selector/CLI suites still pass
 - [ ] 1.1.5 Write impl tests in `bin/test-selection.impl.test.mjs` (07 §Implementation Tests)
