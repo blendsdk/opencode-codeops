@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 16:03
-> **Progress**: 4/14 tasks (29%)
+> **Last Updated**: 2026-12-19 16:05
+> **Progress**: 5/14 tasks (36%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -57,7 +57,7 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 - [x] 1.1.2 Red phase: run both declared spec files; every case fails except the guards ST-19..ST-21 (07 §Specification Tests) ✅ (completed: 2026-12-19 15:59; red: registry spec cannot load (module missing); plugin ST-18 red, guards ST-19..21 green)
 - [x] 1.1.3 Implement `bin/lib/project-registry.mjs` + `bin/lib/project-registry.d.mts`, the `register-projects` command and top-level project-install registration in `bin/index.mjs`, and plugin registration in `plugin/index.ts` (03-01); give the existing project-scope install calls in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule) ✅ (completed: 2026-12-19 16:03; task verify PASS (bin.runtime, plugin.runtime); tsc clean)
 - [x] 1.1.4 Green phase: both declared spec files pass; existing `bin/` and `plugin/` suites still pass ✅ (completed: 2026-12-19 16:03; green: 21/21 new spec; bin/plugin task groups PASS)
-- [ ] 1.1.5 Write impl tests in `bin/project-registry.impl.test.mjs` (07 §Implementation Tests, registry/scan rows)
+- [x] 1.1.5 Write impl tests in `bin/project-registry.impl.test.mjs` (07 §Implementation Tests, registry/scan rows) ✅ (completed: 2026-12-19 16:05; 5 impl cases; fixed scan abort on an unreadable folder; task verify PASS)
 - [ ] 1.1.6 Phase gate: `npm run verify` green
 
 **Deliverables**:

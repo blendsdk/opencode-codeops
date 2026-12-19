@@ -371,9 +371,13 @@ export function scanFolders(folders, { depth = DEFAULT_SCAN_DEPTH } = {}) {
     for (let current = 0; current <= depth && level.length > 0; current += 1) {
       const nextLevel = []
       for (const directory of level) {
-        if (entryKind(join(directory, ".git")) !== "missing" && isCodeOpsProject(directory)) {
-          projects.add(directory)
+        let hasGit = false
+        try {
+          hasGit = entryKind(join(directory, ".git")) !== "missing"
+        } catch {
+          // An unreadable folder is counted below when listing it fails.
         }
+        if (hasGit && isCodeOpsProject(directory)) projects.add(directory)
         if (current === depth) continue
         let entries
         try {
