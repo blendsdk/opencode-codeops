@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 15:49
-> **Progress**: 0/14 tasks (0%)
+> **Last Updated**: 2026-12-19 15:59
+> **Progress**: 2/14 tasks (14%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -45,7 +45,7 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 
 ## Phase 1: Registry, scan and registration
 
-> **Phase baseline tree**: _(recorded by the exec-plan skill)_
+> **Phase baseline tree**: `d714379b0f9c49305dcf31087ed0f519880ba00a`
 > **Reasoning**: medium — new self-contained module and command following existing patterns
 
 ### Step 1.1: Registry, scan and registration
@@ -53,8 +53,8 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 **Reference**: [03-01](03-01-registry-and-scan.md) · AR-2..AR-6, AR-10, AR-11, AR-15..AR-19, AR-23, AR-24
 **Objective**: The registry exists, `register-projects` fills and cleans it, and opening or installing a project registers it.
 
-- [ ] 1.1.1 [spec-author] Write ST-1..ST-17 in `bin/project-registry.spec.test.mjs` and ST-18..ST-21 in `plugin/project-registration.spec.test.mjs` (07)
-- [ ] 1.1.2 Red phase: run both declared spec files; every case fails except the guards ST-19..ST-21 (07 §Specification Tests)
+- [x] 1.1.1 [spec-author] Write ST-1..ST-17 in `bin/project-registry.spec.test.mjs` and ST-18..ST-21 in `plugin/project-registration.spec.test.mjs` (07) ✅ (completed: 2026-12-19 15:59; ST-1..ST-21 written in two new spec files)
+- [x] 1.1.2 Red phase: run both declared spec files; every case fails except the guards ST-19..ST-21 (07 §Specification Tests) ✅ (completed: 2026-12-19 15:59; red: registry spec cannot load (module missing); plugin ST-18 red, guards ST-19..21 green)
 - [ ] 1.1.3 Implement `bin/lib/project-registry.mjs` + `bin/lib/project-registry.d.mts`, the `register-projects` command and top-level project-install registration in `bin/index.mjs`, and plugin registration in `plugin/index.ts` (03-01); give the existing project-scope install calls in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule)
 - [ ] 1.1.4 Green phase: both declared spec files pass; existing `bin/` and `plugin/` suites still pass
 - [ ] 1.1.5 Write impl tests in `bin/project-registry.impl.test.mjs` (07 §Implementation Tests, registry/scan rows)
