@@ -111,7 +111,7 @@ describe("dispatch install", () => {
     const cwd = tempDir("codeops-project-")
     mkdirSync(join(cwd, ".opencode"))
 
-    const { code } = await capture(() => dispatch(["install"], { cwd, run: stubRun() }))
+    const { code } = await capture(() => dispatch(["install"], { cwd, home: tempDir("codeops-home-"), run: stubRun() }))
 
     assert.equal(code, 0)
     assert.ok(existsSync(join(cwd, ".opencode", "skills", "make-plan", "SKILL.md")))
@@ -137,9 +137,9 @@ describe("dispatch install", () => {
     const cwd = tempDir("codeops-project-")
     mkdirSync(join(cwd, ".opencode"))
 
-    await capture(() => dispatch(["install"], { cwd, run: stubRun() }))
+    await capture(() => dispatch(["install"], { cwd, home: tempDir("codeops-home-"), run: stubRun() }))
     const { code, output } = await capture(() =>
-      dispatch(["update"], { cwd, run: stubRun() })
+      dispatch(["update"], { cwd, home: tempDir("codeops-home-"), run: stubRun() })
     )
 
     assert.equal(code, 0)
@@ -157,7 +157,7 @@ describe("dispatch install", () => {
     writeFileSync(join(decoy, "agents", "decoy.md"), "# decoy\n", "utf-8")
     process.env.CODEOPS_PLUGIN_ROOT = decoy
 
-    await capture(() => dispatch(["install"], { cwd, run: stubRun() }))
+    await capture(() => dispatch(["install"], { cwd, home: tempDir("codeops-home-"), run: stubRun() }))
 
     assert.ok(existsSync(join(cwd, ".opencode", "skills", "make-plan", "SKILL.md")))
     assert.ok(!existsSync(join(cwd, ".opencode", "skills", "decoy-skill")))
@@ -169,7 +169,7 @@ describe("dispatch install", () => {
     mkdirSync(join(cwd, ".opencode"))
     const calls = []
 
-    await capture(() => dispatch(["install"], { cwd, run: stubRun(calls) }))
+    await capture(() => dispatch(["install"], { cwd, home: tempDir("codeops-home-"), run: stubRun(calls) }))
 
     assert.ok(calls.includes("--version"))
     assert.ok(calls.some((call) => call.startsWith("plugin add opencode-codeops")))
@@ -180,7 +180,7 @@ describe("dispatch install", () => {
     mkdirSync(join(cwd, ".opencode"))
     const calls = []
 
-    await capture(() => dispatch(["install", "--no-plugin"], { cwd, run: stubRun(calls) }))
+    await capture(() => dispatch(["install", "--no-plugin"], { cwd, home: tempDir("codeops-home-"), run: stubRun(calls) }))
 
     assert.deepEqual(calls, [])
   })
@@ -190,7 +190,7 @@ describe("dispatch lifecycle", () => {
   it("reports status and then removes both installs", async () => {
     const cwd = tempDir("codeops-project-")
     mkdirSync(join(cwd, ".opencode"))
-    await capture(() => dispatch(["install"], { cwd, run: stubRun() }))
+    await capture(() => dispatch(["install"], { cwd, home: tempDir("codeops-home-"), run: stubRun() }))
 
     const status = await capture(() => dispatch(["status"], { cwd, run: stubRun() }))
     assert.equal(status.code, 0)

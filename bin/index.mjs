@@ -17,6 +17,7 @@
  *   opencode-codeops update [options]      Alias of install
  *   opencode-codeops upgrade [options]     Replace the global package and refresh both scopes
  *   opencode-codeops status [options]      Show installed versions
+ *   opencode-codeops register-projects     Find CodeOps projects and record them in ~/.codeops
  *   opencode-codeops uninstall [options]   Remove managed files
  *   opencode-codeops help                  Show this help
  *
@@ -25,13 +26,15 @@
 
 import { execFileSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
+import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { PLUGIN_NAME, readConfiguredPlugin, registerPlugin } from "./lib/opencode-plugin.mjs"
+import { projectRoot, registerProject, registerProjectsCommand } from "./lib/project-registry.mjs"
 
 /** Commands this CLI understands. */
-const COMMANDS = new Set(["install", "update", "upgrade", "status", "uninstall", "help"])
+const COMMANDS = new Set(["install", "update", "upgrade", "status", "uninstall", "register-projects", "help"])
 
 /** Prints command usage. */
 function printUsage() {
@@ -44,6 +47,10 @@ Usage:
                                          entries, and refresh global + project scopes
   opencode-codeops status [options]      Show installed skills and agents
   opencode-codeops uninstall [options]   Remove managed skills and agents
+  opencode-codeops register-projects [--scan-folder <folder>]... [--depth <n>] [--dry-run]
+                                         Find CodeOps projects below folders and record
+                                         them in ~/.codeops/project-registry.json; without
+                                         --scan-folder, list them and drop missing ones
   opencode-codeops help                  Show this help
 
 Options:
@@ -138,6 +145,11 @@ async function runCombined(command, rest, io) {
   const agentsCode = agents.main([command, ...scoped], io)
   const code = skillsCode || agentsCode
 
+  // A project-scope install records its project so later installs can update it too.
+  if (command === "install" && code === 0 && scope === "project" && !dryRun && process.env.CODEOPS_PROJECT_LOOP !== "off") {
+    registerProject(projectRoot(cwd), { home: io.home ?? homedir() })
+  }
+
   if (command === "install" && code === 0 && !noPlugin && !dryRun) {
     const version = io.version ?? skills.readPackageVersion()
     const result = registerPlugin({ scope, version, cwd, run: io.run })
@@ -199,6 +211,8 @@ export async function dispatch(argv, io = {}) {
   }
 
   if (first.startsWith("-")) return runCombined("install", argv, io)
+
+  if (first === "register-projects") return registerProjectsCommand(rest, { home: io.home ?? homedir() })
 
   if (!COMMANDS.has(first)) {
     console.error(`error: unknown command '${first}'`)

@@ -16,6 +16,7 @@ import {
   registerCodeOpsProgressTool,
 } from "../bin/lib/codeops-progress.mjs"
 import { registerCodeOpsRpc } from "../bin/lib/codeops-rpc.mjs"
+import { registerProject } from "../bin/lib/project-registry.mjs"
 import { registerEnhanceCommand } from "../bin/lib/enhance-command.mjs"
 import {
   appendEffortTrace,
@@ -215,6 +216,17 @@ export default Plugin.define({
     /** Capture the owning worktree, not the package, common Git directory or later shell CWD. */
     const repositoryRoot = resolveRepositoryRoot(directory)
     const scratchContext = repositoryRoot === undefined ? undefined : { repositoryRoot }
+    // Remember CodeOps projects as they are opened so one install can update them all.
+    // Deferred and best-effort: registration must never slow down or break a session.
+    if (repositoryRoot !== undefined) {
+      setImmediate(() => {
+        try {
+          registerProject(repositoryRoot)
+        } catch {
+          // Registration is optional; a failure leaves the registry as it was.
+        }
+      })
+    }
     let scratchReady = false
     const warnedScratchFailures = new Set<string>()
 
