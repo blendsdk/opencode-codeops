@@ -285,7 +285,10 @@ describe("codeops_config.py validation", () => {
     assert.equal(result.present, true)
     assert.deepEqual(result.errors, [])
 
-    const outside = tempDir("codeops-config-not-git-")
+    // Repository scratch lives inside a checkout, so the non-repository root
+    // comes from the OS temp directory instead.
+    const outside = mkdtempSync(join(tmpdir(), "codeops-config-not-git-"))
+    fixtures.push(outside)
     const rejected = run(outside, ["validate", "--root", "."])
     assert.equal(rejected.status, 1)
     assert.match(`${rejected.stdout}${rejected.stderr}`, /not a git repository/i)

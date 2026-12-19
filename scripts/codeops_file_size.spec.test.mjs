@@ -413,7 +413,10 @@ describe("measure and classification", () => {
   })
 
   it("should reject a root that is not a git repository", () => {
-    const plain = tempDir("file-size-plain-")
+    // Repository scratch lives inside a checkout, so the non-repository root
+    // comes from the OS temp directory instead.
+    const plain = mkdtempSync(join(tmpdir(), "file-size-plain-"))
+    bases.push(plain)
     write(plain, "a.ts", lines(750))
     assertError(run(plain, ["measure", "--root", plain, "a.ts"]), "not a git repository")
   })

@@ -107,7 +107,10 @@ describe("repository-local scratch context", () => {
 
   it("should reject missing and invalid context without consulting CWD, ambient temp or inherited scratch", (t) => {
     const f = fixture(t)
-    const outside = join(f.base, "unrelated server")
+    // Repository scratch lives inside a checkout, so the unrelated directory
+    // comes from the OS temp directory instead.
+    const outside = join(mkdtempSync(join(tmpdir(), "repository-tmp-outside-")), "unrelated server")
+    t.after(() => rmSync(dirname(outside), { recursive: true, force: true }))
     mkdirSync(outside)
     const file = join(outside, "file")
     writeFileSync(file, "not a repository")
