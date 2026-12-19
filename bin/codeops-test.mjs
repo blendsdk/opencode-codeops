@@ -519,9 +519,10 @@ async function commandRun(options) {
     files: computed.files,
     deleted: computed.deleted,
   })
-  const deletedSet = new Set(computed.deleted.map(normalizeRepoPath))
+  const fold = (path) => (map?.policy?.caseSensitive === false ? path.toLowerCase() : path)
+  const deletedSet = new Set(computed.deleted.map((path) => fold(normalizeRepoPath(path))))
   for (const path of uncovered) {
-    const tail = deletedSet.has(path)
+    const tail = deletedSet.has(fold(path))
       ? `include.uncovered: ${path} (deleted since the baseline; restore it or stop including it)`
       : `include.uncovered: ${path} (no selected command runs this file; check the path exists and matches a group's tests glob, and do not filter its group out with --group)`
     results.push({ id: "include", status: "failed", exitCode: 1, durationMs: 0, logPath: null, output: `${tail}\n`, tail })

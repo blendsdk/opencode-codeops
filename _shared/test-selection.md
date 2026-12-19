@@ -97,9 +97,10 @@ A failing spec test means the implementation is wrong, never the test.
 `run` checks every included path against the commands that will actually execute:
 
 - an existing file must be named by a selected `{tests}` command, or owned by a selected
-  target-based group; a full run covers it. Otherwise the run fails with
-  `include.uncovered: <path>` — for example when `--group` filters its owner out, when a
-  docs-only selection is replayed, or when only a `sources` glob matches it;
+  target-based group through its `tests` glob (or `sources` when it declares no tests); a full
+  run covers it. Otherwise the run fails with `include.uncovered: <path>` — for example when
+  `--group` filters its owner out, when a docs-only selection is replayed, or when only the
+  `sources` glob of a `{tests}` group matches it;
 - a file deleted or renamed away since the baseline always fails with `include.uncovered`;
 - a file that does not exist and was not deleted — a later phase's spec not written yet, a
   misspelled path, or a gitignored file — prints `include.not-created: <path>` and does not fail.
