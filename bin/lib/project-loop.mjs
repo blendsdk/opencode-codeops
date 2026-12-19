@@ -38,7 +38,7 @@ const FAILURE_TAIL_LINES = 20
 /**
  * Split a version into its numeric core and pre-release part.
  *
- * @param {string} version Version such as `5.1.0` or `5.1.0-next.1`.
+ * @param {string} version Version such as `1.2.3` or `1.2.3-next.1`.
  * @returns {{core: number[], pre: string}} Parsed parts.
  */
 function parseVersion(version) {
