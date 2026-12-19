@@ -14,7 +14,7 @@ import { describe, it } from "node:test"
 import { normalizePolicy, normalizeRepoPath } from "./lib/test-map.mjs"
 import { formatSelection } from "./lib/test-selection-explain.mjs"
 import { collectChanges, parseNullList, resolveBaseline, SelectionError } from "./lib/test-selection-changes.mjs"
-import { selectTests } from "./lib/test-selection.mjs"
+import { findUncoveredIncludes, selectTests } from "./lib/test-selection.mjs"
 import {
   globToRegExp,
   globsIntersect,
@@ -262,5 +262,74 @@ describe("formatted output", () => {
     })
     assert.match(formatSelection(full), /mode: full/)
     assert.match(formatSelection(full), /reason: unknown-path/)
+  })
+})
+
+describe("included and deferred test details", () => {
+  /** A task group plus one slower group of the given tier. */
+  function tieredMap(tier, extra = {}) {
+    const map = oneGroupMap(extra)
+    map.groups[1] = { ...map.groups[1], tier }
+    return map
+  }
+
+  it("matches includes case-insensitively when the policy opts out of case sensitivity", () => {
+    const map = oneGroupMap({ caseSensitive: false })
+    const result = findUncoveredIncludes({
+      map,
+      mode: "groups",
+      include: ["SRC/A/One.test.js"],
+      files: ["src/a/one.test.js"],
+      commands: [{ id: "a.unit", argv: ["node", "--test", "src/a/one.test.js"] }],
+    })
+    assert.deepEqual(result, { uncovered: [], notCreated: [] })
+  })
+
+  it("reports a repeated include once", () => {
+    const result = findUncoveredIncludes({
+      map: oneGroupMap(),
+      mode: "groups",
+      include: ["src/a/one.test.js", "src/a/one.test.js"],
+      files: ["src/a/one.test.js"],
+      commands: [],
+    })
+    assert.deepEqual(result.uncovered, ["src/a/one.test.js"])
+  })
+
+  it("does not list a deleted test as owed", () => {
+    const result = selectTests({
+      map: tieredMap("phase"),
+      changed: ["src/b/gone.test.js", "src/b/kept.test.js"],
+      files: ["src/a/one.test.js", "src/b/kept.test.js"],
+      gate: "task",
+    })
+    assert.deepEqual(result.deferred, [
+      { id: "b.unit", reason: "deferred-tier", nextGate: "phase", changedTests: ["src/b/kept.test.js"] },
+    ])
+  })
+
+  it("names release as the next gate for an acceptance-tier group", () => {
+    const result = selectTests({
+      map: tieredMap("acceptance"),
+      changed: ["src/b/kept.test.js"],
+      files: ["src/a/one.test.js", "src/b/kept.test.js"],
+      gate: "phase",
+    })
+    assert.equal(result.deferred[0].nextGate, "release")
+  })
+
+  it("renders deferred entries from an older selection without the new fields", () => {
+    const text = formatSelection({
+      mode: "groups",
+      gate: "task",
+      base: null,
+      selected: [],
+      skipped: [],
+      deferred: [{ id: "b.unit", reason: "deferred-tier" }],
+      budget: { estimatedSec: 0, status: "within-target" },
+      warnings: [],
+    })
+    assert.match(text, /b\.unit {2}deferred-tier$/m)
+    assert.doesNotMatch(text, /owed:/)
   })
 })
