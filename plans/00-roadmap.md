@@ -35,7 +35,7 @@
 | T-16 | Preserve migration warnings through release changelog generation | — | — | Done | ✅ | 2026-12-08 | — |
 | T-17 | T-17 — Keep mandatory tests in task selection and avoid unrelated test fan-out (gh:9) | — | [mandatory-test-selection](mandatory-test-selection/00-index.md) | Done | ✅ | 2026-12-19 | — |
 | T-18 | Keep "outside a Git repository" test fixtures outside repository-local scratch | — | — | Done | ✅ | 2026-12-19 | — |
-| T-19 | T-19 — Project registry: register every CodeOps project and update them all from one install/update | — | [project-registry](project-registry/00-index.md) | Executing | 🔄 | 2026-12-19 16:05 | — |
+| T-19 | T-19 — Project registry: register every CodeOps project and update them all from one install/update | — | [project-registry](project-registry/00-index.md) | Done | ✅ | 2026-12-19 | — |
 | REQ-ANALYZE-AGENTS | Active specialist discovery: the analyze-agents skill with durable evidence | — | [analyze-agents](analyze-agents/00-index.md) | Done | ✅ | 2026-10-09 | T-07 |
 | REQ-LIVE-TASK-SIDEBAR | Live CodeOps task progress in the sidebar — foundation slices 0–1 (counting fix + TUI spike) | — | [live-task-sidebar](live-task-sidebar/00-index.md) | Done | ✅ | 2026-10-10 | — |
 | REQ-LIVE-TASK-PROGRESS | Live CodeOps task progress in the sidebar — the full feature (slice 2: progress tool, live state, sidebar view, exec-plan reporting) | — | [live-task-progress](live-task-progress/00-index.md) | Done | ✅ | 2026-10-10 20:39 | — |

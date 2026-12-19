@@ -1,7 +1,7 @@
 # Project Registry Implementation Plan
 
 > **Feature**: Register every CodeOps project on a machine and update them all from one `install`/`update`
-> **Status**: Planning Complete
+> **Status**: Done
 > **Created**: 2026-12-19 15:49
 > **Implements**: T-19
 > **CodeOps Artifact Schema**: 1
