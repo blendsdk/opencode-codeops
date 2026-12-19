@@ -4,6 +4,11 @@ All notable changes to CodeOps are recorded here.
 
 ## Unreleased
 
+### Features
+
+- selection: deferred groups report their next gate and the changed tests they owe (`owed:` in
+  `run` and `select`, `nextGate` and `changedTests` in the selection JSON)
+
 ### Fixes
 
 - selection: an explicitly included test keeps its group at every gate instead of being deferred
@@ -14,9 +19,8 @@ All notable changes to CodeOps are recorded here.
 - selection: editing a test file runs only its own group; downstream dependents are selected only
   for source changes. Keep shared test helpers and fixtures in a group's `sources` or in
   `fullOnPaths` so they still widen the run
-- selection: deferred groups report their next gate and the changed tests they owe (`owed:` in
-  `run` and `select`); included paths are never dropped by `ignorePaths` and count toward the
-  threshold and the task budget
+- selection: included paths are never dropped by `ignorePaths` and count toward the threshold and
+  the task budget
 
 ## 5.0.0 — 2026-12-08
 

@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 14:56
-> **Progress**: 6/7 tasks (86%)
+> **Last Updated**: 2026-12-19 15:04
+> **Progress**: 7/7 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -57,7 +57,7 @@ impl tests → docs → gate.
 - [x] 1.1.4 Green phase: both declared spec files pass; the full selector/CLI suites still pass ✅ (completed: 2026-12-19 14:54; green: 63/63 spec; selector+CLI+docs suites 126/126)
 - [x] 1.1.5 Write impl tests in `bin/test-selection.impl.test.mjs` (07 §Implementation Tests) ✅ (completed: 2026-12-19 14:55; 5 impl cases; task verify PASS)
 - [x] 1.1.6 Update `_shared/test-selection.md` (§Selection rules 3, 4–5 and 7, §Spec tests and `--include` incl. not-created/deleted includes per AR-21/AR-22, §Evidence, helper/fixture guidance per AR-4, kept-group cost per AR-19), prime directive 5 in `standards/coding-standards.md` and `standards/coding-standards-full.md`, and add a `## Unreleased` Fixes entry to `CHANGELOG.md` (AR-12, AR-17) ✅ (completed: 2026-12-19 14:56; docs + CHANGELOG; task verify PASS (bin.runtime, content.guidance))
-- [ ] 1.1.7 Gate verification: `npm run verify` green (run with `CODEOPS_TMPDIR` unset in this harness — 02 §Risks)
+- [x] 1.1.7 Gate verification: `npm run verify` green (run with `CODEOPS_TMPDIR` unset in this harness — 02 §Risks) ✅ (completed: 2026-12-19 15:04; npm run verify exit 0, 1706/1706 (CODEOPS_TMPDIR unset))
 
 **Deliverables**:
 - [ ] Both gh:9 reproductions red before, green after
