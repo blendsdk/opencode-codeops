@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-19 16:23
-> **Progress**: 12/14 tasks (86%)
+> **Last Updated**: 2026-12-19 16:24
+> **Progress**: 13/14 tasks (93%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -86,7 +86,7 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 - [x] 2.1.4 Implement the upgrade integration: the registry question in `dispatch` and the `allProjects` input in `bin/lib/upgrade.mjs` (03-02 §Upgrade); pass a temporary `home` in `bin/upgrade.spec.test.mjs` (07 §Home isolation rule) ✅ (completed: 2026-12-19 16:22; dispatch asks, upgrade forwards --all-projects/guard env; upgrade() reads no registry so upgrade.spec needs no home)
 - [x] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass ✅ (completed: 2026-12-19 16:22; green: 17/17 loop spec; bin.runtime and plugin.runtime PASS)
 - [x] 2.1.6 Write the loop impl tests in `bin/project-loop.impl.test.mjs` (07 §Implementation Tests, loop rows) ✅ (completed: 2026-12-19 16:23; 4 impl cases; task verify PASS)
-- [ ] 2.1.7 Document the feature in `README.md` §Installation and add a `### Features` entry to `CHANGELOG.md` `## Unreleased` (AR-26)
+- [x] 2.1.7 Document the feature in `README.md` §Installation and add a `### Features` entry to `CHANGELOG.md` `## Unreleased` (AR-26) ✅ (completed: 2026-12-19 16:24; README subsection + CHANGELOG feature entry; doc content tests pass)
 - [ ] 2.1.8 Phase gate: `npm run verify` green
 
 **Deliverables**:

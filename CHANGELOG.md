@@ -8,6 +8,11 @@ All notable changes to CodeOps are recorded here.
 
 - selection: deferred groups report their next gate and the changed tests they owe (`owed:` in
   `run` and `select`, `nextGate` and `changedTests` in the selection JSON)
+- install: keep every CodeOps project on the machine up to date. `register-projects --scan-folder
+  <folder>` records projects in `~/.codeops/project-registry.json` (opening a project in OpenCode or
+  installing into it registers it too); after `install`, `update`, and `upgrade`, registered projects
+  whose folder is gone are dropped and project installs that are behind are updated after one
+  confirmation (`--all-projects` skips it), never downgraded
 
 ### Fixes
 

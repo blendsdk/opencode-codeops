@@ -157,6 +157,35 @@ own is skipped with a warning, and `--force` replaces it. `uninstall` removes th
 subagents but leaves the plugin entry in your config; remove `opencode-codeops` from the `plugins`
 array by hand to fully disable it.
 
+### Keep every project up to date
+
+CodeOps records the CodeOps projects on your machine in `~/.codeops/project-registry.json`, so one
+`install`, `update`, or `upgrade` can refresh all of them instead of only the current folder. Fill
+the registry once by scanning the folders that hold your projects:
+
+```bash
+npx -y opencode-codeops@latest register-projects --scan-folder ~/workdir --scan-folder ~/clients
+```
+
+A project counts when it is a Git repository root (not a linked worktree) with a CodeOps install in
+`.opencode/` or a `codeops/codeops.json` / `codeops/.codeops.yml`; a bare `.opencode/` folder does
+not. The scan searches four folder levels deep (`--depth <n>`, up to 10), skips `node_modules` and
+hidden folders, and never follows symbolic links. Re-running it adds new projects, removes
+registered projects below the scanned folders that are gone or no longer CodeOps projects, and
+leaves everything else alone. Without `--scan-folder` it lists the registry and drops projects
+whose folder no longer exists; `--dry-run` shows the changes without writing. Opening a CodeOps
+project in OpenCode, or installing CodeOps into a project, also registers it.
+
+After a successful `install` or `update`, CodeOps checks every registered project: a project whose
+folder is gone is dropped, a project install older than this version is updated, a newer one is
+never downgraded, and global-scope projects need nothing. In a terminal it asks once before writing
+into the projects' `.opencode/` folders; `--all-projects` skips the question, and without a terminal
+it only lists the projects that are behind. A short summary ends the run, and the exit code is 1 when
+a project failed to update. `upgrade` asks the same question and hands your answer to the new
+version; `upgrade --no-project` leaves the registered projects alone. `status` shows how many
+projects are registered, and `uninstall` never touches the registry. The registry file is private to
+your user and lists only project paths.
+
 ### Local development
 
 OpenCode 2's `opencode plugin add` accepts npm or Git package specifiers only, so a checkout is
