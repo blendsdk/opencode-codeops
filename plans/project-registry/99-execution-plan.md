@@ -54,8 +54,8 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 **Objective**: The registry exists, `register-projects` fills and cleans it, and opening or installing a project registers it.
 
 - [ ] 1.1.1 [spec-author] Write ST-1..ST-17 in `bin/project-registry.spec.test.mjs` and ST-18..ST-21 in `plugin/project-registration.spec.test.mjs` (07)
-- [ ] 1.1.2 Red phase: run both declared spec files; every case fails (07 §Specification Tests)
-- [ ] 1.1.3 Implement `bin/lib/project-registry.mjs` + `bin/lib/project-registry.d.mts`, the `register-projects` command and top-level project-install registration in `bin/index.mjs`, and plugin registration in `plugin/index.ts` (03-01)
+- [ ] 1.1.2 Red phase: run both declared spec files; every case fails except the guards ST-19..ST-21 (07 §Specification Tests)
+- [ ] 1.1.3 Implement `bin/lib/project-registry.mjs` + `bin/lib/project-registry.d.mts`, the `register-projects` command and top-level project-install registration in `bin/index.mjs`, and plugin registration in `plugin/index.ts` (03-01); give the existing project-scope install calls in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule)
 - [ ] 1.1.4 Green phase: both declared spec files pass; existing `bin/` and `plugin/` suites still pass
 - [ ] 1.1.5 Write impl tests in `bin/project-registry.impl.test.mjs` (07 §Implementation Tests, registry/scan rows)
 - [ ] 1.1.6 Phase gate: `npm run verify` green
@@ -82,8 +82,8 @@ Two phases, each in the compressed specification-first form: phase 1 builds the 
 
 - [ ] 2.1.1 [spec-author] Write ST-22..ST-38 in `bin/project-loop.spec.test.mjs` (07)
 - [ ] 2.1.2 Red phase: run the declared spec file; every case except ST-34 fails
-- [ ] 2.1.3 Implement `bin/lib/project-loop.mjs` and wire it into `bin/index.mjs` (loop, `--all-projects`, `status`, help) (03-02 §runProjectLoop, §bin/index.mjs changes)
-- [ ] 2.1.4 Implement the upgrade integration in `bin/lib/upgrade.mjs` and its `dispatch` call (03-02 §Upgrade)
+- [ ] 2.1.3 Implement `bin/lib/project-loop.mjs` and wire it into `bin/index.mjs` (loop, `--all-projects`, `status`, help) (03-02 §runProjectLoop, §bin/index.mjs changes); give every remaining install/update call in `bin/index.spec.test.mjs` a temporary `home` (07 §Home isolation rule)
+- [ ] 2.1.4 Implement the upgrade integration: the registry question in `dispatch` and the `allProjects` input in `bin/lib/upgrade.mjs` (03-02 §Upgrade); pass a temporary `home` in `bin/upgrade.spec.test.mjs` (07 §Home isolation rule)
 - [ ] 2.1.5 Green phase: the declared spec file passes; existing `bin/` suites still pass
 - [ ] 2.1.6 Write the loop impl tests in `bin/project-loop.impl.test.mjs` (07 §Implementation Tests, loop rows)
 - [ ] 2.1.7 Document the feature in `README.md` §Installation and add a `### Features` entry to `CHANGELOG.md` `## Unreleased` (AR-26)

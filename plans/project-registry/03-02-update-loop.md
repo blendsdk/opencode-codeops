@@ -19,12 +19,12 @@ global install (AR-12, AR-14, AR-23).
  * @param {boolean} options.allProjects      --all-projects given.
  * @param {boolean} options.dryRun           --dry-run given.
  * @param {boolean} options.interactive      stdin and stdout are terminals.
- * @param {(question: string) => string} options.ask   Reads one answer line.
+ * @param {(question: string) => Promise<string>} options.ask   Reads one answer line.
  * @param {(line: string) => void} options.log
  * @param {(root: string, dryRun: boolean) => {status: number, output: string}} [options.installProject]
- * @returns {{failed: number}}
+ * @returns {Promise<{failed: number}>}
  */
-export function runProjectLoop(options)
+export async function runProjectLoop(options)
 ```
 
 1. Read the registry. Failed read → log
@@ -73,8 +73,8 @@ export function runProjectLoop(options)
      current project (03-01 §Top-level project install registration);
   2. unless `process.env.CODEOPS_PROJECT_LOOP === "off"`: `runProjectLoop({ home: io.home ??
      homedir(), version, allProjects, dryRun, interactive: io.interactive ?? (stdin.isTTY &&
-     stdout.isTTY), ask: io.ask ?? <readline prompt>, log: console.log, installProject:
-     io.installProject })`;
+     stdout.isTTY), ask: io.ask ?? <`node:readline/promises` question>, log: console.log,
+     installProject: io.installProject })` and await it (`dispatch` is already async);
   3. exit code = `1` when `failed > 0`, else the install code.
 - `status`: after the existing output, print `projects: N registered (<registry path>)`, or
   `projects: registry unreadable (<reason>)`.
@@ -84,15 +84,18 @@ export function runProjectLoop(options)
 
 ## Upgrade (AR-14, AR-21)
 
-In `upgrade({ …, allProjects = false, interactive, ask, home })`:
-- `project === false` (`--no-project`): the global child runs with
-  `env: { ...process.env, CODEOPS_PROJECT_LOOP: "off" }`; no registry read.
-- Otherwise read the registry (failure or zero entries → no question, no flag). With entries:
-  `allProjects` → forward; `interactive` → ask
-  `Also update the N registered projects? [Y/n] ` (same answer rule) → forward on yes.
+`upgrade()` stays synchronous and gains one input, `allProjects` (boolean). The question is asked
+by `dispatch` before it calls `upgrade()`:
+- `--no-project`: no registry read, no question; `upgrade` runs the global child with
+  `env: { ...process.env, CODEOPS_PROJECT_LOOP: "off" }`.
+- Otherwise `dispatch` reads the registry from `io.home ?? homedir()` (failure or zero entries → no
+  question, `allProjects = false`). With entries: `--all-projects` → `true`; `io.interactive` →
+  await `io.ask("Also update the N registered projects? [Y/n] ")` (same answer rule) → `true` on yes;
+  otherwise `false`. It passes `allProjects` to `upgrade()`.
 - The global child becomes `npx -y <spec> install --global` plus `--all-projects` when forwarded.
-- After the child succeeds, print every child stdout line that starts with `updated `, `current `,
-  `skipped `, `failed `, `removed `, `behind `, `Projects:` or `[dry-run] would update`.
+- After the child succeeds, print every child stdout line matching
+  `^(updated|current|skipped|failed|removed|behind) [^(]`, or starting with `Projects:` or
+  `[dry-run] would update ` — installer lines such as `skipped (not managed …)` are not echoed.
 - `--dry-run` prints `[dry-run] would run: npx -y <spec> install --global [--all-projects]`.
 - The existing current-project step is unchanged.
 

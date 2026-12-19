@@ -1,6 +1,6 @@
 ## Ambiguity Register: Project Registry
 
-> **Status**: ✅ GATE PASSED — all 27 items resolved
+> **Status**: ✅ GATE PASSED — all 29 items resolved
 > **Last Updated**: 2026-12-19 15:49
 > **Mode**: auto-design from AR-10 on (user: "use --auto-design and --auto-commit"; root invocation ID `mp-pr-20261219-1530`, policy version 1); AR-1..AR-9 are user decisions · scope: strict
 
@@ -33,6 +33,8 @@
 | 25 | Technical | Verify commands | Task: `node bin/codeops-test.mjs run --gate task --baseline <phase tree>` with the declared spec files · Gate: `npm run verify` (AGENTS.md) | Authority: AI — delegated by --auto-design (see note) | ✅ Resolved |
 | 26 | Feature gaps | Docs and release notes | README §Installation, CHANGELOG `## Unreleased`; no release | Authority: AI — delegated by --auto-design (see note) | ✅ Resolved |
 | 27 | Scope | Pushing under `--auto-commit` | Commit every task; push only at green points (after a phase's green phase and at plan end); never release | User: "use --auto-design and --auto-commit"; push timing is the plan author's reading, kept conservative because red spec commits would turn public CI red | ✅ Resolved |
+| 28 | Technical | The confirmation prompt is asynchronous in Node (preflight PF-001) | async loop + `dispatch` asks for `upgrade` / synchronous prompt | Authority: AI — delegated by --auto-design: `runProjectLoop` is async with a promise-returning `ask` (`node:readline/promises`); `upgrade()` stays synchronous and receives `allProjects` from `dispatch`, which asks (03-02 §Upgrade) | ✅ Resolved |
+| 29 | Edge cases | Existing test suites would touch the real `~/.codeops` (preflight PF-002) | temporary `home` in every reaching test / leave | Authority: AI — delegated by --auto-design: home isolation rule in 07; existing `bin/index.spec.test.mjs` and `bin/upgrade.spec.test.mjs` calls gain a temporary `home` (harness only) | ✅ Resolved |
 
 ## Coverage Map
 

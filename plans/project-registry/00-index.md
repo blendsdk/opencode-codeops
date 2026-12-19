@@ -101,4 +101,4 @@ _Detection evidence: AGENTS.md "Specialist agents" section; modification set in 
 ## Related Files
 
 - New: `bin/lib/project-registry.mjs` (+ `.d.mts`), `bin/lib/project-loop.mjs`, `bin/project-registry.spec.test.mjs`, `bin/project-loop.spec.test.mjs`, `plugin/project-registration.spec.test.mjs`, `bin/project-registry.impl.test.mjs`, `bin/project-loop.impl.test.mjs`
-- Changed: `bin/index.mjs`, `bin/lib/upgrade.mjs`, `plugin/index.ts`, `README.md`, `CHANGELOG.md`
+- Changed: `bin/index.mjs`, `bin/lib/upgrade.mjs`, `plugin/index.ts`, `bin/index.spec.test.mjs` and `bin/upgrade.spec.test.mjs` (temporary `home` only), `README.md`, `CHANGELOG.md`

@@ -33,6 +33,7 @@
 | `bin/index.mjs` | CLI | `register-projects`, loop after install, `status` line, help (03-01 §CLI, 03-02) |
 | `bin/lib/upgrade.mjs` | upgrade | ask + forward `--all-projects`, echo summary (03-02 §Upgrade) |
 | `plugin/index.ts` | plugin | deferred registration (03-01 §Plugin) |
+| `bin/index.spec.test.mjs`, `bin/upgrade.spec.test.mjs` | existing specs | temporary `home` for calls that can reach the registry — harness only (preflight PF-002) |
 | `README.md`, `CHANGELOG.md` | docs | AR-26 |
 
 ## File-size verdicts

@@ -10,6 +10,12 @@ as `io.home` / `home`, and real child installs for the loop. Existing harness pa
 (`bin/index.spec.test.mjs`, `bin/upgrade.spec.test.mjs`, `plugin/repository-effort.spec.test.mjs`);
 no new harness. Coverage follows the project defaults.
 
+**Home isolation rule:** every test that can reach registration, the loop or `upgrade` passes a
+temporary `home` (CLI/upgrade) or sets `HOME` (plugin). This includes the existing install/update
+calls in `bin/index.spec.test.mjs` and the calls in `bin/upgrade.spec.test.mjs`, which gain a
+`home: tempDir(...)` argument — a harness change only, no expectation changes. No test may read or
+write the real `~/.codeops`.
+
 Fixture vocabulary (used below): **repo(path)** = `git init` at path; **installed(path, v)** = repo
 plus `.opencode/skills/.opencode-codeops.json` `{"version": v, ...}` and an agents marker;
 **configured(path)** = repo plus `codeops/codeops.json` `{}`; **plain(path)** = repo plus an empty
@@ -32,9 +38,9 @@ plus `.opencode/skills/.opencode-codeops.json` `{"version": v, ...}` and an agen
 | # | Input / Scenario | Expected Output / Behavior | Source |
 |---|------------------|----------------------------|--------|
 | ST-1 | `<scan>/a` installed(5.0.0), `<scan>/b` configured, `<scan>/c` plain, `<scan>/d` not Git with `codeops/codeops.json`, `<scan>/node_modules/e` installed, `<scan>/.hidden/f` installed; `register-projects --scan-folder <scan>` | exit 0; registry paths exactly `[real(a), real(b)]`; stdout has `added <a>`, `added <b>`, `Registry: 2 added, 0 kept, 0 removed, 2 total` | AR-10, AR-18, AR-20 |
-| ST-2 | `<scan>/a` installed + linked worktree `<scan>/a-wt`; scan | `a-wt` not registered | AR-15 |
+| ST-2 | `<scan>/a` installed + linked worktree `<scan>/a-wt`; scan | exit 0; `real(a)` registered; `a-wt` not registered | AR-15 |
 | ST-3 | `<scan>/l1/l2/l3/l4/p` installed (depth 5); scan default, then `--depth 5` | first: not registered; second: registered | AR-18 |
-| ST-4 | symlink `<scan>/link → <other>` where `<other>/p` installed; scan `<scan>` | `<other>/p` not registered (symlink not followed) | AR-18 |
+| ST-4 | `<scan>/a` installed and symlink `<scan>/link → <other>` where `<other>/p` installed; scan `<scan>` | exit 0; `real(a)` registered; `<other>/p` not registered (symlink not followed) | AR-18 |
 | ST-5 | registry has `<x>/keep` (exists, outside scan) and `<scan>/gone` (deleted) and `<scan>/now-plain` (configured file removed since); scan `<scan>` | `keep` kept; `gone`, `now-plain` removed; lines `removed <gone>`, `removed <now-plain>` | AR-4, AR-8 |
 | ST-6 | two folders `<s1>/a`, `<s2>/b` installed; `--scan-folder <s1> --scan-folder <s2>` | both registered | AR-5 |
 | ST-7 | scan through a symlinked scan folder `<alias> → <scan>` where `<scan>/a` installed; then scan `<scan>` | one entry `real(a)`; second run `Registry: 0 added, 1 kept, 0 removed, 1 total` | AR-16 |
@@ -85,10 +91,10 @@ folder ("missing").
 
 | # | Input / Scenario | Expected Output / Behavior | Source |
 |---|------------------|----------------------------|--------|
-| ST-35 | registry with 2 entries, `allProjects: true` | the global child args end with `--all-projects`; child stdout lines `updated x (a → b)` and `Projects: …` are echoed to the log | AR-14 |
-| ST-36 | `interactive: true`, `ask` → `"y"`; then `ask` → `"n"` | yes: `--all-projects` forwarded; no: not forwarded | AR-14 |
-| ST-37 | `project: false` | global child invoked with `env.CODEOPS_PROJECT_LOOP === "off"`; no question asked | AR-21 |
-| ST-38 | registry empty or unreadable | no question; no `--all-projects` | AR-14 |
+| ST-35 | `upgrade({ allProjects: true, run })` | the global child args end with `--all-projects`; of the child stdout lines `updated x (a → b)`, `Projects: …` and `skipped (not managed by opencode-codeops): y`, the first two are echoed and the third is not | AR-14 |
+| ST-36 | `dispatch(["upgrade"], { run, home (2 entries), interactive: true, ask })`, `ask` → `"y"`; then `ask` → `"n"` | yes: the global child gets `--all-projects`; no: it does not | AR-14 |
+| ST-37 | `dispatch(["upgrade", "--no-project"], { run, home (2 entries), interactive: true, ask })` | global child invoked with `env.CODEOPS_PROJECT_LOOP === "off"`; `ask` never called | AR-21 |
+| ST-38 | `dispatch(["upgrade"], { run, home, interactive: true, ask })` with an empty, then an unreadable registry | `ask` never called; no `--all-projects` | AR-14 |
 
 > Spec tests quote behavior in plain language; they never cite ST/AR ids or plan paths.
 
@@ -102,9 +108,10 @@ folder ("missing").
 | `plugin/project-registration.spec.test.mjs` | ST-18 … ST-21 | plugin |
 | `bin/project-loop.spec.test.mjs` | ST-22 … ST-38 | loop, status, uninstall, upgrade |
 
-All are new files, so every case is red before implementation (the modules do not exist; tests
-import them as namespaces so a missing export fails only its own cases), except ST-34, which
-guards existing `uninstall` behavior and may pass before implementation.
+All are new files, so cases are red before implementation (the modules do not exist; tests import
+them as namespaces so a missing export fails only its own cases). Guard cases that assert absence
+or unchanged behavior and may pass before implementation: ST-19, ST-20, ST-21 (phase 1) and ST-34
+(phase 2).
 
 ### Implementation Tests
 
