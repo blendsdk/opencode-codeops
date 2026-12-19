@@ -63,13 +63,22 @@ The selector never guesses a base.
 1. Collect committed, staged, unstaged, and untracked changes; normalize paths; include both
    sides of renames and deletions.
 2. Apply `fullOnPaths` first; an ignored path that is also full-on still selects full.
-3. Apply `ignorePaths`; if every changed path is ignored, return `mode: "none"`.
-4. Select groups whose `sources` or `tests` match a changed path.
-5. Add downstream dependents through `dependsOn`; never add upstream providers.
+3. Apply `ignorePaths` to every changed path except `--include` paths, which are never ignored;
+   if every changed path is ignored, return `mode: "none"`.
+4. Select groups whose `sources` or `tests` match a changed path. A path a group owns as a test
+   is a test change for that group (`direct-test`), even when its `sources` glob also covers it.
+5. Add downstream dependents through `dependsOn`, seeded only by source changes
+   (`direct-source`); never add upstream providers. A test-only edit runs its own group and does
+   not fan out. A path that is one group's test and another group's source still fans out from
+   the second group, so shared helpers and fixtures belong in a group's `sources` (not matched by
+   its `tests` glob) or in `fullOnPaths`.
 6. Add `alwaysRun` groups and, at the `pr` gate, `policy.prSmoke` groups.
-7. Filter by gate tier and record deferred groups.
+7. Filter by gate tier and record deferred groups, each with its `nextGate` (`phase` for a
+   phase-tier group, otherwise `release`) and the changed tests it owes there (`changedTests`).
+   A group that owns an existing `--include` file is never deferred.
 8. At partial gates, an over-threshold selection falls back to full.
-9. Estimate the task budget (120 s target, 180 s acceptable); never drop a group.
+9. Estimate the task budget (120 s target, 180 s acceptable), counting task-tier groups and any
+   slower group kept by an include; never drop a group.
 10. Any unknown path, invalid map, unresolved base, or selector error selects full with a visible
     reason. `select` and `plan` return that result with exit 0; `check` reports the map defect.
 
@@ -80,17 +89,34 @@ still runs the whole group.
 ## Spec tests and `--include`
 
 A feature's specification test file always runs. Exec-plan passes the plan's declared spec
-file(s) with `--include`; the selector adds the owning group, and an unowned spec file selects
-full with `unknown-path`. A failing spec test means the implementation is wrong, never the test.
+file(s) with `--include`; the selector keeps the owning group at every gate, even when its tier
+would otherwise be deferred, and an unowned spec file selects full with `unknown-path`. A kept
+slower-tier group runs its whole test set and its `requires` checks, exactly as at its own gate.
+A failing spec test means the implementation is wrong, never the test.
+
+`run` checks every included path against the commands that will actually execute:
+
+- an existing file must be named by a selected `{tests}` command, or owned by a selected
+  target-based group; a full run covers it. Otherwise the run fails with
+  `include.uncovered: <path>` — for example when `--group` filters its owner out, when a
+  docs-only selection is replayed, or when only a `sources` glob matches it;
+- a file deleted or renamed away since the baseline always fails with `include.uncovered`;
+- a file that does not exist and was not deleted — a later phase's spec not written yet, a
+  misspelled path, or a gitignored file — prints `include.not-created: <path>` and does not fail.
+
+`--include` therefore names test files. Includes apply to one invocation: they are not stored in
+selection JSON, and a sharded `--group` run fails if it is given an include another shard owns.
+`include.uncovered` is a selection or map problem, not an implementation failure.
 
 ## Evidence
 
 Every verification records:
 
 - the gate and baseline (tree/ref);
-- selected groups and their reasons (`direct-source`, `direct-test`, `dependent`, `always-run`,
-  `smoke`);
-- deferred groups;
+- selected groups and their reasons (`direct-source`, `direct-test`, `included`, `dependent`,
+  `always-run`, `smoke`);
+- deferred groups with their next gate, and the changed tests they owe (`owed:` lines in `run`
+  and `select` output);
 - the budget status;
 - any fallback reason and the map hash.
 

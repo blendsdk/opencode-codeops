@@ -87,9 +87,10 @@ These apply to all code I write unless this project's `AGENTS.md` overrides a sp
    test-runner/config changes, CI changes, stale/invalid maps, and selector errors select the
    full suite. No silent skips.
 5. **Spec tests are never skipped.** The feature's spec test file always runs, even if the map
-   would not select its group. The executor passes the plan's declared spec file(s) with
-   `--include`; the selector adds the owning group, or falls back to full if the spec file is
-   unowned.
+   would not select its group or its group's tier is deferred at the gate. The executor passes
+   the plan's declared spec file(s) with `--include`; the selector keeps the owning group, or
+   falls back to full if the spec file is unowned. A run whose commands do not execute an
+   existing included file fails with `include.uncovered`; a spec not written yet is only noted.
 6. **Evidence is explicit.** Verification names the groups or scoped command used, what was
    deferred, and the baseline. CI remains authoritative.
 

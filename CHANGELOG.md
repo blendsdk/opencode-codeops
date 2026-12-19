@@ -2,6 +2,22 @@
 
 All notable changes to CodeOps are recorded here.
 
+## Unreleased
+
+### Fixes
+
+- selection: an explicitly included test keeps its group at every gate instead of being deferred
+  by tier, so `codeops-test run --include <spec>` no longer prints `PASS` without running it
+- selection: `run` fails with `include.uncovered` when an existing included test is not executed
+  (for example after `--group` filtering or a replayed docs-only selection) or was deleted since
+  the baseline; an include that does not exist yet prints `include.not-created` and does not fail
+- selection: editing a test file runs only its own group; downstream dependents are selected only
+  for source changes. Keep shared test helpers and fixtures in a group's `sources` or in
+  `fullOnPaths` so they still widen the run
+- selection: deferred groups report their next gate and the changed tests they owe (`owed:` in
+  `run` and `select`); included paths are never dropped by `ignorePaths` and count toward the
+  threshold and the task budget
+
 ## 5.0.0 — 2026-12-08
 
 ### Breaking Changes
