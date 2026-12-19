@@ -1,7 +1,7 @@
 # Mandatory Test Selection Implementation Plan
 
 > **Feature**: Keep explicitly included tests in task selection, stop leaf-test fan-out, and never report PASS for an uncovered include
-> **Status**: Planning Complete
+> **Status**: Done
 > **Created**: 2026-12-19 14:55
 > **Implements**: gh:9
 > **CodeOps Artifact Schema**: 1
