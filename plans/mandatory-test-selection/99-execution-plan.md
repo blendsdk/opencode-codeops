@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-19 14:54
-> **Progress**: 3/7 tasks (43%)
+> **Progress**: 4/7 tasks (57%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -54,7 +54,7 @@ impl tests → docs → gate.
 - [x] 1.1.1 [spec-author] Write spec tests ST-1..ST-20 in `bin/test-selection.spec.test.mjs` and ST-21..ST-28 in `bin/codeops-test.spec.test.mjs` (07) ✅ (completed: 2026-12-19 14:51; 27 ST cases added to both spec files; files load)
 - [x] 1.1.2 Red phase: run the two declared spec files; confirm every case except the documented regression guards fails (07 §Specification Tests) ✅ (completed: 2026-12-19 14:51; red: 21 new cases fail; guards ST-3/5/6/8/14/15/25, ST-24a, ST-26b green)
 - [x] 1.1.3 Implement 03-01 §Selector and §Explain in `bin/lib/test-selection.mjs` and `bin/lib/test-selection-explain.mjs`, and §Runner in `bin/codeops-test.mjs` ✅ (completed: 2026-12-19 14:54; task verify PASS (bin.runtime, plugin.runtime); tsc clean)
-- [ ] 1.1.4 Green phase: both declared spec files pass; the full selector/CLI suites still pass
+- [x] 1.1.4 Green phase: both declared spec files pass; the full selector/CLI suites still pass ✅ (completed: 2026-12-19 14:54; green: 63/63 spec; selector+CLI+docs suites 126/126)
 - [ ] 1.1.5 Write impl tests in `bin/test-selection.impl.test.mjs` (07 §Implementation Tests)
 - [ ] 1.1.6 Update `_shared/test-selection.md` (§Selection rules 3, 4–5 and 7, §Spec tests and `--include` incl. not-created/deleted includes per AR-21/AR-22, §Evidence, helper/fixture guidance per AR-4, kept-group cost per AR-19), prime directive 5 in `standards/coding-standards.md` and `standards/coding-standards-full.md`, and add a `## Unreleased` Fixes entry to `CHANGELOG.md` (AR-12, AR-17)
 - [ ] 1.1.7 Gate verification: `npm run verify` green (run with `CODEOPS_TMPDIR` unset in this harness — 02 §Risks)
