@@ -280,8 +280,8 @@ or skips, and version parity 4.0.1. The owned final verification log was deleted
 
 | Issue | PR | Commits | Branch | State |
 |---|---|---|---|---|
-| gh:8 | — | 52535bd, 1280555, 99c0ba8, 93ebb22, e0c672a, 5dd1912 | main | blocked (repo integration off; closing not authorised) |
-| gh:5 | — | 4b6d85c, 25d7534, 6d3cb6e | main | blocked (repo integration off; closing not authorised) |
+| gh:8 | — | 52535bd, 1280555, 99c0ba8, 93ebb22, e0c672a, 5dd1912 | main | closed #8 (2026-12-19; close-check green on 5dd1912) |
+| gh:5 | — | 4b6d85c, 25d7534, 6d3cb6e | main | closed #5 (2026-12-19; close-check green on 8a60e77) |
 
 The user selected `--auto-commit` after task 1.1.1: verified green changes may be committed
 and pushed under the executor protocol. Expected-red specification work waits for a green

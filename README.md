@@ -128,17 +128,32 @@ CODEOPS_VERSION=1.6.0 curl -fsSL https://cdn.jsdelivr.net/npm/opencode-codeops@l
 `install`/`update` pins the plugin in the OpenCode config to the installer's own version, replacing
 any earlier CodeOps entry, so the plugin and the installed files cannot drift apart.
 
-To replace an existing installation with a new release in one step, run:
+### Upgrading
+
+Upgrade every CodeOps install on the machine — global, the current project, and every registered
+project — in one step:
 
 ```bash
-npx -y opencode-codeops@latest upgrade
+# Once: record the projects on this machine (see "Keep every project up to date" below)
+npx -y opencode-codeops@latest register-projects --scan-folder ~/workdir
+
+# Every release: upgrade everything
+npx -y opencode-codeops@latest upgrade                  # asks before updating registered projects
+npx -y opencode-codeops@latest upgrade --all-projects   # no question (scripts, CI)
 ```
 
 `upgrade` installs the global npm package (`CODEOPS_VERSION`, default `latest`), removes stale
-CodeOps plugin entries from the OpenCode config, re-registers the new version, and refreshes both
-the global and current-project scopes. It skips the project scope outside a CodeOps project; pass
-`--no-project` to skip it explicitly, or `--dry-run` to print the planned commands. Restart
-OpenCode afterwards.
+CodeOps plugin entries from the OpenCode config, re-registers the new version, refreshes the global
+scope and the current project, and then updates every registered project whose CodeOps install is
+older than the new version (newer installs are never downgraded; projects whose folder is gone are
+dropped from the registry). It asks once before writing into the registered projects; pass
+`--all-projects` to skip the question, `--no-project` to leave the current and registered projects
+alone, or `--dry-run` to print the planned commands. It exits 1 when a registered project failed to
+update, after finishing everything else. Restart OpenCode afterwards.
+
+`install`/`update` refresh from the version you run and check the registered projects the same way,
+so `npx -y opencode-codeops@latest update --all-projects` is an alternative when the global npm
+package does not need replacing.
 
 Re-running the installer upgrades an existing install in place. It replaces only the files this
 package owns, recorded in `.opencode-codeops.json`. Files you author yourself, or install with
