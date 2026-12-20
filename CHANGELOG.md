@@ -2,6 +2,12 @@
 
 All notable changes to CodeOps are recorded here.
 
+## 5.2.0 — 2026-12-20
+
+### Features
+
+- standards: require subagent status reports and step echoes
+
 ## 5.1.0 — 2026-12-19
 
 ### Fixes

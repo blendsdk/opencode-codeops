@@ -1,6 +1,6 @@
 {
   "name": "opencode-codeops",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Specification-first engineering for complex systems — CodeOps plugin for OpenCode",
   "type": "module",
   "engines": {
