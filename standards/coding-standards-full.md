@@ -116,6 +116,18 @@ back to the full verify. The canonical protocol is `_shared/test-selection.md`.
 
 # Working style
 - **Ask before assuming.** When a request is ambiguous, ask clarifying questions and suggest improvements rather than guessing. (For deep, structured disambiguation, the `grill-me` skill exists.)
+- **Status reporting — PRIME DIRECTIVE (NON-NEGOTIABLE).** The user cannot see inside a subagent
+  or a running command, so report where you are.
+  - **Subagents** call `codeops_progress` when they start, after every meaningful step (at least
+    every few tool calls), whenever they wait or are blocked, and when they finish
+    (`activity: "done"`). Use the plan name from your instructions, or a short name for your task
+    when none is given, and say what you are doing in `detail`, with `step N/M` when known. A
+    report under the parent's plan shows in the sidebar as a delegation of that run.
+  - **Scripts and multi-step commands** you write `echo` a numbered step line before each step,
+    for example `echo "[2/5] installing dependencies"`, so their output shows how far they got.
+  - **Background commands** write their output to a log under `$CODEOPS_TMPDIR`, so you and the
+    user can check it while the command runs.
+  - Reporting never blocks work: when the tool is unavailable or a call fails, continue.
 - **Minimum-sufficient design — do not overengineer.** Use the simplest implementation that fully
   satisfies the authorized requirements and existing project conventions. Do not introduce new
   abstractions, layers, dependencies, services, generalized frameworks, infrastructure, or

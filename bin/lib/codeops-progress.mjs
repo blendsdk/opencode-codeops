@@ -55,7 +55,7 @@ export const CODE_OPS_TOOL_NAME = "codeops_progress"
 
 /** The description of the progress tool, shown in the host's tool list. */
 export const CODE_OPS_TOOL_DESCRIPTION =
-  "Report live CodeOps task progress so the sidebar shows the current run. Use at run, phase, and task transitions, and for blocked, waiting, delegating, reviewing, and done states."
+  "Report live CodeOps task progress so the sidebar shows the current run. Use at run, phase, and task transitions, and for blocked, waiting, delegating, reviewing, and done states. A subagent reports under the plan name it was given; its status shows as a delegation of that run."
 
 /** Longest accepted free-text value; longer values are truncated at this length. */
 export const CODE_OPS_STRING_CAP = 200
@@ -358,10 +358,12 @@ function formatLocalTime(ms) {
 /**
  * Create one in-memory run-state runtime.
  *
- * The runtime holds a single active run: the first accepted report creates it,
- * same-plan reports merge into it field by field, and a report for a different
- * plan replaces it (last reporter owns). Every accepted report emits the new
- * snapshot to a bound emitter; clearing emits the cleared identity.
+ * The runtime holds a single active run: the first accepted report creates it
+ * and its session owns it, the owner's same-plan reports merge into it field by
+ * field, another session's same-plan report shows as a `delegating` status, and
+ * a report for a different plan replaces it (last reporter owns). Every
+ * accepted report emits the new snapshot to a bound emitter; clearing emits the
+ * cleared identity.
  *
  * @returns {object} The runtime: `report`, `snapshot`, `clearSession`, and
  *   `bindEmit`.
@@ -396,7 +398,7 @@ export function createCodeOpsProgress() {
      * Normalize and apply one progress report.
      *
      * @param input - The raw report; rejected when it does not normalize.
-     * @param sessionID - The reporting session, recorded as the run's owner.
+     * @param sessionID - The reporting session; the owner when it creates the run.
      * @param nowMs - Server time override for tests; defaults to `Date.now()`.
      * @returns The resulting snapshot, or `null` when the report is rejected
      *   (the state is then untouched and no event is emitted).
@@ -418,12 +420,22 @@ export function createCodeOpsProgress() {
           updatedAt: now,
           sessionID,
         }
-      } else {
-        const merged = { ...current, activity: normalized.activity, updatedAt: now, sessionID }
+      } else if (current.sessionID === sessionID) {
+        const merged = { ...current, activity: normalized.activity, updatedAt: now }
         for (const key of ["phase", "task", "detail", "verified", "total"]) {
           if (Object.hasOwn(normalized, key)) merged[key] = normalized[key]
         }
         current = merged
+      } else {
+        // Another session (typically a subagent) reports on the same plan. Show
+        // its status as a delegation of the owner's run instead of taking the
+        // run over: the owner keeps its phase, task, counts, and ownership, so
+        // its compaction note survives and a subagent's `done` never marks the
+        // whole run done.
+        const status = Object.hasOwn(normalized, "detail") && normalized.detail !== null
+          ? `${normalized.activity}: ${normalized.detail}`
+          : normalized.activity
+        current = { ...current, activity: "delegating", detail: truncateText(status), updatedAt: now }
       }
       emitEvent("updated", current)
       return current

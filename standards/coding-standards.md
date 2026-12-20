@@ -83,6 +83,14 @@ unknown path, shared change, or stale map falls back to the full verify. The can
   session's temporary files. If something must outlive the task, name it and say why. Full rules:
   `_shared/workspace-hygiene.md`.
 - **Ask before assuming**; **verify previous work** before building on it.
+- **Status reporting — PRIME DIRECTIVE (NON-NEGOTIABLE).** The user cannot see inside a subagent
+  or a running command, so report where you are. As a subagent, call `codeops_progress` when you
+  start, after every meaningful step (at least every few tool calls), whenever you wait or are
+  blocked, and when you finish (`activity: "done"`); use the plan name from your instructions (or
+  a short name for your task) and say what you are doing in `detail`, with `step N/M` when known.
+  In every script or multi-step command you write, `echo` a numbered step line before each step
+  (`echo "[2/5] installing dependencies"`); a background command writes its output to a log
+  under `$CODEOPS_TMPDIR`. Reporting never blocks work: when the tool is unavailable, continue.
 - **Do not overengineer:** use the simplest implementation that fully satisfies the authorized
   requirements and existing project conventions. Do not add abstractions, layers, dependencies,
   services, generalized frameworks, infrastructure, or future-proofing unless authorized

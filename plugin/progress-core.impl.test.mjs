@@ -173,6 +173,29 @@ describe("merge selection edges", () => {
   })
 })
 
+describe("subagent reports on the owner's plan", () => {
+  it("should show a subagent's status as a delegation without taking the run over", () => {
+    const runtime = createCodeOpsProgress()
+    runtime.report({ plan: "p", phase: "Ph", task: "T", activity: "implementing" }, "s1", 1000)
+
+    const delegated = runtime.report({ plan: "p", task: "x", activity: "done", detail: "review" }, "sub", 2000)
+
+    assert.equal(delegated.sessionID, "s1")
+    assert.equal(delegated.task, "T")
+    assert.equal(delegated.activity, "delegating")
+    assert.equal(delegated.detail, "done: review")
+    assert.equal(delegated.updatedAt, 2000)
+    assert.equal(runtime.clearSession("sub"), null)
+  })
+
+  it("should use the bare activity when the subagent sends no detail", () => {
+    const runtime = createCodeOpsProgress()
+    runtime.report({ plan: "p", activity: "implementing" }, "s1", 1000)
+
+    assert.equal(runtime.report({ plan: "p", activity: "verifying" }, "sub", 2000).detail, "verifying")
+  })
+})
+
 describe("runtime isolation and containment", () => {
   it("should keep two runtimes' state independent", () => {
     const first = createCodeOpsProgress()
