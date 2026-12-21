@@ -95,6 +95,39 @@ describe("safety wording", () => {
   })
 })
 
+describe("test design guidance", () => {
+  it("ships the guidance reference with the sibling schema stamp", () => {
+    const text = read("skills/organize-tests/references/test-design.md")
+    assert.match(text, /^> \*\*CodeOps Artifact Schema\*\*: 1$/m)
+    assert.ok(flat(read("skills/organize-tests/SKILL.md")).includes("](references/test-design.md)"))
+  })
+
+  it("keeps installed shared links at the reference directory depth", () => {
+    const text = read("skills/organize-tests/references/test-design.md")
+    const links = [...text.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1])
+    for (const link of links) {
+      if (link.startsWith("http") || link.startsWith("#")) continue
+      assert.ok(link.startsWith("../../../_shared/"), `unexpected link depth: ${link}`)
+      assert.ok(existsSync(join(SKILL_DIR, "references", link)), `missing ${link}`)
+    }
+    assert.ok(text.includes("../../../_shared/spec-first-ordering.md"))
+    assert.ok(text.includes("../../../_shared/test-selection.md"))
+  })
+
+  it("preserves the advisory boundary and non-destructive safety rules", () => {
+    const skill = flat(read("skills/organize-tests/SKILL.md"))
+    const reference = flat(read("skills/organize-tests/references/test-design.md"))
+    assert.ok(skill.includes("Not for writing or editing tests"))
+    assert.ok(skill.includes("Never edit, move, delete, or weaken a test."))
+    assert.ok(reference.includes("advisory for new or changed tests"))
+    assert.ok(reference.includes("existing tests are not edited"))
+    assert.ok(reference.includes("acceptance modes remain valid"))
+    assert.ok(reference.includes("no map schema"))
+    assert.ok(reference.includes("audit"))
+    assert.ok(reference.includes("full gate"))
+  })
+})
+
 describe("references", () => {
   it("links the workspace hygiene protocol", () => {
     assert.ok(read("skills/organize-tests/SKILL.md").includes("_shared/workspace-hygiene.md"))
@@ -117,6 +150,7 @@ describe("references", () => {
       "references/agents-testing-block.md",
       "references/ci-github-actions.md",
       "references/project-wrapper.md",
+      "references/test-design.md",
     ]) {
       const text = readFileSync(join(SKILL_DIR, name), "utf8")
       assert.ok(!text.includes("${PLUGIN_ROOT}"), `${name} leaks \${PLUGIN_ROOT}`)

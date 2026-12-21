@@ -116,6 +116,35 @@ slices without a task tier, slow groups, never-selected groups, and flaky
 candidates. The health rules are in
 [references/map-health.md](references/map-health.md).
 
+## Test design guidance
+
+A map is only as truthful as the tests it selects. When adding or changing tests in a mapped
+project, apply [references/test-design.md](references/test-design.md) and the canonical
+[spec-first ordering](../../_shared/spec-first-ordering.md) and
+[test selection](../../_shared/test-selection.md) contracts:
+
+- Keep a stable test identity: use the file path, native target, or test ID and keep the case name
+  stable so ownership and `--include` stay predictable.
+- Assign one behavior owner: each behavior has one owning group or slice, each test unit belongs
+  to one group, and shared helpers and fixtures use `sources` or `fullOnPaths`.
+- State explicit inputs and environment: inputs, fixtures, seeds, and required tools; model tool
+  or service needs with `requires` and `policy.requirements` probes.
+- Use the existing cost tier model: the `task`, `phase`, `release`, and `acceptance` tiers with
+  `durationSec` and the 120 s target / 180 s acceptable budget; keep the **fast/slow split** by
+  putting fast deterministic contract checks in `task` and slow integration, hardware, or
+  end-to-end checks in higher tiers.
+- Require a meaningful failure message for the intended defect and an independent oracle; write no
+  implementation-mirroring tests, derive spec expectations from the requirement, prove them red
+  before code, and keep them frozen once green.
+- Prefer real local objects, fixed fixtures, and reproducible seeds; mock only true external
+  boundaries, never the behavior under test. Keep one small end-to-end witness per critical
+  boundary where feasible; existing acceptance modes stay valid.
+- Use synthetic or non-sensitive fixture data with reproducible seeds; no secrets, credentials,
+  PII, or production snapshots.
+
+This guidance is advisory for new or changed tests; existing tests are not edited. It changes no
+map schema, selector rule, audit output, or full gate.
+
 ## AGENTS.md testing block
 
 Only `organize-tests` writes the `<!-- CODEOPS-TESTING:START -->` /

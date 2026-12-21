@@ -11,6 +11,11 @@ All notable changes to CodeOps are recorded here.
 - adapter: add `pr create`, detect/branch get read extensions, and own-account comment dedupe
 - deliver helpers: add `codeops_deliver.py` and `codeops_deliver_workspace.py` with plan digest and preflight state support
 - docs: document headless delivery setup, outcomes, parking, and the recorded sandbox checklist in the README
+
+### Documentation
+
+- organize-tests: add selection-aware test design guidance for stable identity, ownership, cost tier, fixtures, and oracles
+
 ## 5.2.0 — 2026-12-20
 
 ### Features
