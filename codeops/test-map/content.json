@@ -57,7 +57,8 @@
           "scripts/deliver-skill-entry-content.spec.test.mjs",
           "scripts/deliver-skill-execution-content.spec.test.mjs",
           "scripts/deliver-skill-finish-content.spec.test.mjs",
-          "scripts/deliver-skill-content.impl.test.mjs"
+          "scripts/deliver-skill-content.impl.test.mjs",
+          "scripts/deliver-wiring-content.impl.test.mjs"
         ]
       },
       "durationSec": 40,

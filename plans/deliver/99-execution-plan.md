@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 19:03
-> **Progress**: 130/135 tasks (96%)
+> **Progress**: 131/135 tasks (97%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -686,7 +686,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [07](07-testing-strategy.md) §Implementation Tests · ST-55 · AR-29
 **Objective**: Verify links, leaks, no direct `gh`, and map registration over the complete shipped file set.
 
-- [ ] 5.5.1 Create `scripts/deliver-wiring-content.impl.test.mjs` (ST-55), append it to `content.guidance.run.command` in `codeops/test-map/content.json`, and run `node bin/codeops-test.mjs check --strict` — `scripts/deliver-wiring-content.impl.test.mjs`, `codeops/test-map/content.json`
+- [x] 5.5.1 Create `scripts/deliver-wiring-content.impl.test.mjs` (ST-55), append it to `content.guidance.run.command` in `codeops/test-map/content.json`, and run `node bin/codeops-test.mjs check --strict` — `scripts/deliver-wiring-content.impl.test.mjs`, `codeops/test-map/content.json` ✅ (completed: 2026-12-21 19:03; wiring inventory impl 3/3 green; map check strict ok)
 
 **Test slices**: `content.guidance` (task; map change triggers full gate)
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline HEAD`
