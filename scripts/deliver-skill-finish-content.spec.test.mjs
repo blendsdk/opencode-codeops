@@ -15,7 +15,15 @@ import { describe, it } from "node:test"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const flat = (value) => value.replace(/\s+/g, " ").trim()
-const skill = () => flat(readFileSync(join(ROOT, "skills/deliver/SKILL.md"), "utf8"))
+const rawSkill = () => readFileSync(join(ROOT, "skills/deliver/SKILL.md"), "utf8")
+const skill = () => flat(rawSkill())
+const section10 = () => {
+  const raw = rawSkill()
+  const start = raw.indexOf("## 10.")
+  const end = raw.indexOf("## 11.")
+  assert.ok(start >= 0 && end > start, "section 10 exists")
+  return flat(raw.slice(start, end))
+}
 const readme = () => flat(readFileSync(join(ROOT, "README.md"), "utf8"))
 
 describe("ST-45 deliver rerun and stage", () => {
@@ -82,6 +90,44 @@ describe("ST-45 deliver finish, follow-ups, PR, and status", () => {
     assert.match(text, /empty renders `none`/i)
     assert.match(text, /scope-baseline\/PR payload temp producers/i)
     assert.match(text, /user-cancelled/i)
+  })
+})
+
+describe("ST-74 deliver finish restore", () => {
+  it("should restore the original branch after follow-up/PR handling and before reporting", () => {
+    const text = section10()
+    assert.match(
+      text,
+      /after follow-up and PR handling \(including when that handling ends `stopped`\).*before rendering the report and outcome/i,
+    )
+    assert.match(
+      text,
+      /restore the original branch when the workspace check returned `restoreOriginal` true and a non-null `originalBranch` and the worktree is clean/i,
+    )
+    assert.match(text, /codeops_deliver_workspace\.py restore --root \. --branch <originalBranch>/)
+    assert.match(
+      text,
+      /report and status-comment `branch` fields still name the delivered `codeops\/issue-N` branch, not the restored branch/i,
+    )
+    const followUpAt = text.indexOf("After delivery completes")
+    const prAt = text.indexOf("Open a PR only when the prompt asks for one")
+    const restoreAt = text.indexOf("codeops_deliver_workspace.py restore")
+    const reportAt = text.indexOf("Render the report")
+    assert.ok(followUpAt >= 0, "follow-up paragraph exists")
+    assert.ok(prAt > followUpAt, "PR paragraph follows follow-up")
+    assert.ok(restoreAt > prAt, "restore runs after follow-up and PR handling")
+    assert.ok(reportAt > restoreAt, "restore runs before report rendering")
+  })
+})
+
+describe("ST-75 deliver finish restore guard", () => {
+  it("should never restore on a dirty tree or null original branch and keep delivery pushed", () => {
+    const text = section10()
+    assert.match(text, /never restore on a dirty tree or when `originalBranch` is null/i)
+    assert.match(
+      text,
+      /unexpected restore failure is reported in the run output without changing the pushed delivery or adding a new reason code/i,
+    )
   })
 })
 
