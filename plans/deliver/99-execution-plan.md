@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:19
-> **Progress**: 73/135 tasks (54%)
+> **Last Updated**: 2026-12-21 18:20
+> **Progress**: 74/135 tasks (55%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -388,7 +388,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ### Step 2.15: Implementation Tests — Workspace Helper
 
-- [ ] 2.15.1 Create `scripts/codeops_deliver_workspace.impl.test.mjs` for workspace edge, dirty/author/base, and real-git cases — `scripts/codeops_deliver_workspace.impl.test.mjs`
+- [x] 2.15.1 Create `scripts/codeops_deliver_workspace.impl.test.mjs` for workspace edge, dirty/author/base, and real-git cases — `scripts/codeops_deliver_workspace.impl.test.mjs` ✅ (completed: 2026-12-21 18:20; workspace impl suite 4/4 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Task verify**: `node --test scripts/codeops_deliver_workspace.impl.test.mjs`
