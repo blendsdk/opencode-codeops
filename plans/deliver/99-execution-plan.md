@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:12
-> **Progress**: 44/135 tasks (33%)
+> **Last Updated**: 2026-12-21 18:13
+> **Progress**: 48/135 tasks (36%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -270,10 +270,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`plan-digest`, §`preflight-state` · ST-17, ST-18 · AR-10
 **Objective**: Make execution-owned writes digest-stable and completed reports beat leftover notes.
 
-- [ ] 2.7.1 [spec-author] Write `scripts/codeops_deliver_digest.spec.test.mjs` (ST-17, ST-18) — `scripts/codeops_deliver_digest.spec.test.mjs`
-- [ ] 2.7.2 [red-phase] Run `scripts/codeops_deliver_digest.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_digest.spec.test.mjs`
-- [ ] 2.7.3 Implement `plan-digest` normalization (real phase-header variants, baseline, Fix CI, marks, Progress, Last Updated; plan-relative paths) and `preflight-state` precedence/digest matching — `scripts/codeops_deliver.py`
-- [ ] 2.7.4 Run `scripts/codeops_deliver_digest.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_digest.spec.test.mjs`
+- [x] 2.7.1 [spec-author] Write `scripts/codeops_deliver_digest.spec.test.mjs` (ST-17, ST-18) — `scripts/codeops_deliver_digest.spec.test.mjs` ✅ (completed: 2026-12-21 18:13; digest/preflight spec written)
+- [x] 2.7.2 [red-phase] Run `scripts/codeops_deliver_digest.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_digest.spec.test.mjs` ✅ (completed: 2026-12-21 18:13; red confirmed: digest/preflight absent)
+- [x] 2.7.3 Implement `plan-digest` normalization (real phase-header variants, baseline, Fix CI, marks, Progress, Last Updated; plan-relative paths) and `preflight-state` precedence/digest matching — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:13; plan-digest and preflight-state implemented)
+- [x] 2.7.4 Run `scripts/codeops_deliver_digest.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_digest.spec.test.mjs` ✅ (completed: 2026-12-21 18:13; digest spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_digest.spec.test.mjs`

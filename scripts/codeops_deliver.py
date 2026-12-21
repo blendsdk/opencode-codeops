@@ -1371,6 +1371,125 @@ def _resolve_answers(
     }
 
 
+
+STATUS_SUFFIX_RE = re.compile(
+    r"\s+(?:✅|⏳|🚫)\s*\((?:completed|implemented|Blocked)(?::|\s+\d{4}-)"
+    r"(?:(?!\s(?:✅|⏳|🚫)\s*\().)*?\)(?:\s+[—–-]\s+(?:(?!(?:✅|⏳|🚫)\s*\().)*)?\s*$"
+)
+INLINE_SCOPE_RE = re.compile(
+    r"(?i)\s*·\s*(?:\*\*)?(?:scope mode|scope)(?:\*\*)?\s*:\s*[^·\n]*"
+)
+
+
+def _normalize_execution_plan(text: str) -> str:
+    output: List[str] = []
+    skip_expected_continuation = False
+    for raw_line in text.splitlines(keepends=True):
+        ending = "\r\n" if raw_line.endswith("\r\n") else ("\n" if raw_line.endswith("\n") else "")
+        line = raw_line[: len(raw_line) - len(ending)]
+        if skip_expected_continuation:
+            if line.lstrip().startswith(">") and not re.match(r"^>\s*\*\*", line):
+                continue
+            skip_expected_continuation = False
+        if re.match(r"^>\s*\*\*Phase baseline tree\*\*:.*$", line):
+            output.append("> **Phase baseline tree**: <normalized>" + ending)
+            continue
+        if re.match(
+            r"^>\s*\*\*Expected modifications?(?:\s+set)?\*\*(?:\s*\([^)]*\))?\s*:.*$",
+            line,
+            re.IGNORECASE,
+        ):
+            output.append("> **Expected modification set**: <normalized>" + ending)
+            skip_expected_continuation = True
+            continue
+        if re.match(r"^>\s*\*\*Scope mode\*\*\s*:.*$", line, re.IGNORECASE):
+            output.append("> **Scope mode**: <normalized>" + ending)
+            continue
+        if re.match(r"^\s*-\s*\[[ xX~!]\]\s+", line):
+            body = STATUS_SUFFIX_RE.sub("", line)
+            body = re.sub(r"^(\s*-\s*\[)[ xX~!](\]\s+)", r"\1 \2", body)
+            if re.match(r"^\s*-\s*\[\s*\]\s+(?:\d+\.\d+\.\d+\s+)?Fix CI:", body):
+                continue
+            line = body
+        else:
+            line = INLINE_SCOPE_RE.sub(" · <scope-mode-normalized>", line)
+        line = re.sub(
+            r"^(>\s*\*\*Progress\*\*:\s*)\d+\s*/\s*\d+\s+tasks\s*\(\d+%\)",
+            r"\1 0/0 tasks (0%)".lstrip(),
+            line,
+        )
+        line = re.sub(
+            r"^(>\s*\*\*Last Updated\*\*:\s*).*$", r"\1<normalized>", line
+        )
+        output.append(line + ending)
+    return "".join(output)
+
+
+def _plan_digest(root: Path, plan_text: str) -> str:
+    plan_dir = _resolve_plan_dir(root, plan_text)
+    names = [
+        "00-index.md",
+        "01-requirements.md",
+        "02-current-state.md",
+    ]
+    if plan_dir.is_dir():
+        names.extend(sorted(path.name for path in plan_dir.glob("03-*.md")))
+    names.extend(["07-testing-strategy.md", "99-execution-plan.md"])
+    ordered = sorted(dict.fromkeys(names))
+    lines: List[str] = []
+    for name in ordered:
+        path = plan_dir / name
+        if not path.exists() or path.is_symlink() or not path.is_file():
+            continue
+        try:
+            if name == "99-execution-plan.md":
+                text = path.read_text(encoding="utf-8")
+                normalized = _normalize_execution_plan(text)
+                digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+            else:
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except (OSError, UnicodeDecodeError):
+            raise LocalError("invalid-input", f"plan document could not be read: {name}")
+        lines.append(f"{name}\n{digest}\n")
+    return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+
+
+def _preflight_state(root: Path, plan_text: str) -> Dict[str, Any]:
+    plan_dir = _resolve_plan_dir(root, plan_text)
+    digest = _plan_digest(root, plan_text)
+    report = plan_dir / "00-preflight-report.md"
+    notes = plan_dir / "_preflight-notes.md"
+    report_digest: Optional[str] = None
+    if report.exists() and not report.is_symlink() and report.is_file():
+        try:
+            text = report.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise LocalError("invalid-input", "the preflight report could not be read")
+        match = re.search(r"^>\s*\*\*Plan digest\*\*:\s*([0-9a-fA-F]{64})\s*$", text, re.MULTILINE)
+        if match:
+            report_digest = match.group(1).lower()
+        status_match = re.search(r"^>\s*\*\*Status\*\*:\s*(.*)$", text, re.MULTILINE)
+        if status_match:
+            status = status_match.group(1).strip()
+            if status.startswith("✅") and "PASSED" in status:
+                state = "current" if report_digest and report_digest == digest else "stale"
+            elif "❌" in status or "BLOCKED" in status:
+                state = "blocked"
+            elif re.search(r"review\s+in\s+progress|in\s+progress", status, re.IGNORECASE):
+                state = "in-progress"
+            else:
+                state = "stale"
+        elif re.search(r"review\s+in\s+progress", text, re.IGNORECASE):
+            state = "in-progress"
+        else:
+            state = "stale"
+    elif notes.exists():
+        state = "in-progress"
+    else:
+        state = "missing"
+    return {"state": state, "digest": digest, "reportDigest": report_digest}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1398,6 +1517,12 @@ def _build_parser() -> argparse.ArgumentParser:
     answers.add_argument("--visibility", choices=VISIBILITIES, required=True)
     answers.add_argument("--rederived")
     answers.add_argument("--paraphrases")
+    digest = commands.add_parser("plan-digest", help="compute the normalized plan-design digest")
+    digest.add_argument("--root", required=True)
+    digest.add_argument("--plan-dir", required=True)
+    preflight = commands.add_parser("preflight-state", help="classify the preflight report state")
+    preflight.add_argument("--root", required=True)
+    preflight.add_argument("--plan-dir", required=True)
     return parser
 
 
@@ -1422,6 +1547,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                     args.visibility, args.rederived, args.paraphrases,
                 )
             )
+        if args.command == "plan-digest":
+            root = _resolve_root(args.root)
+            return _ok({"digest": _plan_digest(root, args.plan_dir)})
+        if args.command == "preflight-state":
+            root = _resolve_root(args.root)
+            return _ok(_preflight_state(root, args.plan_dir))
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)
