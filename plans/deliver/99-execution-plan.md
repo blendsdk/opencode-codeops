@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 17:49
-> **Progress**: 4/135 tasks (3%)
+> **Last Updated**: 2026-12-21 17:50
+> **Progress**: 8/135 tasks (6%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -98,10 +98,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-01](03-01-adapter-deliver-extensions.md) §Proposed Changes 4 · ST-3, ST-4, malformed branch part of ST-16 · AR-22
 **Objective**: Add `branch get` with branch-specific push repository resolution and closed errors.
 
-- [ ] 1.2.1 [spec-author] Write `scripts/codeops_repo_branch.spec.test.mjs` (ST-3, ST-4, malformed branch part of ST-16) — `scripts/codeops_repo_branch.spec.test.mjs`
-- [ ] 1.2.2 [red-phase] Run `scripts/codeops_repo_branch.spec.test.mjs` and record the expected red result — `scripts/codeops_repo_branch.spec.test.mjs`
-- [ ] 1.2.3 Add `branch get NAME [--repository issue|push]` with branch-specific push repository resolution, private-ref-compatible semantics, validated/URL-encoded branch path, 404 `exists:false`, and provider-error propagation (`cli-error` for read timeout) — `scripts/codeops_repo.py`
-- [ ] 1.2.4 Run `scripts/codeops_repo_branch.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_branch.spec.test.mjs`
+- [x] 1.2.1 [spec-author] Write `scripts/codeops_repo_branch.spec.test.mjs` (ST-3, ST-4, malformed branch part of ST-16) — `scripts/codeops_repo_branch.spec.test.mjs` ✅ (completed: 2026-12-21 17:50; branch get spec written)
+- [x] 1.2.2 [red-phase] Run `scripts/codeops_repo_branch.spec.test.mjs` and record the expected red result — `scripts/codeops_repo_branch.spec.test.mjs` ✅ (completed: 2026-12-21 17:50; red confirmed: branch get absent (7/7 fail))
+- [x] 1.2.3 Add `branch get NAME [--repository issue|push]` with branch-specific push repository resolution, private-ref-compatible semantics, validated/URL-encoded branch path, 404 `exists:false`, and provider-error propagation (`cli-error` for read timeout) — `scripts/codeops_repo.py` ✅ (completed: 2026-12-21 17:50; branch get implemented)
+- [x] 1.2.4 Run `scripts/codeops_repo_branch.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_branch.spec.test.mjs` ✅ (completed: 2026-12-21 17:50; branch spec 7/7 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_repo_branch.spec.test.mjs`

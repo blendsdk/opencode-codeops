@@ -15,6 +15,7 @@ Usage:
     python3 codeops_repo.py issue search --title TEXT [--root DIR]
     python3 codeops_repo.py issue find --payload FILE [--root DIR]
     python3 codeops_repo.py issue create --payload FILE [--capture] [--root DIR]
+    python3 codeops_repo.py branch get NAME [--repository issue|push] [--root DIR]
     python3 codeops_repo.py issue ref NUMBER [--root DIR]
     python3 codeops_repo.py pipeline list --commit SHA|--branch NAME [--root DIR]
     python3 codeops_repo.py pipeline status --commit SHA [--root DIR]
@@ -1779,6 +1780,48 @@ def command_detect(
         "pushRemote": push_remote or context.push_remote,
         "branch": selected_branch,
     }
+
+
+def _branch_read(context: Context, name: str, repository: str) -> Dict[str, Any]:
+    """Read one branch tip from a repository, returning absence for a 404.
+
+    The branch name is validated before the URL-encoded path segment is built,
+    so a slash branch becomes one path segment without reaching unlisted API
+    paths. Missing branches return ``exists: false``; other provider errors
+    propagate their closed code, and malformed payloads become ``cli-error``.
+    """
+    runner = Runner(context.settings, context)
+    path = f"/repos/{repository}/branches/{urllib.parse.quote(name, safe='')}"
+    try:
+        raw = runner.api("GET", path)
+    except RepoError as error:
+        if error.code == "not-found":
+            return {"repository": repository, "branch": name, "exists": False, "sha": ""}
+        raise
+    if not isinstance(raw, dict):
+        raise RepoError("cli-error", "malformed branch response")
+    commit = raw.get("commit")
+    if not isinstance(commit, dict):
+        raise RepoError("cli-error", "malformed branch response")
+    sha = commit.get("sha")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", sha):
+        raise RepoError("cli-error", "malformed branch response")
+    return {"repository": repository, "branch": name, "exists": True, "sha": sha}
+
+
+def command_branch_get(
+    context: Context, name: str, repository: str
+) -> Dict[str, Any]:
+    """Read one branch from the issue repository or the branch's push repository."""
+    validated = _validate_ref(name, "branch")
+    if repository == "push":
+        _, resolved = _resolve_push_target(context, validated)
+        repo = resolved or context.push_repository
+    else:
+        repo = context.issue_repository
+    if not repo:
+        raise RepoError("invalid-input", "the repository for the branch read is unavailable")
+    return _branch_read(context, validated, repo)
 
 
 def _doctor_check(name: str, status: str, detail: str) -> Dict[str, str]:
@@ -4008,6 +4051,12 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--host")
     doctor.add_argument("--remote")
 
+    branch = commands.add_parser("branch", help="branch operations")
+    branch_commands = branch.add_subparsers(dest="branch_command", required=True)
+    branch_get = branch_commands.add_parser("get", help="read one branch tip")
+    branch_get.add_argument("name")
+    branch_get.add_argument("--repository", choices=("issue", "push"), default="issue")
+
     issue = commands.add_parser("issue", help="issue operations")
     issue_commands = issue.add_subparsers(dest="issue_command", required=True)
 
@@ -4132,6 +4181,10 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         return result
     if args.command == "scrub":
         return command_scrub(context, args.payload)
+    if args.command == "branch":
+        require_provider(context)
+        if args.branch_command == "get":
+            return command_branch_get(context, args.name, args.repository)
     if args.command == "issue":
         if args.issue_command == "get":
             require_provider(context)
@@ -4282,6 +4335,7 @@ VALUE_OPTIONS = {
     "--timeout",
     "--grace",
     "--lines",
+    "--repository",
 }
 
 
