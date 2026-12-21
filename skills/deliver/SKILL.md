@@ -192,6 +192,121 @@ active auto-design without a question; none detectable asks through the question
 non-interactive result stops `verify-unavailable`. The missing-roadmap creation ask follows normal
 question-tool routing (never silently skipped).
 
+## 6. Preflight
+
+Invoke `preflight --auto-design` in the deliver session; its independent auditor subagents provide
+the independence. Invoking deliver authorizes fixing eligible in-scope plan-document findings
+under auto-design, per preflight's finding rulings/report/provenance. Under the preflight wiring,
+eligible minor (🟡) notes under deliver + auto-design are recorded as accepted notes with
+delegated provenance (deliver root ID/eligibility) without a user ruling; reserved rulings and
+CRITICAL/MAJOR findings that remain unresolved end the run under FR-8, and reaching the
+iteration bound (no automatic iteration 4) stops `preflight-iteration-bound`.
+
+Pass evidence is the plan folder's passing set-wide `00-preflight-report.md`, current per
+`python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_deliver.py" preflight-state --root . --plan-dir
+PLAN` (canonical status + plan-design digest). A completed report status/digest takes precedence
+over leftover notes (`_preflight-notes.md`). A blocked report on an interactive `/deliver` rerun routes to
+preflight resolution through a question-tool resolution attempt (present the finding, collect the
+reserved ruling, apply an eligible fix, verify, write a new report); a non-interactive cancellation
+of that attempt stops `preflight-blocked`/`preflight-finding`.
+
+## 7. Execution
+
+Run `exec-plan --auto-design --auto-commit`. Invoking deliver is push authority for
+`codeops/issue-N` only. Commits use the `Refs: <issue ref>` trailer (never a closing keyword). CI
+watching follows [_shared/ci-watch.md](../../_shared/ci-watch.md) with the explicit deliver
+plan-end override below.
+
+**Issue candidates.** The TUI shows the normal approval batch; the command line routes
+the batch pause through the question tool and maps a non-interactive cancellation to no
+filing/auto-create, with candidates pending in the plan/report ledger and listed in the report.
+
+**Blocked tasks.** When a deliver decision question blocks task(s) during execution, exec-plan
+marks the affected task(s) `[!]` with `Blocked: <short reason>` and reports the task IDs to
+deliver; after `park` allocates Q/AR IDs, deliver rewrites those blocked notes via the existing
+`codeops_plan.py mark --state blocked --note "<reason>; deliver: Q<n>/AR-<n>"` form (multiple refs
+comma-separated). Before resuming execution, restore via the existing sanctioned hand edit (`[ ]`,
+drop blocked suffix) only tasks whose `deliver:` refs all name resolved deliver question/AR rows;
+leave unmatched/open blockers `[!]` and stop `blocked-task`.
+
+**All-`[x]` plans.** When every task is `[x]` but `## Delivery verification`/CI/close-ledger/
+outcome/roadmap evidence is missing, resume `exec-plan`'s idempotent plan-end hooks instead of its
+"already complete" stop. Exec-plan records the exact `## Delivery verification` bullets in
+`05-findings.md`; the skill derives `--outcome-pushed` by comparing local branch HEAD with the
+remote push-branch tip from `branch get` after worktree/evidence cleanliness is established.
+
+**CI boundary.** At plan end wait only for an already-running CI watch from this session within its
+existing 30-minute deadline; if no watcher is running (resume or terminated watcher), status-check
+once instead of starting a new watch. `watching` after that check stops `ci-watch-active`; red
+(ours)/uncertain/fix-failure stops `ci-red`; green/timed-out/no-CI/not-triggered and red
+(unrelated)/red (infrastructure) are settled per the owner protocol; exec-plan records the
+resulting `ci-closure` in `## Delivery verification`, correlating a fixed red-ours row with its
+later green row. On a rerun with `ci-closure: active`, `stage` returns `exec` so exec-plan's
+all-`[x]` hook path performs the status-check/update; if still watching it ends `ci-watch-active`.
+
+**Routine asks.** Routine end-of-plan asks (techdocs, analyze-project) use the shared
+`kind: "routine"` record: on non-interactive runs they are skipped and listed in the report; in the
+TUI they behave as today (asked inline, never parked). Roadmap completion sync runs when a roadmap
+exists.
+
+## 8. Parking and answers
+
+When the question tool signals non-interactive on a decision, resolve workspace paths/branch
+name/plan folder first (read-only where possible), then collect every known decision question in
+one batch (intake sweeps issue/scope questions first). Each question record carries `category`,
+`question`, `options`, `security`, `origin`, and optional `uncertain`; write the batch as a JSON
+array to a temp file under `$CODEOPS_TMPDIR` for `--questions`.
+
+Run `codeops_deliver.py check-questions` with repository visibility before any parking register/file
+write, commit, push, or comment. On a non-private/unknown repository with any security question
+(`security: true`, `origin: "security-finding"`, `uncertain: true`, or category
+`Security & compliance`) it exits `security-question`; the run stops `security-question` with no
+register/file/commit/push/comment change after detection and posts nothing. A local branch and
+register already created/checked out by workspace setup before detection may remain local and
+unpushed. On a private repository it may park.
+
+Then record questions through `register-init --base BASE` and `park --issue-file FILE`:
+
+- `park` re-checks security, assigns stable `Qn` IDs (for example `Q1: A`), scrubs all tracker-derived strings,
+  bounds/escapes cells, writes the deliver table and shared AR rows, and returns the
+  marker-stamped questions comment body (`<!-- codeops:deliver-questions v1 body=<16 hex> -->`,
+  with a deterministic `Repark-for:` line on re-parks).
+- Commit only deliver-owned plan/register/question artifacts through the deliver parking rule;
+  never stage implementation/`[~]` files; preserve hooks; push is allowed; leave uncommitted `[~]`
+  task work as leftovers; push `codeops/issue-N`.
+- Write `{"body": <returned commentBody>}` to a temp payload file under `$CODEOPS_TMPDIR` and post
+  exactly one comment on issue #N through `codeops_repo.py issue comment N --capture --payload
+  FILE`; end `parked`; post no status comment.
+
+On a rerun, read comments with `issue get N --full`, save the envelope to a temp file under
+`$CODEOPS_TMPDIR`, and run
+`codeops_deliver.py resolve-answers --issue-file FILE --login LOGIN --visibility VISIBILITY
+[--rederived FILE] [--paraphrases FILE]`. `resolve-answers` re-runs the closed security
+classification on every resulting/new/changed/re-derived question and refuses `security-question`
+with no write; the security refusal runs before any write or commentBody return. It uses the authoritative questions comment (newest own-account marker comment),
+trusted associations (`OWNER, MEMBER, or COLLABORATOR`), answer grammar (`Qn: <letter>` or
+`Qn: other: <text>`, fences and blockquotes ignored), ordering/ties, invalid/duplicate
+invalidation without fallback, consumed URLs, body-hash re-derivation of every row, missing-marker
+recovery, scrubbing, bounds, paraphrases, and cheap exit.
+
+- If `needsParaphrase` is returned, write the `--paraphrases` JSON map (`<Qn>@<comment-url>` to a
+  bounded summary) under `$CODEOPS_TMPDIR` and rerun; never write raw `other:` prose. Use
+  `needsParaphrase[].text` as the selected `other:` reply data; never re-derive it from the
+  comment body or commit the raw text.
+- If `needsRederivation` is returned, write a re-derived question set (including `q` IDs) to a temp
+  file for `--rederived` when the body hash changed; all-row re-derivation reopens changed
+  questions and clears stale answers. If `authoritativeMissing`/missing authoritative questions
+  comment is returned with open questions, post the recovery comment with `Repark-for: recovery`.
+- Accepted answers set both register views resolved and cite the reply comment URL. When answers or
+  re-derived rows changed the register, commit and push the updated register on `codeops/issue-N`
+  before continuing; a cheap-exit rerun with no register change commits nothing.
+- When `reparkRequired` is true (open questions remain and a new trusted reply, a new/changed
+  re-derived question, any body-hash change while open questions remain, or a missing
+  authoritative questions comment requires it), post the returned new questions comment with
+  `--capture` and end `parked`; when all questions are resolved, continue; when open questions
+  remain with no new trusted answer, end `parked` with `answers-waiting` and no new comment. TUI
+  bare cancellation re-asks inline and never parks.
+
 ## 11. Layout
 
 Resolve paths through [layout convention](../../_shared/layout-convention.md): flat plans live

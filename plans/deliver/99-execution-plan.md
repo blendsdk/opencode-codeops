@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:00
-> **Progress**: 121/135 tasks (90%)
+> **Last Updated**: 2026-12-21 19:01
+> **Progress**: 125/135 tasks (93%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -642,10 +642,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-04](03-04-deliver-skill.md) §§6–8 · ST-43…44
 **Objective**: Append preflight, execution, parking, and answers sections without restating owner rules.
 
-- [ ] 5.2.1 [spec-author] Write `scripts/deliver-skill-execution-content.spec.test.mjs` (ST-43…44) — `scripts/deliver-skill-execution-content.spec.test.mjs`
-- [ ] 5.2.2 [red-phase] Run `scripts/deliver-skill-execution-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-execution-content.spec.test.mjs`
-- [ ] 5.2.3 Append the preflight, execution, parking, and answers sections to `skills/deliver/SKILL.md` — `skills/deliver/SKILL.md`
-- [ ] 5.2.4 Run `scripts/deliver-skill-execution-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-execution-content.spec.test.mjs`
+- [x] 5.2.1 [spec-author] Write `scripts/deliver-skill-execution-content.spec.test.mjs` (ST-43…44) — `scripts/deliver-skill-execution-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:01; skill execution content spec written)
+- [x] 5.2.2 [red-phase] Run `scripts/deliver-skill-execution-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-execution-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:01; red confirmed: preflight/execution/parking/answers sections absent)
+- [x] 5.2.3 Append the preflight, execution, parking, and answers sections to `skills/deliver/SKILL.md` — `skills/deliver/SKILL.md` ✅ (completed: 2026-12-21 19:01; skill preflight/execution/parking/answers sections appended)
+- [x] 5.2.4 Run `scripts/deliver-skill-execution-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-execution-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:01; skill execution spec 4/4 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-skill-execution-content.spec.test.mjs`
