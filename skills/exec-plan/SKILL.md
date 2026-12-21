@@ -402,6 +402,25 @@ Brief rules for verification failure, plan deviation, and mid-task interruption 
   [../../_shared/workspace-hygiene.md](../../_shared/workspace-hygiene.md) and report
   `Cleanup: done` in the session summary.
 
+
+## Deliver invocation wiring (exec-plan)
+
+An all-`[x]` plan invoked by deliver with missing plan-end completion evidence runs the idempotent
+plan-end hooks (final verify if not recorded for the verified head, CI closure/status, `## Issue
+closes`, candidate batch override, outcome follow-up, roadmap) instead of the "already complete"
+stop. Keep the normal all-`[x]` stop for non-deliver callers.
+
+Pauses use the question tool and return the shared pending-question record to deliver (classify:
+answered/inline applies, non-interactive decision → park, non-interactive routine → skip/list,
+non-interactive failure → stop, interactive cancellation → re-ask/stop locally). Wire the existing
+post-completion hooks to `kind: "routine"` records (`exec-plan/techdocs`,
+`exec-plan/analyze-project`) so non-interactive runs skip/list them while TUI asks them inline.
+Keep the normal-mode chat wording intact; link, do not restate.
+
+The completion evidence bullets, blocked task notes/restoration, candidate override, CI override
+reference, spec-first Red verify rule, and Refs wording live in
+[execution-protocol.md](execution-protocol.md) and [commit-modes.md](commit-modes.md).
+
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
 > the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.
 > Without ready runtime scratch, warn, continue output-only work and report file-backed steps

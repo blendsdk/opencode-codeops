@@ -126,6 +126,25 @@ When `--auto-commit` is specified:
 - ✅ Follow the commit message format below.
 - ✅ End-of-plan: changes are already committed per-task — no additional commit action needed.
 
+
+## Deliver plan execution rule
+
+For a deliver plan, Steps with `**Red verify**` and `[spec-author]` / `[red-phase]` tasks use the
+deliver plan execution rule: both evidence tasks are marked complete without committing; the
+slice's green task runs `Task verify` green, promotes `[x]`, and commits the spec and implementation
+together. Red verify observes expected failures only (a red-phase evidence pass, not a green test
+run) and records them.
+
+**Candidate batch override.** For a command-line deliver run, in `--auto-commit`, no batch
+question is asked, nothing is filed or auto-created, and candidates stay pending in the plan/report
+ledger and are listed in the report. The TUI batch remains unchanged.
+
+**Parking commit exception.** While a task is `[~]`/blocked or the worktree has uncommitted `[~]`
+leftovers, deliver may commit and push only deliver-owned plan/register/question artifacts; it must
+never stage implementation files or mark a task verified, must preserve hooks, and the pushed commit
+contains no code change. This is an explicit owner exception to "never commit while `[~]`"; normal
+commit gating otherwise stays unchanged.
+
 ---
 
 ## Commit message format

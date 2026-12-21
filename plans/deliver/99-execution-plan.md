@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:44
-> **Progress**: 99/135 tasks (73%)
+> **Progress**: 103/135 tasks (76%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -533,10 +533,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`skills/exec-plan` · ST-51
 **Objective**: Wire all-`[x]` hook resume, exact completion evidence, blocked-note/hand-edit restore, parking exception, pause routing, candidate mapping, and CI override.
 
-- [ ] 4.4.1 [spec-author] Write `scripts/deliver-exec-plan-content.spec.test.mjs` (ST-51) — `scripts/deliver-exec-plan-content.spec.test.mjs`
-- [ ] 4.4.2 [red-phase] Run `scripts/deliver-exec-plan-content.spec.test.mjs` and record the expected red result — `scripts/deliver-exec-plan-content.spec.test.mjs`
-- [ ] 4.4.3 Update `skills/exec-plan/SKILL.md`, `execution-protocol.md`, and `commit-modes.md` with the resume/evidence/blocked/parking/pause/candidate/CI wiring while preserving pinned phrases — `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`
-- [ ] 4.4.4 Run `scripts/deliver-exec-plan-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-exec-plan-content.spec.test.mjs`
+- [x] 4.4.1 [spec-author] Write `scripts/deliver-exec-plan-content.spec.test.mjs` (ST-51) — `scripts/deliver-exec-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; exec-plan content spec written)
+- [x] 4.4.2 [red-phase] Run `scripts/deliver-exec-plan-content.spec.test.mjs` and record the expected red result — `scripts/deliver-exec-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; red confirmed: exec-plan deliver wiring absent)
+- [x] 4.4.3 Update `skills/exec-plan/SKILL.md`, `execution-protocol.md`, and `commit-modes.md` with the resume/evidence/blocked/parking/pause/candidate/CI wiring while preserving pinned phrases — `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md` ✅ (completed: 2026-12-21 18:44; exec-plan deliver resume/evidence/blocked/routing/red-phase/parking wiring edited)
+- [x] 4.4.4 Run `scripts/deliver-exec-plan-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-exec-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; exec-plan content spec 4/4 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-exec-plan-content.spec.test.mjs`

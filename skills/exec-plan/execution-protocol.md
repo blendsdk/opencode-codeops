@@ -525,6 +525,68 @@ protocol's guarantees hold either way.
 
 ---
 
+
+## Deliver plan execution (owner wiring)
+
+**Completion evidence.** After the final verify and plan-end CI closure, exec-plan writes/updates a
+`## Delivery verification` section in `05-findings.md` with this exact grammar:
+
+```markdown
+## Delivery verification
+
+- final-verify: pass
+- verified-head: <40-64 lowercase hex>
+- verified-at: <YYYY-MM-DD HH:MM>
+- ci-closure: settled|active|red
+```
+
+`final-verify` is `pass` or `fail`; `verified-head` is the full code commit SHA verified. `ci-closure`
+is the owner protocol's settled/active/red result (settled includes green/timed-out/no-CI/
+not-triggered and red-unrelated/red-infrastructure, correlating a fixed red-ours row with its later
+green row). No `outcome-pushed` flag is stored. Deliver derives `--outcome-pushed` for `stage` by
+comparing the local `codeops/issue-N` HEAD with `codeops_repo.py branch get codeops/issue-N
+--repository push` only after worktree/evidence cleanliness is established, true only when the
+remote tip equals local HEAD. `stage` also receives `--current-head`, `--worktree-clean`, and
+`--evidence-committed`; verification is current only when `verified-head` equals it or is an
+ancestor with only ledger-only commits between them (`05-findings.md` under the plan folder and the
+resolved plan/feature roadmap file `plans/00-roadmap.md` or
+`codeops/features/<feature>/00-roadmap.md`). Malformed/missing evidence is treated as final verify
+missing (`exec`), never guessed; all-`[x]` resume re-runs final verify unless the evidence is current
+and passing. The plan-end/roadmap update is committed and pushed before `stage` claims done.
+
+**Blocked tasks.** When a deliver question blocks task(s), exec-plan marks them `[!]` with
+`Blocked: <short reason>` and reports the task IDs; deliver rewrites the note with `deliver:
+Q<n>/AR-<n>` references after `park` allocates IDs. Restoring a resolvable `[!]` task uses the
+existing sanctioned hand edit (`[ ]`, drop blocked suffix) — do not add a parser mutation state;
+restore only when every `deliver:` reference names a resolved deliver question/AR, otherwise leave
+`[!]` and stop `blocked-task`.
+
+**Spec-first red-phase contract.** Recognize a deliver plan Step with `**Red verify**` and tasks
+tagged `[spec-author]`/`[red-phase]`. `[spec-author]` tasks author the declared spec from ST-cases
+(verified by file/ST coverage); `[red-phase]` tasks are verified by observing the expected failures
+from `Red verify` only (a red-phase evidence pass, not a green test run) and record them. Both are
+evidence tasks marked complete without committing; the slice's green task runs `Task verify` green,
+promotes `[x]`, and commits the spec and implementation together so the full gate never sees a
+committed red spec. The deliver plan execution rule lives in commit-modes.md; ST-51 pins this.
+
+**Candidate batch.** Note the deliver command-line override in commit-modes/issue capture points;
+in `--auto-commit`, no batch question is asked, nothing is filed or auto-created, and candidates
+stay pending in the plan/report ledger and are listed in the report; the TUI batch remains
+unchanged.
+
+**Plan-end/CI.** Deliver uses the bounded-watch override in `_shared/ci-watch.md` (wait only an
+already-running session watcher; otherwise one status check; `watching` stops `ci-watch-active`) and
+uses the existing plan-end hooks; no duplicated CI rules.
+
+**Commit format.** Keep `Refs: #12` / `Refs: owner/repo#N` as the trailer; keep PR-body line
+`Refs <issue ref>` distinct; no closing keyword.
+
+**Parking commit override.** While a task is `[~]`/blocked or the worktree has uncommitted `[~]`
+leftovers, deliver may commit and push only deliver-owned plan/register/question artifacts; it must
+never stage implementation files or mark a task verified, must preserve hooks, and the pushed commit
+contains no code change. This is an explicit owner exception to "never commit while `[~]`"; normal
+commit gating otherwise stays unchanged.
+
 ## Specification-First Task Ordering (NON-NEGOTIABLE)
 
 The ordering `spec tests → red phase → implement → green phase → impl tests → verify` is defined
