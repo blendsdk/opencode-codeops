@@ -2,23 +2,97 @@
 
 All notable changes to CodeOps are recorded here.
 
-## Unreleased
+## 5.3.0 — 2026-12-21
 
-### Features
+### Tests
 
-- deliver skill: coordinate plan, preflight, execution, and verification for one tracker issue, with parking and trusted answer resume
-- command: add the `/deliver` command beside `/enhance`
-- adapter: add `pr create`, detect/branch get read extensions, and own-account comment dedupe
-- deliver helpers: add `codeops_deliver.py` and `codeops_deliver_workspace.py` with plan digest and preflight state support
-- docs: document headless delivery setup, outcomes, parking, and the recorded sandbox checklist in the README
+- release: keep deliver changelog assertions release-safe
+- deliver: scope restore assertions to owning sections
+- deliver: pin finish restore in skill implementation suite
+- organize-tests: pin test design guidance internals
+- deliver: add wiring inventory, link, leak, and map scan
+- deliver: cover skill helper boundaries and register skill suites
+- map: register deliver content suites in the test map
+- plugin: cover deliver command parsing and host failure edges
+- plan: cover deliver-plan discovery edges and hand-edit restore
+- deliver: cover workspace git edges and no-mutation guarantees
+- deliver: cover helper escaping, containment, and no-write edges
+- deliver: pin parking safety, bounds, and framed comment acceptance
+- adapter: cover deliver extension internals and edges
 
-### Fixes
+### Chores
 
-- deliver: restore the original branch after a clean finish run
+- deliver: update issue-12 verification head
+- plan: refresh issue-12 preflight digest
+- deliver: record issue-12 verification and close ledger
+- plan: complete issue-12 task checklist
+- plan: confirm issue-12 roadmap row
+- deliver: record issue-10 verification and close ledger
+- plan: complete issue-10 task checklist and preflight digest
+- codeops: enable GitHub repository integration
+- file-size: record phase 5 verdict
+- deliver: record phase 5 gate evidence
+- deliver: record phase 4 gate evidence
+- file-size: record phase 3 verdict
+- plugin: record phase 3 gate evidence
+- file-size: refresh phase 2 helper verdict sizes
+- file-size: record phase 2 verdicts
+- deliver: record phase 2 gate evidence
+- file-size: keep the adapter boundary whole for this plan
+- file-size: record phase 1 keep-whole verdicts
+- adapter: record phase 1 gate evidence
 
 ### Documentation
 
-- organize-tests: add selection-aware test design guidance for stable identity, ownership, cost tier, fixtures, and oracles
+- deliver: record finish restore release note
+- organize-tests: record test design guidance release note
+- organize-tests: add selection-aware test design guidance
+- requirements: add RD-13 deliver requirements and preflight artifacts
+- plan: complete deliver acceptance and evidence
+- deliver: add rerun, finish, follow-up, PR, and security skill sections
+- deliver: add preflight, execution, parking, and answer skill sections
+- release: document headless deliver setup and release notes
+- issues: distinguish commit Refs trailer from PR-body reference line
+- shared: wire deliver capture, CI, and parking contracts
+- exec-plan: wire deliver resume, evidence, and parking rules
+- preflight: wire report digest, deliver authority, and pause routing
+- make-plan: wire deliver invocation inputs and routing
+- shared: add deliver root workflow and layout awareness
+- plan: preflight deliver plan
+- plans: create deliver implementation plan
+
+### Fixes
+
+- deliver: restore original branch in finish flow
+- deliver: correct trusted association spelling and section order
+- docs: restore checklist evidence and acceptance coverage
+- docs: address phase 4 review findings
+- plugin: tighten deliver command test assertions
+- deliver: harden fence tracking and ledger merge currency
+- deliver: address phase 2 review findings
+- adapter: address phase 1 review findings
+- adapter: scope comment dedupe to the running account
+
+### Features
+
+- deliver: create the deliver skill entry, intake, workspace, and layout
+- plugin: register the guarded /deliver command
+- command: add the /deliver command parser and prompt builder
+- plan: discover deliver plans by marker, Implements, and Git ref
+- deliver: restore the original branch only on a clean tree
+- deliver: classify workspace branches, dirtiness, and author identity
+- deliver: derive rerun stage from durable completion evidence
+- deliver: render fixed outcome lines and status comments
+- deliver: classify question-tool results deterministically
+- deliver: compute plan digests and preflight state
+- deliver: re-derive questions and render deterministic re-parks
+- deliver: resolve trusted issue answers
+- deliver: implement question parking and comment rendering
+- deliver: validate questions and security visibility
+- deliver: add deterministic deliver helper with register init
+- adapter: add pr create with bounded framed payloads
+- adapter: add branch get with branch-specific push repository resolution
+- adapter: add strict detect reads and login metadata
 
 ## 5.2.0 — 2026-12-20
 
