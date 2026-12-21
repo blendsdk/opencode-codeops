@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:08
-> **Progress**: 132/135 tasks (98%)
+> **Last Updated**: 2026-12-21 19:11
+> **Progress**: 135/135 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -706,7 +706,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 6: Acceptance and Evidence
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `16cec78d33c0e293428ec2494d94e3fc9e210fa7` (strict scope)
+> **Expected modification set** (strict scope): `plans/deliver/05-findings.md`, `plans/deliver/99-execution-plan.md`, `plans/00-roadmap.md`, `codeops/file-size-decisions.md` (possible)
 > **Reasoning**: medium — acceptance verification only; no new behavior.
 
 ### Step 6.1: Acceptance
@@ -714,9 +715,9 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [07](07-testing-strategy.md) §Verification Checklist · RD-13 AC-1…AC-18
 **Objective**: Prove the complete feature meets every acceptance criterion and document residual runtime-only checks.
 
-- [ ] 6.1.1 Run `npm run verify` and `node bin/index.mjs install --dry-run --project`; confirm the installer lists `deliver` and all suites pass
-- [ ] 6.1.2 Walk RD-13 AC-1…AC-18 against the recorded suite evidence and record the mapping or fix any gap — `plans/deliver/05-findings.md`
-- [ ] 6.1.3 Run `node bin/codeops-test.mjs check --strict` and leak scans; record the recorded-sandbox checklist outcome or N/A in `plans/deliver/05-findings.md` — `plans/deliver/05-findings.md`
+- [x] 6.1.1 Run `npm run verify` and `node bin/index.mjs install --dry-run --project`; confirm the installer lists `deliver` and all suites pass ✅ (completed: 2026-12-21 19:11; full verify 1957 pass; installer dry-run lists deliver)
+- [x] 6.1.2 Walk RD-13 AC-1…AC-18 against the recorded suite evidence and record the mapping or fix any gap — `plans/deliver/05-findings.md` ✅ (completed: 2026-12-21 19:11; AC-1..AC-18 evidence mapping recorded)
+- [x] 6.1.3 Run `node bin/codeops-test.mjs check --strict` and leak scans; record the recorded-sandbox checklist outcome or N/A in `plans/deliver/05-findings.md` — `plans/deliver/05-findings.md` ✅ (completed: 2026-12-21 19:11; map/leak scans clean; sandbox checklist N/A recorded)
 
 **Deliverables**:
 - Full verify and installer dry-run evidence
