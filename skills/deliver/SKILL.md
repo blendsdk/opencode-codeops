@@ -165,8 +165,8 @@ with no feature path stops `feature-required` with no branch/file change.
    - Only after a non-stop check perform the switch/create (restore original if a requested switch
      cannot complete). Report the base-moved note when `baseMoved` is true; never rebase or merge
      automatically. At the end of every run with a clean tree and `restoreOriginal` true, call
-     `codeops_deliver_workspace.py restore --branch <originalBranch>`; never restore on a dirty tree or when `originalBranch` is
-     null.
+     `codeops_deliver_workspace.py restore --root . --branch <originalBranch>`; never restore on a
+     dirty tree or when `originalBranch` is null.
 
 ## 5. Planning
 
@@ -357,6 +357,15 @@ composed short scrubbed title/body (summary, verification, `Refs <issue ref>` li
 issue bodies/comments. Cross-repository heads render `<pushOwner>:<branch>` for the adapter;
 provider/CLI failures on the adapter `pr create` call follow the normal failed follow-up `stopped` mapping.
 Without a request, report the PR-ready summary (branch, base, `Refs <issue ref>` line).
+
+After follow-up and PR handling (including when that handling ends `stopped`), and before
+rendering the report and outcome, restore the original branch when the workspace check returned
+`restoreOriginal` true and a non-null `originalBranch` and the worktree is clean: run
+`codeops_deliver_workspace.py restore --root . --branch <originalBranch>`. Never restore on a
+dirty tree or when `originalBranch` is null; report and status-comment `branch` fields still
+name the delivered `codeops/issue-N` branch, not the restored branch. An unexpected restore
+failure is reported in the run output without changing the pushed delivery or adding a new reason
+code.
 
 Render the report with the fixed sections: branch; commits; verification result; issue-close
 readiness (`awaiting merge` on a feature branch or ready only on the default branch with green

@@ -114,7 +114,7 @@ describe("ST-42 deliver skill workspace, planning, and layout", () => {
     assert.match(text, /foreign-author/)
     assert.match(text, /no-deliver-plan/)
     assert.match(text, /multiple-plans/)
-    assert.match(text, /restore --branch <originalBranch>/i)
+    assert.match(text, /restore --root \. --branch <originalBranch>/i)
     assert.match(text, /never restore on a dirty tree or when `originalBranch` is null/i)
   })
 
