@@ -1,8 +1,9 @@
 # opencode-codeops — Requirements Documents
 
-> Two feature sets share this flat requirements directory and its register: **Independent
-> Planning Coverage** (RD-01 … RD-05, below) and **CodeOps 4.0.0 — file-size judge and GitHub repo
-> integration and Discovery removal** (RD-06 … RD-12, [at the end](#codeops-400--file-size-judge-and-github-repo-integration)).
+> Three feature sets share this flat requirements directory and its register: **Independent
+> Planning Coverage** (RD-01 … RD-05, below), **CodeOps 4.0.0 — file-size judge and GitHub repo
+> integration and Discovery removal** (RD-06 … RD-12, [further down](#codeops-400--file-size-judge-and-github-repo-integration)),
+> and **deliver** (RD-13, [at the end](#deliver--take-a-tracker-issue-through-codeops)).
 
 ## Independent Planning Coverage
 
@@ -393,3 +394,82 @@ and the AGENTS.md managed blocks.
 Plan RD-06 first, then RD-07 → RD-11, and RD-12 independently, each with `make-plan` (full 2.x
 path), `preflight`, and `exec-plan`. The plans' `## Specialist Agents` tables list `agent-pipeline-reviewer` for phases that
 change agent templates, generated agents, the installer, or AGENTS.md managed blocks.
+
+---
+
+## deliver — take a tracker issue through CodeOps
+
+> **Status**: Review
+> **Gate**: ✅ Passed — AR-132 … AR-159 (27 resolved, AR-133 superseded by AR-144)
+> **Created**: 2026-12-21
+> **Source**: issue [#11](https://github.com/blendsdk/opencode-codeops/issues/11)
+> **Architecture**: one Markdown skill coordinating existing skills; one plugin command beside `/enhance`; one new adapter command (`pr create`)
+
+### Overview
+
+`deliver` takes one tracker issue from intake to a verified, pushed `codeops/issue-N` branch by
+chaining `make-plan --issues`, `preflight`, and `exec-plan` under auto-design and auto-commit. In the
+TUI it asks questions inline. On the command line (`opencode run --auto`, often inside the user's
+own loop over several issues) it parks its questions as one comment on the issue and stops; the
+next run reads the trusted answers and continues. Every run ends with a greppable outcome line.
+
+### Minimum-Sufficient Baseline
+
+**Original goal:** hand an issue to CodeOps and get a verified, pushed branch without manually
+chaining skills, from the TUI and from unattended command-line runs, with explicit safety stops.
+
+**Smallest viable design:** one coordinating skill; `/deliver` modeled on `/enhance`; the existing
+`issue get` / `issue comment` / `issue ref` adapter commands; the plan register as the answer store;
+the question tool's non-interactive cancellation as the mode signal.
+
+**Excluded support machinery:** a packaged CLI wrapper, parallel runs and worktrees, a state store,
+labels, client detection, an adapter option that withholds security-marked bodies.
+
+**Approved complexity:** AR-147 — the adapter `pr create` command (challenger converged; user
+approved).
+
+### Domain Glossary
+
+| Term | Definition |
+|------|-----------|
+| **Delivery** | One issue taken from intake to a verified, pushed `codeops/issue-N` branch. |
+| **Park** | Ending a non-interactive run by posting its open questions on the issue and pushing the work so far. |
+| **Questions comment** | The marker-stamped comment (`codeops:deliver-questions v1`) that lists parked questions `Q1` … `Qn`. |
+| **Trusted answer** | A reply newer than the questions comment whose `authorAssociation` is OWNER, MEMBER, or COLLABORATOR. |
+| **Outcome line** | The last output line `CODEOPS-DELIVER #N: <done\|parked\|stopped> — <reason>`. |
+| **Follow-up** | Text after the issue reference in the invoking prompt; the only source of authority beyond delivery. |
+
+### Document Index
+
+| # | Document | Description | Depends On |
+|---|----------|-------------|------------|
+| **AR** | [Ambiguity Register](00-ambiguity-register.md) | AR-132 … AR-159 and the coverage map | — |
+| **RD-13** | [deliver](RD-13-deliver.md) | Entry points, intake, workspace, planning, questions and parking, answers, rerun, finish, `/deliver`, follow-ups, `pr create`, docs | RD-07, RD-08, RD-09, RD-10, RD-11 |
+
+### Dependency Graph
+
+```
+RD-07 → RD-08 → RD-09 → RD-10, RD-11 (all delivered in 4.0.0)
+  └── RD-13 (deliver)
+```
+
+### Key Architecture Decisions
+
+| Decision | Choice | AR Ref |
+|----------|--------|--------|
+| Mode signal | The question tool's non-interactive cancellation; no client detection | AR #132, AR #139 |
+| Artifacts | Always `make-plan --issues gh:N`; never an RD | AR #144 |
+| Workspace | `codeops/issue-N` in the current checkout; base: PR target > integration > default | AR #134, AR #148 |
+| Answer trust | `authorAssociation`; questions read from the plan register | AR #145 |
+| Non-question pauses | Decisions park, failures stop | AR #143 |
+| Pull requests | Only on request, via adapter `pr create` | AR #138, AR #147 |
+
+### Specialist Check
+
+**None** — deliver coordinates generic CodeOps skills and the generic adapter; it touches no agent
+templates, generated agents, installers, or AGENTS.md managed blocks, so `agent-pipeline-reviewer`
+is not required.
+
+### How to Use These Documents
+
+Plan RD-13 with `make-plan`, preflight it in a separate session, then execute it with `exec-plan`.
