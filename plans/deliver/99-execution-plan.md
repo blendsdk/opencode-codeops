@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:00
-> **Progress**: 20/135 tasks (15%)
+> **Last Updated**: 2026-12-21 18:07
+> **Progress**: 24/135 tasks (18%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -165,7 +165,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 2: Deterministic Deliver Helpers and Plan Discovery
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `21d7d6a6858f2f2b0e33cb3d594a578ed888fd0f` (strict scope)
+> **Expected modification set** (strict scope): `scripts/codeops_deliver.py`, `scripts/codeops_deliver_workspace.py`, `scripts/codeops_plan.py`, `scripts/codeops_deliver_register.spec.test.mjs`, `scripts/codeops_deliver_questions.spec.test.mjs`, `scripts/codeops_deliver_park.spec.test.mjs`, `scripts/codeops_deliver_park_safety.spec.test.mjs`, `scripts/codeops_deliver_answers.spec.test.mjs`, `scripts/codeops_deliver_rederive.spec.test.mjs`, `scripts/codeops_deliver_digest.spec.test.mjs`, `scripts/codeops_deliver_classify.spec.test.mjs`, `scripts/codeops_deliver_report.spec.test.mjs`, `scripts/codeops_deliver_stage.spec.test.mjs`, `scripts/codeops_deliver_workspace.spec.test.mjs`, `scripts/codeops_deliver_workspace_restore.spec.test.mjs`, `scripts/codeops_plan_deliver.spec.test.mjs`, `scripts/codeops_deliver.impl.test.mjs`, `scripts/codeops_deliver_workspace.impl.test.mjs`, `scripts/codeops_plan_deliver.impl.test.mjs`, `codeops/file-size-decisions.md` (possible), `plans/deliver/99-execution-plan.md`, `plans/deliver/05-findings.md` (possible), `plans/00-roadmap.md`
 > **Reasoning**: xhigh — trusted answer selection, persisted v1 state, workspace classification, and rerun/preflight predicates are security- and recovery-sensitive.
 
 ### Step 2.1: Register Init
@@ -173,10 +174,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §Deliver Register and Comment Formats, §`register-init` · [07](07-testing-strategy.md) ST-19 · AR-21
 **Objective**: Establish deterministic deliver register creation and placement.
 
-- [ ] 2.1.1 [spec-author] Write `scripts/codeops_deliver_register.spec.test.mjs` (ST-19) — `scripts/codeops_deliver_register.spec.test.mjs`
-- [ ] 2.1.2 [red-phase] Run `scripts/codeops_deliver_register.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_register.spec.test.mjs`
-- [ ] 2.1.3 Implement `register-init` (placement after the shared register table and before resolution notes, idempotence, marker-conflict refusal, plan-folder path guards) — `scripts/codeops_deliver.py`
-- [ ] 2.1.4 Run `scripts/codeops_deliver_register.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_register.spec.test.mjs`
+- [x] 2.1.1 [spec-author] Write `scripts/codeops_deliver_register.spec.test.mjs` (ST-19) — `scripts/codeops_deliver_register.spec.test.mjs` ✅ (completed: 2026-12-21 18:04; register-init spec written)
+- [x] 2.1.2 [red-phase] Run `scripts/codeops_deliver_register.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_register.spec.test.mjs` ✅ (completed: 2026-12-21 18:04; red confirmed: helper missing)
+- [x] 2.1.3 Implement `register-init` (placement after the shared register table and before resolution notes, idempotence, marker-conflict refusal, plan-folder path guards) — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:07; register-init implemented)
+- [x] 2.1.4 Run `scripts/codeops_deliver_register.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_register.spec.test.mjs` ✅ (completed: 2026-12-21 18:07; register spec 6/6 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_register.spec.test.mjs`

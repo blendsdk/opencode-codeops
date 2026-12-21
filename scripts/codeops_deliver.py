@@ -1,0 +1,609 @@
+#!/usr/bin/env python3
+"""Deterministic deliver protocol helpers.
+
+The helper owns deliver register initialization, question parking, answer
+selection, plan digests, preflight state, question-mode classification,
+outcome/status rendering, and stage derivation. Every command prints one JSON
+object to standard output.
+
+Usage:
+  python3 codeops_deliver.py plan-digest --root . --plan-dir PLAN
+  python3 codeops_deliver.py preflight-state --root . --plan-dir PLAN
+  python3 codeops_deliver.py check-questions --visibility private|public|internal|unknown --questions FILE
+  python3 codeops_deliver.py register-init --root . --plan-dir PLAN --issue N --base BASE
+  python3 codeops_deliver.py park --root . --plan-dir PLAN --issue N --issue-file FILE \
+      --visibility private|public|internal|unknown --questions FILE
+  python3 codeops_deliver.py resolve-answers --root . --plan-dir PLAN --issue N \
+      --issue-file FILE --login LOGIN --visibility private|public|internal|unknown \
+      [--rederived FILE] [--paraphrases FILE]
+  python3 codeops_deliver.py classify-question --result-file FILE
+  python3 codeops_deliver.py report --issue N --outcome done|parked|stopped --reason-code CODE \
+      [--issue-ref M] [--branch BRANCH|none] [--commits SHA,...|none] \
+      [--verification pass|fail|"not run"]
+  python3 codeops_deliver.py stage --root . --plan-dir PLAN --open-questions N \
+      --current-head SHA --outcome-pushed true|false --worktree-clean true|false \
+      --evidence-committed true|false --roadmap-state done|pending|absent
+
+The script targets Python 3.8 and the standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from codeops_repo import scrub_text  # noqa: E402
+
+REASON_CATALOG: Dict[str, str] = {
+    "verified": "delivery verified and pushed",
+    "already-done": "already complete",
+    "follow-up-complete": "delivery complete; follow-up finished",
+    "questions-open": "questions parked on the issue",
+    "answers-waiting": "waiting for trusted answers",
+    "repo-disabled": "repository integration is off; run setup-repo first",
+    "provider-unavailable": "no supported hosting provider was detected",
+    "unsupported-host": "hosting provider is not supported",
+    "cli-unavailable": "the gh CLI is unavailable",
+    "rate-limited": "tracker rate limit reached",
+    "adapter-error": "tracker request failed",
+    "timeout-unknown": "tracker mutation timed out with unknown outcome",
+    "issue-missing": "issue not found",
+    "issue-closed": "issue is closed",
+    "issue-pull-request": "issue reference is a pull request",
+    "issue-security-marked": "issue is security-marked",
+    "issue-assigned-other": "issue is assigned to another account",
+    "account-unavailable": "running account identity is unavailable",
+    "blocked-by-open": "blocked by an open issue",
+    "relation-unreadable": "issue dependency relation is unreadable",
+    "comments-truncated": "issue comment read is truncated",
+    "base-unavailable": "base branch is missing or unreadable",
+    "branch-unavailable": "issue branch is missing or unreadable",
+    "branch-behind-remote": "branch is behind remote",
+    "branch-diverged": "branch diverged from remote",
+    "dirty-tree-other": "dirty tree from #M; rerun #M first",
+    "dirty-tree": "dirty tree; commit or stash first",
+    "no-deliver-plan": "no deliver plan for this issue",
+    "multiple-plans": "multiple deliver plans match this issue",
+    "invalid-register": "deliver register is malformed",
+    "invalid-state": "repository state is invalid for this run",
+    "invalid-input": "run input is invalid",
+    "comment-too-large": "rendered comment exceeds the size limit",
+    "foreign-author": "branch contains commits by another author",
+    "feature-required": "feature required in nested layout",
+    "preflight-blocked": "preflight is blocked",
+    "preflight-finding": "preflight needs a user ruling",
+    "preflight-iteration-bound": "preflight iteration limit reached",
+    "ci-red": "CI is red or paused after the automatic fix",
+    "ci-watch-active": "CI watch is still active",
+    "merge-conflict": "merge conflict",
+    "hook-failed": "commit hook failed",
+    "credentials-unavailable": "credentials are unavailable",
+    "permission-denied": "permission denied for a required action",
+    "follow-up-failed": "follow-up failed; delivery is pushed",
+    "security-question": "security question cannot be parked on this repository",
+    "user-cancelled": "user ended the interactive run",
+    "verify-unavailable": "verification command is unavailable",
+    "blocked-task": "plan has an unresolved blocked task",
+}
+
+ORIGINS = (
+    "scope",
+    "planning",
+    "file-split",
+    "complexity",
+    "preflight-finding",
+    "execution",
+    "security-finding",
+    "follow-up",
+)
+VISIBILITIES = ("private", "public", "internal", "unknown")
+MAX_COMMENT = 60000
+MAX_OPTIONS = 26
+MIN_OPTIONS = 2
+MAX_PARAPHRASE = 500
+REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
+DELIVER_HEADING_RE = re.compile(r"^##\s+Deliver questions\s*$")
+MARKER_RE = re.compile(r"^<!--\s*codeops:deliver-plan v1 issue=([1-9][0-9]*)\s*-->$")
+QUESTIONS_MARKER_RE = re.compile(
+    r"^<!--\s*codeops:deliver-questions v1 body=([0-9a-f]{16})\s*-->$"
+)
+QUESTIONS_MARKER_ANY_RE = re.compile(
+    r"<!--\s*codeops:deliver-questions v1 body=([0-9a-f]{16})\s*-->"
+)
+DELIVER_COLUMNS = ["Q", "AR", "Question", "Options", "Status", "Answer", "Comment"]
+DELIVER_HEADER_LINE = "| Q | AR | Question | Options | Status | Answer | Comment |"
+DELIVER_SEPARATOR_LINE = "|---|----|----------|---------|--------|--------|---------|"
+CONTROL_RUN_RE = re.compile(r"[\r\n\t\x00-\x1f\x7f-\x9f]+")
+OPTION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+class LocalError(Exception):
+    """A refused operation with a closed local code and exit status 1."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _print(payload: Dict[str, Any]) -> None:
+    print(json.dumps(payload, ensure_ascii=False))
+
+
+def _ok(payload: Dict[str, Any]) -> int:
+    _print({"ok": True, **payload})
+    return 0
+
+
+def _fail(error: LocalError) -> int:
+    _print({"ok": False, "code": error.code, "message": error.message})
+    return 1
+
+
+def _resolve_root(root_text: str) -> Path:
+    try:
+        root = Path(root_text).resolve(strict=True)
+    except (OSError, ValueError, RuntimeError):
+        raise LocalError("invalid-input", "the repository root could not be resolved")
+    if not root.is_dir():
+        raise LocalError("invalid-input", "the repository root is not a directory")
+    return root
+
+
+def _resolve_plan_dir(root: Path, plan_text: str) -> Path:
+    candidate = Path(plan_text)
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    try:
+        resolved = candidate.resolve(strict=False)
+    except (OSError, RuntimeError):
+        raise LocalError("invalid-input", "the plan directory could not be resolved")
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise LocalError("invalid-input", "the plan directory escapes the repository root")
+    return resolved
+
+
+def _register_path(root: Path, plan_dir: Path) -> Path:
+    path = plan_dir / "00-ambiguity-register.md"
+    try:
+        resolved = path.resolve(strict=False)
+    except (OSError, RuntimeError):
+        raise LocalError("invalid-input", "the register path could not be resolved")
+    try:
+        resolved.relative_to(plan_dir)
+    except ValueError:
+        raise LocalError("invalid-input", "the register path escapes the plan folder")
+    if path.is_symlink():
+        raise LocalError("invalid-input", "the register path must not be a symlink")
+    return path
+
+
+def _validate_ref(value: str, label: str) -> str:
+    if not isinstance(value, str) or not REF_RE.fullmatch(value or "") or ".." in (value or ""):
+        raise LocalError("invalid-input", f"{label} is not a valid reference")
+    return value
+
+
+def _scrub(text: str, root: Path) -> str:
+    scrubbed, _ = scrub_text(text, root)
+    collapsed = CONTROL_RUN_RE.sub(" ", scrubbed)
+    return collapsed
+
+
+def _escape_cell(text: str) -> str:
+    collapsed = CONTROL_RUN_RE.sub(" ", text)
+    return collapsed.replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _unescape_cell(text: str) -> str:
+    result: List[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text) and text[index + 1] in ("\\", "|"):
+            result.append(text[index + 1])
+            index += 2
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
+
+
+def _split_row(line: str) -> List[str]:
+    stripped = line.strip()
+    if not (stripped.startswith("|") and stripped.endswith("|")) or len(stripped) < 2:
+        raise LocalError("invalid-register", "malformed register table row")
+    cells: List[str] = []
+    current: List[str] = []
+    index = 1
+    end = len(stripped) - 1
+    while index < end:
+        char = stripped[index]
+        if char == "\\" and index + 1 < end:
+            current.append(char)
+            current.append(stripped[index + 1])
+            index += 2
+            continue
+        if char == "|":
+            cells.append(_unescape_cell("".join(current).strip()))
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    cells.append(_unescape_cell("".join(current).strip()))
+    return cells
+
+
+def _render_row(cells: List[str]) -> str:
+    return "| " + " | ".join(_escape_cell(cell) for cell in cells) + " |"
+
+
+def _strip_eol(line: str) -> str:
+    return line.rstrip("\r\n")
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    target = path.resolve()
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if target.exists():
+            os.chmod(temporary, target.stat().st_mode & 0o7777)
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
+def _find_shared_table(
+    lines: List[str],
+) -> Tuple[int, int, List[str], List[int]]:
+    """Return header index, last row index, header cells, and data-row indices."""
+    header_index = -1
+    header_cells: List[str] = []
+    for index, line in enumerate(lines):
+        stripped = _strip_eol(line).strip()
+        if not stripped.startswith("|"):
+            continue
+        try:
+            cells = _split_row(stripped)
+        except LocalError:
+            continue
+        if len(cells) == 6 and cells[0] == "#" and cells[1].lower() == "category":
+            header_index = index
+            header_cells = cells
+            break
+    if header_index < 0:
+        raise LocalError("invalid-register", "the shared register table was not found")
+    sep_index = header_index + 1
+    if sep_index >= len(lines):
+        raise LocalError("invalid-register", "the shared register separator is missing")
+    sep_cells = _split_row(_strip_eol(lines[sep_index]).strip())
+    if len(sep_cells) != 6 or any(set(cell) - set("-: ") for cell in sep_cells):
+        raise LocalError("invalid-register", "the shared register separator is malformed")
+    row_indices: List[int] = []
+    last = sep_index
+    for index in range(sep_index + 1, len(lines)):
+        stripped = _strip_eol(lines[index]).strip()
+        if not stripped.startswith("|"):
+            break
+        cells = _split_row(stripped)
+        if len(cells) != 6:
+            raise LocalError("invalid-register", "a shared register row is malformed")
+        if not re.fullmatch(r"[1-9][0-9]*", cells[0]):
+            raise LocalError("invalid-register", "a shared register row has an invalid number")
+        row_indices.append(index)
+        last = index
+    return header_index, last, header_cells, row_indices
+
+
+def _find_deliver_section(lines: List[str]) -> Optional[Tuple[int, int]]:
+    start = -1
+    for index, line in enumerate(lines):
+        if DELIVER_HEADING_RE.match(_strip_eol(line).strip()):
+            start = index
+            break
+    if start < 0:
+        return None
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if _strip_eol(lines[index]).startswith("## "):
+            end = index
+            break
+    return start, end
+
+
+def _parse_deliver_section(
+    lines: List[str],
+) -> Tuple[int, int, Dict[str, Any], List[Dict[str, Any]]]:
+    section = _find_deliver_section(lines)
+    if section is None:
+        raise LocalError("invalid-register", "the deliver questions section is missing")
+    start, end = section
+    body = [_strip_eol(line) for line in lines[start:end]]
+    marker_lines = []
+    for offset, line in enumerate(body):
+        match = MARKER_RE.match(line.strip())
+        if match:
+            marker_lines.append((start + offset, int(match.group(1))))
+    if len(marker_lines) != 1:
+        raise LocalError("invalid-register", "the deliver register marker is missing or repeated")
+    marker_index, issue = marker_lines[0]
+    base: Optional[str] = None
+    for offset, line in enumerate(body):
+        absolute = start + offset
+        if absolute <= marker_index:
+            continue
+        match = re.match(r"^Base:\s*(\S.*?)\s*$", line.strip())
+        if match:
+            base = match.group(1)
+            break
+        if line.strip().startswith("|"):
+            break
+    if base is None:
+        raise LocalError("invalid-register", "the deliver register Base line is missing")
+    if not REF_RE.fullmatch(base) or ".." in base:
+        raise LocalError("invalid-register", "the deliver register Base is invalid")
+    header_index = -1
+    for index in range(marker_index + 1, end):
+        if _strip_eol(lines[index]).strip() == DELIVER_HEADER_LINE:
+            header_index = index
+            break
+    if header_index < 0:
+        raise LocalError("invalid-register", "the deliver questions table header is missing")
+    if header_index + 1 >= end:
+        raise LocalError("invalid-register", "the deliver questions table separator is missing")
+    separator = _split_row(_strip_eol(lines[header_index + 1]).strip())
+    if len(separator) != 7 or any(set(cell) - set("-: ") for cell in separator):
+        raise LocalError("invalid-register", "the deliver questions table separator is malformed")
+    rows: List[Dict[str, Any]] = []
+    seen_q: set = set()
+    seen_ar: set = set()
+    row_index = header_index + 2
+    while row_index < end:
+        stripped = _strip_eol(lines[row_index]).strip()
+        if not stripped.startswith("|"):
+            break
+        cells = _split_row(stripped)
+        if len(cells) != 7:
+            raise LocalError("invalid-register", "a deliver questions row is malformed")
+        rows.append(_parse_deliver_row(cells, seen_q, seen_ar, row_index))
+        row_index += 1
+    return start, end, {"marker": f"<!-- codeops:deliver-plan v1 issue={issue} -->",
+                        "issue": issue, "base": base, "header_index": header_index,
+                        "rows_end": row_index}, rows
+
+
+def _parse_deliver_row(
+    cells: List[str], seen_q: set, seen_ar: set, line_index: int
+) -> Dict[str, Any]:
+    q_text, ar_text, question, options_text, status, answer, comment = cells
+    q_match = re.fullmatch(r"Q([1-9][0-9]*)", q_text.strip())
+    if not q_match:
+        raise LocalError("invalid-register", "a deliver row has an invalid Q identifier")
+    ar_match = re.fullmatch(r"AR-([1-9][0-9]*)", ar_text.strip())
+    if not ar_match:
+        raise LocalError("invalid-register", "a deliver row has an invalid AR identifier")
+    q_number = int(q_match.group(1))
+    ar_number = int(ar_match.group(1))
+    if q_number in seen_q or ar_number in seen_ar:
+        raise LocalError("invalid-register", "duplicate Q or AR identifier in deliver rows")
+    seen_q.add(q_number)
+    seen_ar.add(ar_number)
+    if not question.strip():
+        raise LocalError("invalid-register", "a deliver row has an empty question")
+    try:
+        options = json.loads(options_text)
+    except ValueError:
+        raise LocalError("invalid-register", "a deliver row has malformed options JSON")
+    if (
+        not isinstance(options, list)
+        or not MIN_OPTIONS <= len(options) <= MAX_OPTIONS
+        or any(not isinstance(option, str) or not option.strip() for option in options)
+    ):
+        raise LocalError("invalid-register", "a deliver row has invalid options")
+    if status not in ("open", "answered"):
+        raise LocalError("invalid-register", "a deliver row has an invalid status")
+    answer = answer.strip()
+    comment = comment.strip()
+    if status == "open":
+        if answer or comment:
+            raise LocalError("invalid-register", "an open deliver row must not have an answer")
+    else:
+        valid_letter = bool(re.fullmatch(r"[A-Z]", answer))
+        valid_other = answer.startswith("other: ") and bool(answer[len("other: "):].strip())
+        if not (valid_letter or valid_other) or not comment:
+            raise LocalError("invalid-register", "an answered deliver row is malformed")
+    return {
+        "q_number": q_number,
+        "ar_number": ar_number,
+        "q": f"Q{q_number}",
+        "ar": f"AR-{ar_number}",
+        "question": question,
+        "options": options,
+        "status": status,
+        "answer": answer,
+        "comment": comment,
+        "line_index": line_index,
+    }
+
+
+def _load_register_document(
+    root: Path, plan_dir: Path
+) -> Tuple[Path, str, List[str], Dict[str, Any]]:
+    path = _register_path(root, plan_dir)
+    if not path.is_file():
+        raise LocalError("invalid-register", "the deliver register does not exist")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise LocalError("invalid-register", "the register could not be read")
+    lines = text.splitlines(keepends=True)
+    markers = [
+        (index, int(match.group(1)))
+        for index, line in enumerate(lines)
+        for match in [MARKER_RE.match(_strip_eol(line).strip())]
+        if match
+    ]
+    if not markers:
+        raise LocalError("invalid-register", "the deliver register marker is missing")
+    if len(markers) > 1:
+        raise LocalError("invalid-register", "the deliver register marker is repeated")
+    start, end, section, rows = _parse_deliver_section(lines)
+    if not (start <= markers[0][0] < end):
+        raise LocalError("invalid-register", "the deliver register marker is outside its section")
+    return path, text, lines, {"section": section, "rows": rows, "issue": markers[0][1]}
+
+
+def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[str, Any]:
+    if issue <= 0:
+        raise LocalError("invalid-input", "issue must be a positive integer")
+    validated_base = _validate_ref(base, "base branch")
+    plan_dir = _resolve_plan_dir(root, plan_text)
+    register = _register_path(root, plan_dir)
+    marker = f"<!-- codeops:deliver-plan v1 issue={issue} -->"
+    try:
+        plan_relative = plan_dir.relative_to(root).as_posix()
+    except ValueError:
+        raise LocalError("invalid-input", "the plan directory escapes the repository root")
+    if plan_relative == ".":
+        plan_relative = ""
+    register_relative = (
+        f"{plan_relative}/00-ambiguity-register.md"
+        if plan_relative
+        else "00-ambiguity-register.md"
+    )
+    plan_name = plan_dir.name or "Plan"
+
+    if register.exists():
+        text = register.read_text(encoding="utf-8")
+        lines = text.splitlines(keepends=True)
+        markers = [
+            (index, match)
+            for index, line in enumerate(lines)
+            for match in [MARKER_RE.match(_strip_eol(line).strip())]
+            if match
+        ]
+        section = _find_deliver_section(lines)
+        if section is None:
+            if markers:
+                raise LocalError(
+                    "invalid-register", "the deliver marker exists outside a deliver section"
+                )
+            header_index, last_index, _, _ = _find_shared_table(lines)
+            block = [
+                "## Deliver questions\n",
+                "\n",
+                f"{marker}\n",
+                f"Base: {validated_base}\n",
+                "\n",
+                f"{DELIVER_HEADER_LINE}\n",
+                f"{DELIVER_SEPARATOR_LINE}\n",
+            ]
+            insertion = last_index + 1
+            prefix = lines[:insertion]
+            suffix = lines[insertion:]
+            if prefix and not prefix[-1].endswith("\n"):
+                prefix[-1] = prefix[-1] + "\n"
+            new_lines = prefix + block
+            if suffix and _strip_eol(suffix[0]).strip() != "":
+                new_lines.append("\n")
+            new_lines.extend(suffix)
+            updated = "".join(new_lines)
+            _atomic_write(register, updated)
+            return {
+                "planDir": plan_relative,
+                "register": register_relative,
+                "base": validated_base,
+                "marker": marker,
+            }
+        if len(markers) != 1:
+            raise LocalError("invalid-register", "the deliver register marker is missing or repeated")
+        start, end, parsed, _ = _parse_deliver_section(lines)
+        marker_index = markers[0][0]
+        if not (start <= marker_index < end):
+            raise LocalError("invalid-register", "the deliver register marker is outside its section")
+        if parsed["issue"] != issue:
+            raise LocalError(
+                "invalid-register", "the deliver register belongs to another issue"
+            )
+        if parsed["base"] != validated_base:
+            raise LocalError(
+                "invalid-register", "the deliver register already records a different base"
+            )
+        return {
+            "planDir": plan_relative,
+            "register": register_relative,
+            "base": parsed["base"],
+            "marker": marker,
+        }
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    content = "\n".join(
+        [
+            f"# Ambiguity Register: {plan_name}",
+            "",
+            "> **Status**: ❌ GATE BLOCKED — 0 items unresolved",
+            f"> **Last Updated**: {now}",
+            "",
+            "| # | Category | Ambiguity / Gap | Options Presented | User Decision | Status |",
+            "|---|----------|-----------------|-------------------|---------------|--------|",
+            "",
+            "## Deliver questions",
+            "",
+            marker,
+            f"Base: {validated_base}",
+            "",
+            DELIVER_HEADER_LINE,
+            DELIVER_SEPARATOR_LINE,
+            "",
+        ]
+    )
+    _atomic_write(register, content)
+    return {
+        "planDir": plan_relative,
+        "register": register_relative,
+        "base": validated_base,
+        "marker": marker,
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    register = commands.add_parser("register-init", help="create or ready a deliver register")
+    register.add_argument("--root", required=True)
+    register.add_argument("--plan-dir", required=True)
+    register.add_argument("--issue", required=True, type=int)
+    register.add_argument("--base", required=True)
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = _build_parser().parse_args(argv)
+    try:
+        if args.command == "register-init":
+            root = _resolve_root(args.root)
+            return _ok(_register_init(root, args.plan_dir, args.issue, args.base))
+        raise LocalError("invalid-input", "unknown command")
+    except LocalError as error:
+        return _fail(error)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
