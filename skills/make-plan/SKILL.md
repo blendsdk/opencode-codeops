@@ -204,6 +204,58 @@ issue-only plan.
   every member.
 - Phase 5 links the `T-NN` row by the plan link, not by `Implements`.
 
+## Deliver invocation inputs (make-plan invoked by deliver)
+
+When deliver invokes make-plan it passes optional inputs that extend `--issues`. The paths are
+validated before reading: resolve against the repository root, reject absolute paths, `..`
+components, and symlink escapes, require `--rd` under the layout's requirements root,
+`--plan-dir` under the layout's plans root, and `--scope-baseline` under the validated repository
+scratch root `codeops/tmp/<runtime-id>/` (deliver converts the `$CODEOPS_TMPDIR` path to its
+repo-relative form); test traversal, absolute `$CODEOPS_TMPDIR` rejection, and symlink negative
+cases.
+
+- `--rd <path>` — a validated repo-relative RD path. When combined with `--issues`, read it as
+  source context without the RD-selection question: keep `Implements` as the member issue(s) and
+  never create an RD. A linked-RD path is used only when its header `Source` is exactly `gh:N` or
+  the issue URL matching the issue repository. When deliver invokes make-plan without `--rd`,
+  make-plan skips the optional RD-selection question for that invocation; normal invocations keep
+  today's RD question.
+- `--plan-dir <path>` — a validated layout-aware repo-relative plan directory. Deliver passes the
+  resolved `plans/issue-N/` or nested feature path; make-plan names/creates or reuses that folder,
+  including a marker-only register folder, and resumes the existing plan/register with recorded
+  answers.
+- `--scope-baseline <path>` — a validated JSON object
+  `{issueRef, source, scope, acceptance, authorAssociation, external, bodyHash}` written by deliver
+  under `$CODEOPS_TMPDIR` and passed as its repository-relative path. Make-plan re-reads the issue
+  through `codeops_repo.py issue get N --full` and accepts the baseline only when the live author
+  association is OWNER/MEMBER/COLLABORATOR, `source` matches the issue repository/ref, the body hash
+  matches the current issue body, and scope/acceptance are non-empty bounded/scrubbed values;
+  `issueRef` must equal the `--issues` member ref. When accepted, make-plan records the paraphrased
+  scope/acceptance baseline and its citation as the confirmed Phase 1.3 baseline and does not ask
+  the confirmation question; it never copies the issue body. A supplied baseline that is malformed,
+  untrusted, mismatched, or stale is rejected as `invalid-input`; only when no baseline is supplied
+  does normal Phase 1.3 asks/park behavior remain.
+
+**Invoked by deliver — pause routing.** Decision questions go through the question tool and a
+non-interactive cancellation returns pending question records to deliver for parking. Under active
+auto-design, detected verify commands are used without asking (none detectable asks through the
+question tool and a non-interactive result stops with `verify-unavailable`). A missing roadmap
+creation ask is **not** skipped by deliver and follows normal question-tool routing; resume on an
+existing plan/register with recorded answers; plan folder `issue-N` when new; fork-qualified
+`Implements` matching handled by the parser (`gh:N` or `gh:<issueRepository>#N`). Normal-mode chat
+question-round wording is preserved and the new pause routing is scoped to the deliver invocation
+context. Link the shared auto-design (`_shared/auto-design.md`) and layout
+(`_shared/layout-convention.md`) docs; do not duplicate gate rules.
+
+**Post-plan roadmap ask and apply.** When a deliver run creates a plan and the roadmap is missing,
+emit the canonical shared pending decision
+`{kind: "decision", key: "make-plan/roadmap", child: "make-plan", question: "Create a roadmap for this plan?", options: ["Create the roadmap", "Do not create a roadmap"], ...}`
+through the question tool; a non-interactive cancellation returns it to deliver for parking. On
+resume of the complete plan with recorded answers, match the resolved register row by canonical
+question text plus ordered options, apply the recorded choice through the roadmap skill (create the
+roadmap or record the no-roadmap choice), and return without re-planning or re-asking; unmatched/open
+records stay questions.
+
 ---
 
 ## Phase 1 — Information Gathering (MANDATORY)

@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:43
-> **Progress**: 91/135 tasks (67%)
+> **Progress**: 95/135 tasks (70%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -501,10 +501,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`skills/make-plan/SKILL.md` · ST-49
 **Objective**: Add validated `--rd`/`--plan-dir`/`--scope-baseline`, path containment, unlinked-RD/roadmap routing, and pause/return contract.
 
-- [ ] 4.2.1 [spec-author] Write `scripts/deliver-make-plan-content.spec.test.mjs` (ST-49) — `scripts/deliver-make-plan-content.spec.test.mjs`
-- [ ] 4.2.2 [red-phase] Run `scripts/deliver-make-plan-content.spec.test.mjs` and record the expected red result — `scripts/deliver-make-plan-content.spec.test.mjs`
-- [ ] 4.2.3 Update `skills/make-plan/SKILL.md` with the validated inputs, live baseline verification, issue-N folder/resume, verify auto-confirm, normal roadmap-question routing, pause/return routing, fork-ref note, and preserved normal-mode wording — `skills/make-plan/SKILL.md`
-- [ ] 4.2.4 Run `scripts/deliver-make-plan-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-make-plan-content.spec.test.mjs`
+- [x] 4.2.1 [spec-author] Write `scripts/deliver-make-plan-content.spec.test.mjs` (ST-49) — `scripts/deliver-make-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; make-plan content spec written)
+- [x] 4.2.2 [red-phase] Run `scripts/deliver-make-plan-content.spec.test.mjs` and record the expected red result — `scripts/deliver-make-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; red confirmed: deliver wiring absent)
+- [x] 4.2.3 Update `skills/make-plan/SKILL.md` with the validated inputs, live baseline verification, issue-N folder/resume, verify auto-confirm, normal roadmap-question routing, pause/return routing, fork-ref note, and preserved normal-mode wording — `skills/make-plan/SKILL.md` ✅ (completed: 2026-12-21 18:43; make-plan deliver inputs/routing/roadmap wiring edited)
+- [x] 4.2.4 Run `scripts/deliver-make-plan-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-make-plan-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; make-plan content spec 5/5 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-make-plan-content.spec.test.mjs`
