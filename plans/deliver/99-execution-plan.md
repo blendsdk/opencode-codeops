@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:16
-> **Progress**: 60/135 tasks (44%)
+> **Last Updated**: 2026-12-21 18:17
+> **Progress**: 64/135 tasks (47%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -334,10 +334,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`codeops_deliver_workspace.py` CLI · ST-28…32 · AR-13, AR-14, AR-15, AR-23
 **Objective**: Classify explicit target refs and worktree state without mutating anything.
 
-- [ ] 2.11.1 [spec-author] Write `scripts/codeops_deliver_workspace.spec.test.mjs` (ST-28…32, including the post-execution `commits` subcommand) — `scripts/codeops_deliver_workspace.spec.test.mjs`
-- [ ] 2.11.2 [red-phase] Run `scripts/codeops_deliver_workspace.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_workspace.spec.test.mjs`
-- [ ] 2.11.3 Create `scripts/codeops_deliver_workspace.py` `check` and `commits`: target-ref/private-ref resolution, create/checkout-local/checkout-remote/reuse/stop actions, baseMoved, dirty fields/original branch/detached, author range, conditional remote args, oldest-first merge-base..ref commits range, exit semantics — `scripts/codeops_deliver_workspace.py`
-- [ ] 2.11.4 Run `scripts/codeops_deliver_workspace.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_workspace.spec.test.mjs`
+- [x] 2.11.1 [spec-author] Write `scripts/codeops_deliver_workspace.spec.test.mjs` (ST-28…32, including the post-execution `commits` subcommand) — `scripts/codeops_deliver_workspace.spec.test.mjs` ✅ (completed: 2026-12-21 18:17; workspace spec written)
+- [x] 2.11.2 [red-phase] Run `scripts/codeops_deliver_workspace.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_workspace.spec.test.mjs` ✅ (completed: 2026-12-21 18:17; red confirmed: workspace helper absent)
+- [x] 2.11.3 Create `scripts/codeops_deliver_workspace.py` `check` and `commits`: target-ref/private-ref resolution, create/checkout-local/checkout-remote/reuse/stop actions, baseMoved, dirty fields/original branch/detached, author range, conditional remote args, oldest-first merge-base..ref commits range, exit semantics — `scripts/codeops_deliver_workspace.py` ✅ (completed: 2026-12-21 18:17; workspace check/commits implemented)
+- [x] 2.11.4 Run `scripts/codeops_deliver_workspace.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_workspace.spec.test.mjs` ✅ (completed: 2026-12-21 18:17; workspace spec 6/6 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_workspace.spec.test.mjs`
