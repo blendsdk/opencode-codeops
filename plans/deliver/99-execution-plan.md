@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:18
-> **Progress**: 68/135 tasks (50%)
+> **Progress**: 72/135 tasks (53%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -366,10 +366,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`codeops_plan.py` Extension · ST-34…36 · AR-20
 **Objective**: Discover deliver plans by marker or Implements (including at a Git ref) without adding a parser mutation state.
 
-- [ ] 2.13.1 [spec-author] Write `scripts/codeops_plan_deliver.spec.test.mjs` (ST-34…36) — `scripts/codeops_plan_deliver.spec.test.mjs`
-- [ ] 2.13.2 [red-phase] Run `scripts/codeops_plan_deliver.spec.test.mjs` and record the expected red result — `scripts/codeops_plan_deliver.spec.test.mjs`
-- [ ] 2.13.3 Add `deliver-plan` discovery (flat/nested, marker/base/open count, Implements fork-qualified refs, completeness/gate, `--ref` tree reads, deterministic order); keep existing mark states unchanged — `scripts/codeops_plan.py`
-- [ ] 2.13.4 Run `scripts/codeops_plan_deliver.spec.test.mjs` green and complete the slice verification — `scripts/codeops_plan_deliver.spec.test.mjs`
+- [x] 2.13.1 [spec-author] Write `scripts/codeops_plan_deliver.spec.test.mjs` (ST-34…36) — `scripts/codeops_plan_deliver.spec.test.mjs` ✅ (completed: 2026-12-21 18:18; plan discovery spec written)
+- [x] 2.13.2 [red-phase] Run `scripts/codeops_plan_deliver.spec.test.mjs` and record the expected red result — `scripts/codeops_plan_deliver.spec.test.mjs` ✅ (completed: 2026-12-21 18:18; red confirmed: deliver-plan absent)
+- [x] 2.13.3 Add `deliver-plan` discovery (flat/nested, marker/base/open count, Implements fork-qualified refs, completeness/gate, `--ref` tree reads, deterministic order); keep existing mark states unchanged — `scripts/codeops_plan.py` ✅ (completed: 2026-12-21 18:18; deliver-plan discovery implemented)
+- [x] 2.13.4 Run `scripts/codeops_plan_deliver.spec.test.mjs` green and complete the slice verification — `scripts/codeops_plan_deliver.spec.test.mjs` ✅ (completed: 2026-12-21 18:18; plan discovery spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_plan_deliver.spec.test.mjs`

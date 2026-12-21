@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -602,6 +603,270 @@ def rd_delivery(statuses: tuple[PlanStatus, ...]) -> dict[str, str]:
     return result
 
 
+
+DELIVER_MARKER_LINE_RE = re.compile(r"^<!--\s*codeops:deliver-plan v1 issue=([1-9][0-9]*)\s*-->$")
+
+
+def _split_plan_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if not (stripped.startswith("|") and stripped.endswith("|")):
+        return []
+    cells: list[str] = []
+    current: list[str] = []
+    index = 1
+    end = len(stripped) - 1
+    while index < end:
+        char = stripped[index]
+        if char == "\\" and index + 1 < end:
+            current.append(char)
+            current.append(stripped[index + 1])
+            index += 2
+            continue
+        if char == "|":
+            cells.append("".join(current).strip())
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    cells.append("".join(current).strip())
+    return cells
+
+
+def _deliver_marker_info(register_text: str, issue: int) -> tuple[bool, str | None, int]:
+    lines = register_text.splitlines()
+    marker_index = -1
+    for index, line in enumerate(lines):
+        match = DELIVER_MARKER_LINE_RE.match(line.strip())
+        if match and int(match.group(1)) == issue:
+            marker_index = index
+            break
+    if marker_index < 0:
+        return False, None, 0
+    base: str | None = None
+    for line in lines[marker_index + 1 :]:
+        match = re.match(r"^Base:\s*(\S.*?)\s*$", line.strip())
+        if match:
+            base = match.group(1)
+            break
+        if line.strip().startswith("|"):
+            break
+    open_count = 0
+    header_index = -1
+    for index in range(marker_index + 1, len(lines)):
+        cells = _split_plan_row(lines[index])
+        if len(cells) >= 7 and cells[0] == "Q" and cells[1] == "AR":
+            header_index = index
+            break
+    if header_index >= 0:
+        for line in lines[header_index + 1 :]:
+            cells = _split_plan_row(line)
+            if len(cells) != 7:
+                if line.strip().startswith("|"):
+                    continue
+                break
+            if set(cells[0]) <= set("-: "):
+                continue
+            if cells[4].strip() == "open":
+                open_count += 1
+    return True, base, open_count
+
+
+def _implements_matches(index_text: str, issue: int, repository: str | None) -> bool:
+    for target in parse_implements(index_text):
+        if target == f"gh:{issue}":
+            return True
+        if target.startswith("gh:") and "#" in target:
+            repo_part, number = target[3:].rsplit("#", 1)
+            if (
+                number == str(issue)
+                and repository is not None
+                and repo_part.casefold() == repository.casefold()
+            ):
+                return True
+    return False
+
+
+def _git_plan_output(root: Path, args: list[str]) -> tuple[int, str, str]:
+    try:
+        completed = subprocess.run(
+            ["git", *args],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 1, "", "git failed"
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+def _deliver_plan_error(message: str) -> int:
+    print(json.dumps({"ok": False, "code": "invalid-input", "message": message}))
+    return 1
+
+
+def deliver_plan_main(argv: list[str]) -> int:
+    """Discover deliver plans for one issue from the worktree or a Git ref."""
+    parser = argparse.ArgumentParser(
+        prog="codeops_plan.py deliver-plan",
+        description="Discover deliver plans by marker or Implements.",
+    )
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--issue", type=int, required=True)
+    parser.add_argument("--repository")
+    parser.add_argument("--ref")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if args.issue <= 0:
+        return _deliver_plan_error("issue must be a positive integer")
+    if args.repository is not None:
+        if (
+            not isinstance(args.repository, str)
+            or not re.fullmatch(r"[^/\s]+/[^/\s]+", args.repository)
+        ):
+            return _deliver_plan_error("repository must be OWNER/REPO")
+    root = args.root.resolve()
+    if not root.is_dir():
+        return _deliver_plan_error("the repository root is not a directory")
+
+    if args.ref is not None:
+        code, output, _ = _git_plan_output(root, ["rev-parse", "--verify", "--quiet", f"{args.ref}^{{commit}}"])
+        if code != 0 or not output.strip():
+            return _deliver_plan_error("the ref could not be resolved")
+        commit = output.strip()
+        code, output, _ = _git_plan_output(root, ["ls-tree", "-r", "--name-only", commit])
+        if code != 0:
+            return _deliver_plan_error("the ref tree could not be read")
+        tree_files = {line.strip() for line in output.splitlines() if line.strip()}
+        plan_dirs_set: set[str] = set()
+        for path in tree_files:
+            parts = path.split("/")
+            if parts[0] == "plans" and len(parts) >= 3 and parts[1] != "_archive":
+                plan_dirs_set.add(f"plans/{parts[1]}")
+            if (
+                len(parts) >= 6
+                and parts[0] == "codeops"
+                and parts[1] == "features"
+                and parts[2] != "_archive"
+                and parts[3] == "plans"
+                and parts[4] != "_archive"
+            ):
+                plan_dirs_set.add(f"codeops/features/{parts[2]}/plans/{parts[4]}")
+        plan_dirs = sorted(plan_dirs_set)
+        cache: dict[str, str | None] = {}
+
+        def read_file(plan_rel: str, name: str) -> str | None:
+            full = f"{plan_rel}/{name}"
+            if full not in tree_files:
+                return None
+            if full in cache:
+                return cache[full]
+            code, text, _ = _git_plan_output(root, ["show", f"{commit}:{full}"])
+            value = text if code == 0 else None
+            cache[full] = value
+            return value
+
+        def plan_files(plan_rel: str) -> set[str]:
+            prefix = plan_rel + "/"
+            return {
+                path[len(prefix) :]
+                for path in tree_files
+                if path.startswith(prefix) and "/" not in path[len(prefix) :]
+            }
+    else:
+        plan_dirs_set = set()
+        for pattern in ("plans/*", "codeops/features/*/plans/*"):
+            for path in root.glob(pattern):
+                if not path.is_dir() or path.name == "_archive":
+                    continue
+                try:
+                    rel = path.resolve().relative_to(root).as_posix()
+                except ValueError:
+                    continue
+                if "_archive" in rel.split("/"):
+                    continue
+                plan_dirs_set.add(rel)
+        plan_dirs = sorted(plan_dirs_set)
+
+        def read_file(plan_rel: str, name: str) -> str | None:
+            path = root / plan_rel / name
+            if not path.is_file() or path.is_symlink():
+                return None
+            try:
+                return path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                return None
+
+        def plan_files(plan_rel: str) -> set[str]:
+            directory = root / plan_rel
+            if not directory.is_dir():
+                return set()
+            return {
+                path.name
+                for path in directory.iterdir()
+                if path.is_file() and not path.is_symlink()
+            }
+
+    matches: list[dict[str, object]] = []
+    for plan_rel in plan_dirs:
+        register_text = read_file(plan_rel, "00-ambiguity-register.md")
+        index_text = read_file(plan_rel, "00-index.md")
+        marker = False
+        base: str | None = None
+        open_questions = 0
+        if register_text is not None:
+            marker, base, open_questions = _deliver_marker_info(register_text, args.issue)
+        implements = bool(index_text and _implements_matches(index_text, args.issue, args.repository))
+        if not marker and not implements:
+            continue
+        files = plan_files(plan_rel)
+        gate_passed = bool(register_text and "✅ GATE PASSED" in register_text)
+        missing: list[str] = []
+        if "00-ambiguity-register.md" not in files:
+            missing.append("00-ambiguity-register.md")
+        for required in (
+            "00-index.md",
+            "01-requirements.md",
+            "02-current-state.md",
+            "07-testing-strategy.md",
+            "99-execution-plan.md",
+        ):
+            if required not in files:
+                missing.append(required)
+        if not any(name.startswith("03-") and name.endswith(".md") for name in files):
+            missing.append("03-*.md")
+        complete = not missing and gate_passed
+        matches.append(
+            {
+                "plan": plan_rel,
+                "marker": marker,
+                "implements": implements,
+                "gatePassed": gate_passed,
+                "complete": complete,
+                "missing": missing,
+                "base": base,
+                "openQuestions": open_questions,
+            }
+        )
+    payload = {"issue": args.issue, "count": len(matches), "matches": matches}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        for match in matches:
+            print(
+                f"{match['plan']}: marker={match['marker']} implements={match['implements']} "
+                f"complete={match['complete']} open={match['openQuestions']}"
+            )
+        print(f"{len(matches)} plan(s) match issue #{args.issue}")
+    return 0
+
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser for read-only plan inspection."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -624,6 +889,8 @@ def main(argv: list[str] | None = None) -> int:
         return mark_main(argv[1:])
     if argv[:1] == ["closes"]:
         return closes_main(argv[1:])
+    if argv[:1] == ["deliver-plan"]:
+        return deliver_plan_main(argv[1:])
     args = build_parser().parse_args(argv)
     root = args.root.resolve()
     plan_dirs = (args.plan if args.plan.is_absolute() else root / args.plan,) if args.plan else discover_plans(root)
