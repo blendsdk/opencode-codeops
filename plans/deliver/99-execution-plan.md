@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:08
-> **Progress**: 28/135 tasks (21%)
+> **Last Updated**: 2026-12-21 18:09
+> **Progress**: 32/135 tasks (24%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -206,10 +206,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`park`, §Comment and answer grammars · ST-20 · AR-17, AR-21
 **Objective**: Implement park's row allocation, shared-row writes, body hash, marker/revision line, and comment return shape.
 
-- [ ] 2.3.1 [spec-author] Write `scripts/codeops_deliver_park.spec.test.mjs` (ST-20) — `scripts/codeops_deliver_park.spec.test.mjs`
-- [ ] 2.3.2 [red-phase] Run `scripts/codeops_deliver_park.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_park.spec.test.mjs`
-- [ ] 2.3.3 Implement `park` core: Q/AR allocation, existing-row preservation, dual register-table writes, 16-hex body hash, marker-stamped questions comment with deterministic revision line, and return shape — `scripts/codeops_deliver.py`
-- [ ] 2.3.4 Run `scripts/codeops_deliver_park.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_park.spec.test.mjs`
+- [x] 2.3.1 [spec-author] Write `scripts/codeops_deliver_park.spec.test.mjs` (ST-20) — `scripts/codeops_deliver_park.spec.test.mjs` ✅ (completed: 2026-12-21 18:08; park core spec written)
+- [x] 2.3.2 [red-phase] Run `scripts/codeops_deliver_park.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_park.spec.test.mjs` ✅ (completed: 2026-12-21 18:08; red confirmed: park absent)
+- [x] 2.3.3 Implement `park` core: Q/AR allocation, existing-row preservation, dual register-table writes, 16-hex body hash, marker-stamped questions comment with deterministic revision line, and return shape — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:09; park core implemented)
+- [x] 2.3.4 Run `scripts/codeops_deliver_park.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_park.spec.test.mjs` ✅ (completed: 2026-12-21 18:09; park spec 3/3 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_park.spec.test.mjs`

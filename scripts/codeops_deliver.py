@@ -465,10 +465,16 @@ def _load_register_document(
         raise LocalError("invalid-register", "the deliver register marker is missing")
     if len(markers) > 1:
         raise LocalError("invalid-register", "the deliver register marker is repeated")
-    start, end, section, rows = _parse_deliver_section(lines)
+    start, end, parsed, rows = _parse_deliver_section(lines)
     if not (start <= markers[0][0] < end):
         raise LocalError("invalid-register", "the deliver register marker is outside its section")
-    return path, text, lines, {"section": section, "rows": rows, "issue": markers[0][1]}
+    return path, text, lines, {
+        "section_start": start,
+        "section_end": end,
+        "parsed": parsed,
+        "rows": rows,
+        "issue": markers[0][1],
+    }
 
 
 def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[str, Any]:
@@ -680,6 +686,228 @@ def _check_questions(visibility: str, questions_path: str) -> Dict[str, Any]:
     return {"security": security}
 
 
+
+def _hash_body(body: str) -> str:
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+
+
+def _parse_issue_file(path_text: str, expected_issue: int) -> Dict[str, Any]:
+    data = _load_json_file(path_text, "issue file")
+    if not isinstance(data, dict):
+        raise LocalError("invalid-input", "issue file must contain a JSON object")
+    result = data.get("result") if "result" in data and "issue" not in data else data
+    if not isinstance(result, dict):
+        raise LocalError("invalid-input", "issue file result must be an object")
+    issue = result.get("issue")
+    if not isinstance(issue, dict):
+        raise LocalError("invalid-input", "issue file is missing the issue object")
+    number = issue.get("number")
+    if isinstance(number, bool) or not isinstance(number, int) or number != expected_issue:
+        raise LocalError("invalid-input", "issue file number does not match the requested issue")
+    body = issue.get("body")
+    if not isinstance(body, str):
+        raise LocalError("invalid-input", "issue file body must be a string")
+    comments = result.get("comments")
+    if not isinstance(comments, list):
+        raise LocalError("invalid-input", "issue file comments must be a list")
+    truncated = result.get("truncated")
+    if not isinstance(truncated, bool):
+        raise LocalError("invalid-input", "issue file truncated must be a boolean")
+    normalized: List[Dict[str, Any]] = []
+    for index, comment in enumerate(comments):
+        if not isinstance(comment, dict):
+            raise LocalError("invalid-input", f"comment {index} must be an object")
+        comment_id = comment.get("id")
+        author = comment.get("author")
+        association = comment.get("authorAssociation")
+        comment_body = comment.get("body")
+        created = comment.get("createdAt")
+        url = comment.get("url")
+        if (
+            isinstance(comment_id, bool)
+            or not isinstance(comment_id, int)
+            or not isinstance(author, str)
+            or not isinstance(association, str)
+            or not isinstance(comment_body, str)
+            or not isinstance(created, str)
+            or not isinstance(url, str)
+        ):
+            raise LocalError("invalid-input", f"comment {index} is malformed")
+        normalized.append(
+            {
+                "id": comment_id,
+                "author": author,
+                "authorAssociation": association,
+                "body": comment_body,
+                "createdAt": created,
+                "url": url,
+            }
+        )
+    return {
+        "body": body,
+        "comments": normalized,
+        "truncated": truncated,
+        "hash": _hash_body(body),
+    }
+
+
+def _parse_shared_rows(
+    lines: List[str],
+) -> Tuple[int, int, List[str], List[Dict[str, Any]]]:
+    header_index, last, header_cells, row_indices = _find_shared_table(lines)
+    if header_cells[4] not in ("Decision", "User Decision"):
+        raise LocalError("invalid-register", "the shared register decision column is malformed")
+    rows: List[Dict[str, Any]] = []
+    seen: set = set()
+    for index in row_indices:
+        cells = _split_row(_strip_eol(lines[index]).strip())
+        if not re.fullmatch(r"[1-9][0-9]*", cells[0]):
+            raise LocalError("invalid-register", "a shared register row has an invalid number")
+        number = int(cells[0])
+        if number in seen:
+            raise LocalError("invalid-register", "duplicate shared register row number")
+        seen.add(number)
+        rows.append({"number": number, "cells": cells, "line_index": index})
+    return header_index, last, header_cells, rows
+
+
+def _validate_lockstep(
+    deliver_rows: List[Dict[str, Any]], shared_rows: List[Dict[str, Any]]
+) -> None:
+    shared_numbers = {row["number"] for row in shared_rows}
+    deliver_numbers = {row["ar_number"] for row in deliver_rows}
+    for row in deliver_rows:
+        if row["ar_number"] not in shared_numbers:
+            raise LocalError("invalid-register", "a deliver row has no matching shared register row")
+    for row in shared_rows:
+        if row["cells"][1].strip() == "Deliver question" and row["number"] not in deliver_numbers:
+            raise LocalError("invalid-register", "a shared deliver row has no matching deliver row")
+
+
+def _insert_lines(lines: List[str], index: int, additions: List[str]) -> List[str]:
+    if not additions:
+        return lines
+    prefix = list(lines[:index])
+    suffix = list(lines[index:])
+    if prefix and not prefix[-1].endswith("\n"):
+        prefix[-1] = prefix[-1] + "\n"
+    normalized = [line if line.endswith("\n") else line + "\n" for line in additions]
+    return prefix + normalized + suffix
+
+
+def _option_lines(question: str, options: List[str], q_label: str) -> List[str]:
+    lines = [f"{q_label}: {question}"]
+    for index, option in enumerate(options):
+        lines.append(f"{OPTION_LETTERS[index]}) {option}")
+    lines.append(f"Reply with `{q_label}: <letter>` or `{q_label}: other: <text>`.")
+    return lines
+
+
+def _render_questions_comment(
+    rows: List[Dict[str, Any]],
+    body_hash: str,
+    open_qs: List[str],
+    repark_trigger: Optional[str] = None,
+) -> str:
+    open_set = set(open_qs)
+    lines = [f"<!-- codeops:deliver-questions v1 body={body_hash} -->"]
+    if repark_trigger:
+        lines.append(f"Repark-for: {repark_trigger}")
+    for row in sorted(rows, key=lambda item: item["q_number"]):
+        if row["q"] not in open_set:
+            continue
+        lines.append("")
+        lines.extend(_option_lines(row["question"], row["options"], row["q"]))
+    return "\n".join(lines)
+
+
+def _row_view(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "q": row["q"],
+        "ar": row["ar"],
+        "question": row["question"],
+        "options": list(row["options"]),
+        "status": row["status"],
+        "answer": row["answer"],
+        "comment": row["comment"],
+    }
+
+
+def _park(
+    root: Path,
+    plan_text: str,
+    issue: int,
+    issue_path: str,
+    visibility: str,
+    questions_path: str,
+) -> Dict[str, Any]:
+    if issue <= 0:
+        raise LocalError("invalid-input", "issue must be a positive integer")
+    records = _validate_questions(_load_json_file(questions_path, "questions file"))
+    _refuse_security(records, visibility)
+    issue_data = _parse_issue_file(issue_path, issue)
+    register, _, lines, document = _load_register_document(root, _resolve_plan_dir(root, plan_text))
+    if document["issue"] != issue:
+        raise LocalError("invalid-register", "the deliver register belongs to another issue")
+    shared_header, shared_last, _, shared_rows = _parse_shared_rows(lines)
+    rows: List[Dict[str, Any]] = list(document["rows"])
+    _validate_lockstep(rows, shared_rows)
+    next_q = max((row["q_number"] for row in rows), default=0) + 1
+    next_ar = max(
+        [row["number"] for row in shared_rows] + [row["ar_number"] for row in rows],
+        default=0,
+    ) + 1
+    new_deliver_lines: List[str] = []
+    new_shared_lines: List[str] = []
+    for record in records:
+        question_text = _scrub(record["question"], root)
+        options = [_scrub(option, root) for option in record["options"]]
+        if not question_text.strip() or any(not option.strip() for option in options):
+            raise LocalError("invalid-input", "a question or option became empty after scrubbing")
+        row = {
+            "q_number": next_q,
+            "ar_number": next_ar,
+            "q": f"Q{next_q}",
+            "ar": f"AR-{next_ar}",
+            "question": question_text,
+            "options": options,
+            "status": "open",
+            "answer": "",
+            "comment": "",
+        }
+        rows.append(row)
+        options_json = json.dumps(options, ensure_ascii=False, separators=(",", ":"))
+        new_deliver_lines.append(
+            _render_row([row["q"], row["ar"], question_text, options_json, "open", "", ""])
+        )
+        rendered_options = "; ".join(
+            f"{OPTION_LETTERS[index]}) {option}" for index, option in enumerate(options)
+        )
+        new_shared_lines.append(
+            _render_row(
+                [str(next_ar), "Deliver question", question_text, rendered_options, "—", "❌ Open"]
+            )
+        )
+        next_q += 1
+        next_ar += 1
+    open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+    comment_body = _render_questions_comment(rows, issue_data["hash"], open_qs)
+    if len(comment_body) > MAX_COMMENT:
+        raise LocalError("comment-too-large", "rendered questions comment exceeds the size limit")
+    rows_end = document["parsed"]["rows_end"]
+    updated = _insert_lines(lines, rows_end, new_deliver_lines)
+    updated = _insert_lines(updated, shared_last + 1, new_shared_lines)
+    updated_text = "".join(updated)
+    if updated_text != "".join(lines):
+        _atomic_write(register, updated_text)
+    return {
+        "questions": [_row_view(row) for row in sorted(rows, key=lambda item: item["q_number"])],
+        "open": open_qs,
+        "hash": issue_data["hash"],
+        "commentBody": comment_body,
+    }
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -691,6 +919,13 @@ def _build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check-questions", help="validate questions and security visibility")
     check.add_argument("--visibility", choices=VISIBILITIES, required=True)
     check.add_argument("--questions", required=True)
+    park = commands.add_parser("park", help="record open questions and render their comment")
+    park.add_argument("--root", required=True)
+    park.add_argument("--plan-dir", required=True)
+    park.add_argument("--issue", required=True, type=int)
+    park.add_argument("--issue-file", required=True)
+    park.add_argument("--visibility", choices=VISIBILITIES, required=True)
+    park.add_argument("--questions", required=True)
     return parser
 
 
@@ -702,6 +937,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _ok(_register_init(root, args.plan_dir, args.issue, args.base))
         if args.command == "check-questions":
             return _ok(_check_questions(args.visibility, args.questions))
+        if args.command == "park":
+            root = _resolve_root(args.root)
+            return _ok(
+                _park(root, args.plan_dir, args.issue, args.issue_file, args.visibility, args.questions)
+            )
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)
