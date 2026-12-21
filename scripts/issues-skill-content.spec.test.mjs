@@ -225,7 +225,9 @@ describe("ST-30 consent and security", () => {
     containsAll([
       "reject a foreign `owner/repo` ref",
       "pre-selected closes are excluded from `approve all`",
-      "`Refs #n`, never `Closes #n`",
+      "Use the commit trailer `Refs: #n` in commits (never `Closes #n`)",
+      "`Refs #n` in the PR-ready line",
+      "keep the commit trailer `Refs: #n` distinct from the PR-body `Refs #n` line",
       "N security issues held privately",
     ])
   })

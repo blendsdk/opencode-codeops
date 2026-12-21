@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:45
-> **Progress**: 107/135 tasks (79%)
+> **Progress**: 111/135 tasks (82%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -565,10 +565,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`skills/issues/SKILL.md` · ST-52 (issues part)
 **Objective**: Correct the commit-trailer/PR-body distinction and update the existing oracle before the skill edit.
 
-- [ ] 4.6.1 [spec-author] Extend `scripts/deliver-shared-contracts-content.spec.test.mjs` with ST-52 issues assertions and update `scripts/issues-skill-content.spec.test.mjs` to pin both forms — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs`
-- [ ] 4.6.2 [red-phase] Run both specs and record the expected red result — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs`
-- [ ] 4.6.3 Update `skills/issues/SKILL.md` — `skills/issues/SKILL.md`
-- [ ] 4.6.4 Run both specs green and complete the slice verification — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs`
+- [x] 4.6.1 [spec-author] Extend `scripts/deliver-shared-contracts-content.spec.test.mjs` with ST-52 issues assertions and update `scripts/issues-skill-content.spec.test.mjs` to pin both forms — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; issues spec assertions and oracle updated)
+- [x] 4.6.2 [red-phase] Run both specs and record the expected red result — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; red confirmed: issues wording old)
+- [x] 4.6.3 Update `skills/issues/SKILL.md` — `skills/issues/SKILL.md` ✅ (completed: 2026-12-21 18:45; issues Refs trailer/PR wording corrected)
+- [x] 4.6.4 Run both specs green and complete the slice verification — `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/issues-skill-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; shared contracts + issues specs 22/22 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-shared-contracts-content.spec.test.mjs scripts/issues-skill-content.spec.test.mjs`
