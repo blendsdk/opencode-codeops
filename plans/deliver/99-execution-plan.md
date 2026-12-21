@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:01
-> **Progress**: 125/135 tasks (93%)
+> **Last Updated**: 2026-12-21 19:02
+> **Progress**: 129/135 tasks (96%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -658,10 +658,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-04](03-04-deliver-skill.md) §§9–10, §12 · ST-45…47
 **Objective**: Append rerun/stage, finish/follow-ups/PR, and security sections; assert the recorded checklist.
 
-- [ ] 5.3.1 [spec-author] Write `scripts/deliver-skill-finish-content.spec.test.mjs` (ST-45…47) — `scripts/deliver-skill-finish-content.spec.test.mjs`
-- [ ] 5.3.2 [red-phase] Run `scripts/deliver-skill-finish-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-finish-content.spec.test.mjs`
-- [ ] 5.3.3 Append the rerun/stage, finish/follow-ups/PR, and security sections to `skills/deliver/SKILL.md` — `skills/deliver/SKILL.md`
-- [ ] 5.3.4 Run `scripts/deliver-skill-finish-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-finish-content.spec.test.mjs`
+- [x] 5.3.1 [spec-author] Write `scripts/deliver-skill-finish-content.spec.test.mjs` (ST-45…47) — `scripts/deliver-skill-finish-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:01; skill finish content spec written)
+- [x] 5.3.2 [red-phase] Run `scripts/deliver-skill-finish-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-finish-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:01; red confirmed: rerun/finish/security sections absent)
+- [x] 5.3.3 Append the rerun/stage, finish/follow-ups/PR, and security sections to `skills/deliver/SKILL.md` — `skills/deliver/SKILL.md` ✅ (completed: 2026-12-21 19:02; skill rerun/finish/security/checklist sections appended)
+- [x] 5.3.4 Run `scripts/deliver-skill-finish-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-finish-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:02; skill finish spec 5/5 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-skill-finish-content.spec.test.mjs`
