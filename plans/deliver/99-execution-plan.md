@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 19:00
-> **Progress**: 117/135 tasks (87%)
+> **Progress**: 121/135 tasks (90%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -617,7 +617,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 5: Deliver Skill and Protocol
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `e37e720379368dc211e2a9e1f47b9d2375249acf` (strict scope)
+> **Expected modification set** (strict scope): `skills/deliver/SKILL.md`, `scripts/deliver-skill-entry-content.spec.test.mjs`, `scripts/deliver-skill-execution-content.spec.test.mjs`, `scripts/deliver-skill-finish-content.spec.test.mjs`, `scripts/deliver-skill-content.impl.test.mjs`, `scripts/deliver-wiring-content.impl.test.mjs`, `codeops/test-map/content.json`, `scripts/hygiene-content.spec.test.mjs`, `codeops/file-size-decisions.md` (possible), `plans/deliver/99-execution-plan.md`, `plans/deliver/05-findings.md` (possible), `plans/00-roadmap.md`
 > **Reasoning**: high — the skill owns the coordination and security stop boundaries across several skills.
 
 ### Step 5.1: Skill Entry, Intake, Workspace, and Hygiene Footer
@@ -625,10 +626,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-04](03-04-deliver-skill.md) §§1–5, §11, §13 · [07](07-testing-strategy.md) ST-40…42
 **Objective**: Create the skill with folded frontmatter, entry/authority, mode/questions, intake, workspace, planning, layout, and the mandatory hygiene footer from the start.
 
-- [ ] 5.1.1 [spec-author] Write `scripts/deliver-skill-entry-content.spec.test.mjs` (ST-40…42) — `scripts/deliver-skill-entry-content.spec.test.mjs`
-- [ ] 5.1.2 [red-phase] Run `scripts/deliver-skill-entry-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-entry-content.spec.test.mjs`
-- [ ] 5.1.3 Create `skills/deliver/SKILL.md` with folded frontmatter, entry/authority, mode/questions, intake, workspace, planning, layout links, and workspace-hygiene footer/link — `skills/deliver/SKILL.md`
-- [ ] 5.1.4 Run `scripts/deliver-skill-entry-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-entry-content.spec.test.mjs`
+- [x] 5.1.1 [spec-author] Write `scripts/deliver-skill-entry-content.spec.test.mjs` (ST-40…42) — `scripts/deliver-skill-entry-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:00; skill entry content spec written)
+- [x] 5.1.2 [red-phase] Run `scripts/deliver-skill-entry-content.spec.test.mjs` and record the expected red result — `scripts/deliver-skill-entry-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:00; red confirmed: skill absent)
+- [x] 5.1.3 Create `skills/deliver/SKILL.md` with folded frontmatter, entry/authority, mode/questions, intake, workspace, planning, layout links, and workspace-hygiene footer/link — `skills/deliver/SKILL.md` ✅ (completed: 2026-12-21 19:00; deliver skill entry/mode/intake/workspace/planning/layout/hygiene created)
+- [x] 5.1.4 Run `scripts/deliver-skill-entry-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-skill-entry-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:00; skill entry spec 6/6 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-skill-entry-content.spec.test.mjs`
