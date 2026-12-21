@@ -20,3 +20,10 @@ export declare function buildDeliverPrompt(input: {
   followUp: string
   valid: boolean
 }): string
+
+/**
+ * Register `/deliver` on a server plugin context, feature-detected and
+ * never-throwing; `false` when the host lacks the command or session-prompt
+ * API or the registration failed.
+ */
+export declare function registerDeliverCommand(ctx: unknown): Promise<boolean>

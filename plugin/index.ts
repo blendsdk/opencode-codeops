@@ -18,6 +18,7 @@ import {
 import { registerCodeOpsRpc } from "../bin/lib/codeops-rpc.mjs"
 import { registerProject } from "../bin/lib/project-registry.mjs"
 import { registerEnhanceCommand } from "../bin/lib/enhance-command.mjs"
+import { registerDeliverCommand } from "../bin/lib/deliver-command.mjs"
 import {
   appendEffortTrace,
   applyEffort,
@@ -564,6 +565,19 @@ export default Plugin.define({
       }
     } catch {
       warnContentFree("Could not register the /enhance command.")
+    }
+
+    // ---------------------------------------------------------------------
+    // /deliver: hand one tracker issue to the CodeOps deliver skill. The
+    // command registers behind feature-detection beside /enhance.
+    // ---------------------------------------------------------------------
+    try {
+      const registered = await registerDeliverCommand(ctx)
+      if (!registered) {
+        warnContentFree("The /deliver command is unavailable in this OpenCode build.")
+      }
+    } catch {
+      warnContentFree("Could not register the /deliver command.")
     }
 
     // ---------------------------------------------------------------------

@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:26
-> **Progress**: 80/135 tasks (59%)
+> **Progress**: 85/135 tasks (63%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -442,11 +442,11 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-03](03-03-deliver-command-and-plugin.md) §Plugin registration · ST-39
 **Objective**: Add the full helper `registerDeliverCommand` API and register `/deliver` behind feature detection.
 
-- [ ] 3.2.1 [spec-author] Write `plugin/deliver-command-registration.spec.test.mjs` (ST-39) and update `plugin/enhance-command.spec.test.mjs` for both commands — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs`
-- [ ] 3.2.2 [red-phase] Run the registration and enhance plugin specs and record the expected red result — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs`
-- [ ] 3.2.3 Add `registerDeliverCommand` and its declaration to the command helper — `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts`
-- [ ] 3.2.4 Wire the guarded `/deliver` registration in `plugin/index.ts` — `plugin/index.ts`
-- [ ] 3.2.5 Run the registration and enhance plugin specs green and complete the slice verification — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs`
+- [x] 3.2.1 [spec-author] Write `plugin/deliver-command-registration.spec.test.mjs` (ST-39) and update `plugin/enhance-command.spec.test.mjs` for both commands — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; registration and plugin specs written)
+- [x] 3.2.2 [red-phase] Run the registration and enhance plugin specs and record the expected red result — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; red confirmed: registration absent)
+- [x] 3.2.3 Add `registerDeliverCommand` and its declaration to the command helper — `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts` ✅ (completed: 2026-12-21 18:26; registerDeliverCommand added)
+- [x] 3.2.4 Wire the guarded `/deliver` registration in `plugin/index.ts` — `plugin/index.ts` ✅ (completed: 2026-12-21 18:26; plugin index wired guarded deliver command)
+- [x] 3.2.5 Run the registration and enhance plugin specs green and complete the slice verification — `plugin/deliver-command-registration.spec.test.mjs`, `plugin/enhance-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; registration/enhance specs 10/10 green)
 
 **Test slices**: `plugin.runtime` (task)
 **Red verify**: `node --test plugin/deliver-command-registration.spec.test.mjs plugin/enhance-command.spec.test.mjs`

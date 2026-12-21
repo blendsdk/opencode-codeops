@@ -231,7 +231,7 @@ describe("plugin wiring", () => {
       const cleanupWith = await plugin.setup(pluginContext(base, adds))
       assert.deepEqual(
         adds.map((entry) => entry.name),
-        ["enhance"]
+        ["enhance", "deliver"]
       )
       await cleanupWith()
 

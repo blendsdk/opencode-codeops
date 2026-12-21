@@ -68,3 +68,35 @@ export function buildDeliverPrompt(input) {
   const followUp = typeof value.followUp === "string" ? value.followUp.trim() : ""
   return `using CodeOps deliver issue #${value.number}${followUp ? ` ${followUp}` : ""}`
 }
+
+/**
+ * Register `/deliver` on a server plugin context.
+ *
+ * @param {unknown} ctx - The plugin context.
+ * @returns {Promise<boolean>} `false` when the host lacks the command or
+ *   session-prompt API, or the registration failed; never throws.
+ */
+export async function registerDeliverCommand(ctx) {
+  const context = /** @type {any} */ (ctx)
+  if (typeof context?.command?.transform !== "function") return false
+  if (typeof context?.session?.prompt !== "function") return false
+  try {
+    await context.command.transform((editor) =>
+      editor.add({
+        name: DELIVER_COMMAND_NAME,
+        description: DELIVER_COMMAND_DESCRIPTION,
+        async execute({ sessionID, prompt, delivery }) {
+          try {
+            const text = buildDeliverPrompt(parseDeliverArguments(prompt?.text))
+            await context.session.prompt({ ...prompt, sessionID, text, delivery })
+          } catch {
+            // A failed submission must never break the host's command loop.
+          }
+        },
+      })
+    )
+    return true
+  } catch {
+    return false
+  }
+}
