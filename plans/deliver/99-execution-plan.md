@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:20
-> **Progress**: 75/135 tasks (56%)
+> **Last Updated**: 2026-12-21 18:25
+> **Progress**: 76/135 tasks (56%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -406,7 +406,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ### Step 2.17: Phase Gate
 
-- [ ] 2.17.1 Run the phase gate, full verify, and file-size check; record evidence (measure new helpers and `scripts/codeops_plan.py`; judge at phase end if over signal) — `scripts/codeops_deliver.py`, `scripts/codeops_deliver_workspace.py`, `scripts/codeops_plan.py`
+- [x] 2.17.1 Run the phase gate, full verify, and file-size check; record evidence (measure new helpers and `scripts/codeops_plan.py`; judge at phase end if over signal) — `scripts/codeops_deliver.py`, `scripts/codeops_deliver_workspace.py`, `scripts/codeops_plan.py` ✅ (completed: 2026-12-21 18:25; full verify 1889 pass; phase gate clean; file-size verdicts recorded)
 
 **Test slices**: full (release/acceptance)
 **Task verify**: `npm run verify`
