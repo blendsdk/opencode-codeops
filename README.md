@@ -14,6 +14,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | `make-plan` | Multi-document implementation plan from requirements |
 | `preflight` | 13-dimension quality audit of any plan, requirements, or artifact |
 | `exec-plan` | Execute a plan — implement → verify → commit loop with quality reviews and CI watching |
+| `deliver` | Deliver one tracker issue through plan, preflight, execute, and verify — parks questions as one issue comment and resumes from trusted answers |
 | `roadmap` | Live feature-set roadmap — make, update, review, archive |
 | `analyze-project` | Analyze repo and create/refresh CodeOps-aware `AGENTS.md` guidance |
 | `organize-tests` | Build or refresh a test-impact map; additive map, AGENTS block, and CI patch |
@@ -34,6 +35,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | Command | Purpose |
 |---|---|
 | `/enhance [--ask] <prompt>` | Improve a question or research prompt — asks what matters, shows the improved prompt, then runs it ([details](#improve-a-prompt-before-running-it-enhance)) |
+| `/deliver <#N|N> [follow-up]` | Deliver one tracker issue through CodeOps — plan, preflight, execute, verify ([details](#deliver-one-issue-from-the-command-line)) |
 
 ## Test-impact selection (opt-in)
 
@@ -299,6 +301,72 @@ run `npx opencode-codeops update`); on an OpenCode build without plugin commands
 simply absent. If two CodeOps versions are configured at once — for example a global install and
 a local checkout — only one plugin instance loads, so `/enhance` appears only when that instance
 is 4.0.0 or later.
+
+## Deliver one issue from the command line
+
+Deliver one issue per run through the existing CodeOps chain. In the TUI use `/deliver #12`; on the
+command line use `opencode run --auto --archived "using CodeOps deliver issue #N"` (slash commands
+do not run under `opencode run`). Both entry points accept optional follow-up text after the issue
+reference.
+
+`--auto` approves everything not explicitly denied, so document and configure deny rules for pushing
+to the default branch, publishing, and closing issues before unattended runs. Wrap each run in a
+`timeout` wrapper and drive a shell batch loop over your issue list; never run issues in parallel.
+
+Expected duration is higher than a small code change because the coverage hunt and preflight fan-out
+stay on, and the CI watch has a 30-minute CI watch bound. A timeout can interrupt a run mid-task and
+rerunning is safe: every run ends with the fixed outcome line
+`CODEOPS-DELIVER #N: <done|parked|stopped> — <reason>` (examples: `questions parked on the issue`,
+`delivery verified and pushed`), and a missing outcome line means the run was interrupted and can be
+rerun safely.
+
+When a headless decision cannot ask the user, deliver parks it as one issue comment whose first line
+is `<!-- codeops:deliver-questions v1 body=<16 hex> -->` and stops `parked`; no status comment is
+posted. Reply on the issue with `Qn: <letter>` or `Qn: other: <text>` using the lettered options in
+the comment, then rerun the same command. Trusted replies are read, recorded in the plan register,
+and the run continues. Headless parking is verified on OpenCode 2.5.1; routine asks are skipped and
+listed on non-interactive runs while the TUI asks them inline. Issue candidates follow
+[_shared/issue-capture.md](_shared/issue-capture.md); CI watching follows
+[_shared/ci-watch.md](_shared/ci-watch.md).
+
+### Recorded sandbox checklist
+
+Record each outcome or N/A in the plan's `05-findings.md` with the evidence location. Prerequisites:
+a GitHub repository with `repo.enabled: true`, a test issue, and OpenCode 2.5.1; run the listed
+commands and capture the observable outputs.
+
+1. **TUI `/deliver #N`** — asks decisions inline and completes (AC-1/2/10). Observable outputs:
+   completed outcome line, verified branch, report fields. Pass criteria: no parking comment and
+   `CODEOPS-DELIVER #N: done — delivery verified and pushed`.
+2. **Headless `opencode run --auto --archived "using CodeOps deliver issue #N"`** with a decision
+   question — posts one `<!-- codeops:deliver-questions v1 body=<16 hex> -->` comment, no status
+   comment, and last line `CODEOPS-DELIVER #N: parked — questions parked on the issue` (AC-6).
+   Pass criteria: exactly one questions comment and no `deliver-status` marker.
+3. **trusted reply rerun** — a trusted reply updates both register views and continues (AC-7).
+   Observable outputs: both register tables show the answer and comment URL. Pass criteria: the run
+   continues or parks remaining open questions only.
+4. **completed delivery** — prints `done — delivery verified and pushed`, one status comment with
+   `<!-- codeops:deliver-status v1 -->` and its fields, report fields, and `Refs: #N` commits
+   (AC-10/11). Pass criteria: status comment precedes report and outcome line is last.
+5. **intake rejection** — each intake rejection set stops with no branch/file/comment and a
+   security-marked body is not echoed (AC-3). Pass criteria: matching stopped reason, clean tree,
+   no comment.
+6. **trusted explicit-scope issue** — skips the scope question and linked-RD context creates no RD
+   (AC-5). Pass criteria: Phase 1.3 records the trusted baseline and no new RD exists.
+7. **security-question stop** — a public security-question stop posts nothing and a private one may
+   park (AC-8). Pass criteria: public run leaves register/comment unchanged; private run may post.
+8. **reserved preflight finding** — stops without finding text and an interactive rerun resolves it
+   (AC-9). Pass criteria: fixed reason only; rerun writes a new report.
+9. **follow-up `then open a PR to develop`** — opens one PR, no request opens none and reports
+   PR-ready, a failed follow-up stops with delivery pushed, and an issue-body deploy instruction
+   never runs (AC-12). Pass criteria: one adapter `pr create` result or PR-ready summary.
+10. **command-line candidate batch** — leaves candidates pending/listed with no filing while the TUI
+    batch remains allowed, routine asks are skipped/listed on non-interactive runs and asked inline
+    in TUI, and a failure before any question stops headless or asks in TUI (AC-17). Pass criteria:
+    report lists pending candidates and routine asks.
+11. **flat and nested layout** — layout creation/discovery/parking and the non-interactive
+    `feature-required` stop (AC-18). Pass criteria: flat and nested paths resolve; missing nested
+    feature stops with `feature-required` before branch/file changes.
 
 ## Live task progress in the sidebar
 

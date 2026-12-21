@@ -2,6 +2,15 @@
 
 All notable changes to CodeOps are recorded here.
 
+## Unreleased
+
+### Features
+
+- deliver skill: coordinate plan, preflight, execution, and verification for one tracker issue, with parking and trusted answer resume
+- command: add the `/deliver` command beside `/enhance`
+- adapter: add `pr create`, detect/branch get read extensions, and own-account comment dedupe
+- deliver helpers: add `codeops_deliver.py` and `codeops_deliver_workspace.py` with plan digest and preflight state support
+- docs: document headless delivery setup, outcomes, parking, and the recorded sandbox checklist in the README
 ## 5.2.0 — 2026-12-20
 
 ### Features

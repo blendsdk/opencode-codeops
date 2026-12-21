@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:45
-> **Progress**: 111/135 tasks (82%)
+> **Progress**: 115/135 tasks (85%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -581,10 +581,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §README/CHANGELOG · ST-53…54 · FR-16, AR-28
 **Objective**: Document entry points, headless setup, deny rules, timeout/duration/CI bound, outcome line, parking/answer format, full runtime checklist, and release notes.
 
-- [ ] 4.7.1 [spec-author] Write `scripts/deliver-docs-content.spec.test.mjs` (ST-53…54) — `scripts/deliver-docs-content.spec.test.mjs`
-- [ ] 4.7.2 [red-phase] Run `scripts/deliver-docs-content.spec.test.mjs` and record the expected red result — `scripts/deliver-docs-content.spec.test.mjs`
-- [ ] 4.7.3 Update `README.md` (Skills/Commands rows, headless deliver section, recorded sandbox checklist covering runtime-only ACs) and `CHANGELOG.md` — `README.md`, `CHANGELOG.md`
-- [ ] 4.7.4 Run `scripts/deliver-docs-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-docs-content.spec.test.mjs`
+- [x] 4.7.1 [spec-author] Write `scripts/deliver-docs-content.spec.test.mjs` (ST-53…54) — `scripts/deliver-docs-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; docs content spec written)
+- [x] 4.7.2 [red-phase] Run `scripts/deliver-docs-content.spec.test.mjs` and record the expected red result — `scripts/deliver-docs-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; red confirmed: deliver docs absent)
+- [x] 4.7.3 Update `README.md` (Skills/Commands rows, headless deliver section, recorded sandbox checklist covering runtime-only ACs) and `CHANGELOG.md` — `README.md`, `CHANGELOG.md` ✅ (completed: 2026-12-21 18:45; README deliver section/checklist and CHANGELOG updated)
+- [x] 4.7.4 Run `scripts/deliver-docs-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-docs-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; docs content spec 4/4 green)
 
 **Test slices**: `scripts.tooling` (task; new docs spec file selects the scripts group; scoped direct docs spec verify is used)
 **Red verify**: `node --test scripts/deliver-docs-content.spec.test.mjs`
