@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "mode": "strict",
+  "artifacts": {
+    "layout": "flat",
+    "root": "."
+  },
+  "repo": {
+    "enabled": true,
+    "provider": "github",
+    "remote": "origin",
+    "labels": {
+      "bug": "bug",
+      "gap": "enhancement",
+      "tech-debt": "tech-debt",
+      "task": "task",
+      "provenance": "codeops"
+    },
+    "pinDashboard": false
+  }
+}
