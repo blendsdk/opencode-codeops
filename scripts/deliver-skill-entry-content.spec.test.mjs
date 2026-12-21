@@ -18,6 +18,13 @@ const SKILL_PATH = join(ROOT, "skills/deliver/SKILL.md")
 const flat = (value) => value.replace(/\s+/g, " ").trim()
 const raw = () => readFileSync(SKILL_PATH, "utf8")
 const skill = () => flat(raw())
+const section4 = () => {
+  const text = raw()
+  const start = text.indexOf("## 4.")
+  const end = text.indexOf("## 5.")
+  assert.ok(start >= 0 && end > start, "section 4 exists")
+  return flat(text.slice(start, end))
+}
 
 describe("ST-40 deliver skill frontmatter and links", () => {
   it("should define the folded description with both triggers and a link contract", () => {
@@ -114,8 +121,9 @@ describe("ST-42 deliver skill workspace, planning, and layout", () => {
     assert.match(text, /foreign-author/)
     assert.match(text, /no-deliver-plan/)
     assert.match(text, /multiple-plans/)
-    assert.match(text, /restore --root \. --branch <originalBranch>/i)
-    assert.match(text, /never restore on a dirty tree or when `originalBranch` is null/i)
+    const workspace = section4()
+    assert.match(workspace, /restore --root \. --branch <originalBranch>/i)
+    assert.match(workspace, /never restore on a dirty tree or when `originalBranch` is null/i)
   })
 
   it("should define planning inputs, trusted baseline, layout resolution, and hygiene", () => {

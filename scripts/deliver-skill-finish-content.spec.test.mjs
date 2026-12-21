@@ -109,11 +109,14 @@ describe("ST-74 deliver finish restore", () => {
       text,
       /report and status-comment `branch` fields still name the delivered `codeops\/issue-N` branch, not the restored branch/i,
     )
-    const raw = rawSkill()
-    const section = raw.slice(raw.indexOf("## 10."), raw.indexOf("## 11."))
-    const restoreAt = section.indexOf("codeops_deliver_workspace.py restore")
-    const reportAt = section.indexOf("Render the report")
-    assert.ok(restoreAt >= 0 && reportAt > restoreAt, "restore runs before report rendering")
+    const followUpAt = text.indexOf("After delivery completes")
+    const prAt = text.indexOf("Open a PR only when the prompt asks for one")
+    const restoreAt = text.indexOf("codeops_deliver_workspace.py restore")
+    const reportAt = text.indexOf("Render the report")
+    assert.ok(followUpAt >= 0, "follow-up paragraph exists")
+    assert.ok(prAt > followUpAt, "PR paragraph follows follow-up")
+    assert.ok(restoreAt > prAt, "restore runs after follow-up and PR handling")
+    assert.ok(reportAt > restoreAt, "restore runs before report rendering")
   })
 })
 
