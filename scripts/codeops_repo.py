@@ -16,6 +16,7 @@ Usage:
     python3 codeops_repo.py issue find --payload FILE [--root DIR]
     python3 codeops_repo.py issue create --payload FILE [--capture] [--root DIR]
     python3 codeops_repo.py branch get NAME [--repository issue|push] [--root DIR]
+    python3 codeops_repo.py pr create --payload FILE [--root DIR]
     python3 codeops_repo.py issue ref NUMBER [--root DIR]
     python3 codeops_repo.py pipeline list --commit SHA|--branch NAME [--root DIR]
     python3 codeops_repo.py pipeline status --commit SHA [--root DIR]
@@ -38,6 +39,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -57,6 +59,8 @@ MAX_BODY = 60000
 MAX_DESCRIPTION = 200
 MAX_SCRUB_CHARS = 60000
 MAX_SCRUB_DEPTH = 8
+#: Raw JSON input bound allowing six-character escapes around the decoded bounds.
+MAX_PAYLOAD_CHARS = (MAX_BODY + MAX_TITLE) * 6 + 8192
 
 #: JSON Schema keywords the bundled validator understands. The set is closed:
 #: any other keyword in the committed schema is reported as a validation error.
@@ -735,7 +739,14 @@ class Runner:
     def _gh_command(self, args: List[str]) -> List[str]:
         """Prefix a provider subcommand with the pinned repository target."""
         command = ["gh", *args]
-        if self.context and self.context.pin and args and args[0] not in ("api", "auth"):
+        if (
+            self.context
+            and self.context.pin
+            and args
+            and args[0] not in ("api", "auth")
+            and "--repo" not in args
+            and "-R" not in args
+        ):
             command = ["gh", args[0], *args[1:], "-R", self.context.pin]
         return command
 
@@ -1483,14 +1494,14 @@ def _load_payload(path_text: str, *, allow_any: bool = False) -> Any:
         size = path.stat().st_size
     except OSError as error:
         raise RepoError("invalid-input", f"payload file cannot be read: {error}")
-    if size > MAX_SCRUB_CHARS * 4:
-        raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
+    if size > MAX_PAYLOAD_CHARS:
+        raise RepoError("invalid-input", f"payload exceeds {MAX_PAYLOAD_CHARS} characters")
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError as error:
         raise RepoError("invalid-input", f"payload file cannot be read: {error}")
-    if len(raw) > MAX_SCRUB_CHARS:
-        raise RepoError("invalid-input", f"payload exceeds {MAX_SCRUB_CHARS} characters")
+    if len(raw) > MAX_PAYLOAD_CHARS:
+        raise RepoError("invalid-input", f"payload exceeds {MAX_PAYLOAD_CHARS} characters")
     try:
         payload = json.loads(raw)
     except ValueError as error:
@@ -2060,6 +2071,172 @@ def command_scrub(context: Context, payload_path: str) -> Dict[str, Any]:
     redacted, matches = scrub_value(payload, context.settings.root)
     changed = bool(matches) or redacted != payload
     return {"payload": redacted, "matches": matches, "scrubbed": changed}
+
+
+def _validated_scratch_root(context: Context) -> Path:
+    """Return the validated repository scratch root for temporary body files.
+
+    The bound CODEOPS_TMPDIR must exist as a real directory below the
+    repository's ``codeops/tmp`` root with no symlink component. There is no
+    OS-temp fallback: an absent or unsafe binding is ``invalid-input``.
+    """
+    configured = os.environ.get("CODEOPS_TMPDIR")
+    if not configured:
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR is not set")
+    candidate = Path(configured)
+    try:
+        if candidate.is_symlink():
+            raise RepoError("invalid-input", "CODEOPS_TMPDIR must not be a symlink")
+        resolved = candidate.resolve(strict=True)
+    except RepoError:
+        raise
+    except (OSError, RuntimeError):
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR is unavailable")
+    if not resolved.is_dir():
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR is not a directory")
+    root = context.settings.root.resolve()
+    base = (root / "codeops" / "tmp").resolve(strict=False)
+    try:
+        resolved.relative_to(base)
+    except ValueError:
+        raise RepoError(
+            "invalid-input", "CODEOPS_TMPDIR is outside the repository scratch root"
+        )
+    try:
+        relative = resolved.relative_to(root)
+    except ValueError:
+        raise RepoError(
+            "invalid-input", "CODEOPS_TMPDIR is outside the repository scratch root"
+        )
+    current = root
+    for part in relative.parts:
+        current = current / part
+        try:
+            info = current.lstat()
+        except OSError:
+            raise RepoError("invalid-input", "CODEOPS_TMPDIR is unavailable")
+        if stat.S_ISLNK(info.st_mode):
+            raise RepoError("invalid-input", "CODEOPS_TMPDIR contains a symlink")
+    return resolved
+
+
+def command_pr_create(context: Context, payload_path: str) -> Dict[str, Any]:
+    """Create or reuse a pull request from one validated payload."""
+    payload = _load_payload(payload_path)
+    _require_fields(payload, ("title", "body", "base"), ("title", "body", "base", "draft"))
+    title = _bounded_string(payload, "title", MAX_TITLE)
+    body = _bounded_string(payload, "body", MAX_BODY)
+    base = _validate_ref(_bounded_string(payload, "base", 200), "base branch")
+    draft = payload.get("draft", False)
+    if "draft" in payload and not isinstance(draft, bool):
+        raise RepoError("invalid-input", "payload field draft must be a boolean")
+    scrubbed_title, _ = scrub_text(title, context.settings.root)
+    if len(scrubbed_title) > MAX_TITLE:
+        raise RepoError("invalid-input", f"payload field title exceeds {MAX_TITLE} characters")
+    scrubbed_body, _ = scrub_text(body, context.settings.root)
+    if len(scrubbed_body) > MAX_BODY:
+        raise RepoError("invalid-input", f"payload field body exceeds {MAX_BODY} characters")
+    scratch = _validated_scratch_root(context)
+    runner = Runner(context.settings, context)
+    head = _git_branch(runner)
+    if not head:
+        raise RepoError("invalid-input", "HEAD is detached")
+    _validate_ref(head, "head branch")
+    if head == base:
+        raise RepoError("invalid-input", "the head branch must differ from the base branch")
+    try:
+        local_head = runner.git(["rev-parse", "HEAD"]).strip()
+    except RepoError:
+        raise RepoError("invalid-input", "local HEAD could not be read")
+    if not re.fullmatch(r"[0-9a-fA-F]{40,64}", local_head):
+        raise RepoError("invalid-input", "local HEAD is not a valid commit id")
+    issue_repo = context.issue_repository
+    push_repo = context.push_repository or issue_repo
+    base_info = _branch_read(context, base, issue_repo)
+    if not base_info["exists"]:
+        raise RepoError("invalid-input", f"base branch {base} does not exist")
+    head_info = _branch_read(context, head, push_repo)
+    if not head_info["exists"]:
+        raise RepoError("invalid-input", f"head branch {head} is not pushed")
+    if head_info["sha"].lower() != local_head.lower():
+        raise RepoError(
+            "invalid-input", "local HEAD differs from the pushed head branch"
+        )
+    push_owner = push_repo.split("/", 1)[0]
+    pulls = runner.api(
+        "GET",
+        f"/repos/{issue_repo}/pulls",
+        params={"head": f"{push_owner}:{head}", "state": "open"},
+    )
+    if not isinstance(pulls, list):
+        raise RepoError("cli-error", "malformed pull request listing")
+    if len(pulls) > 1:
+        raise RepoError("invalid-input", "multiple open pull requests exist for the head")
+    if len(pulls) == 1:
+        existing = pulls[0]
+        if not isinstance(existing, dict) or not isinstance(existing.get("base"), dict):
+            raise RepoError("cli-error", "malformed pull request entry")
+        base_ref = existing["base"].get("ref")
+        number = existing.get("number")
+        url = existing.get("html_url")
+        if (
+            not isinstance(base_ref, str)
+            or isinstance(number, bool)
+            or not isinstance(number, int)
+            or not isinstance(url, str)
+        ):
+            raise RepoError("cli-error", "malformed pull request entry")
+        if base_ref != base:
+            raise RepoError(
+                "invalid-input", "an open pull request targets a different base branch"
+            )
+        return {"created": False, "number": number, "url": url}
+    args = [
+        "pr",
+        "create",
+        "--repo",
+        context.pin or issue_repo,
+        "--title",
+        scrubbed_title,
+    ]
+    if push_repo.lower() != issue_repo.lower():
+        args.extend(["--head", f"{push_owner}:{head}"])
+    if draft is True:
+        args.append("--draft")
+    descriptor = None
+    body_path = None
+    try:
+        try:
+            descriptor, body_path = tempfile.mkstemp(
+                prefix="codeops-repo-pr-", suffix=".md", dir=str(scratch)
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                descriptor = None
+                handle.write(scrubbed_body)
+        except OSError:
+            raise RepoError("invalid-input", "the PR body file could not be created")
+        full_args = [*args, "--body-file", body_path, "--base", base]
+        output = runner.gh(full_args, mutation=True)
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+        if body_path is not None:
+            try:
+                os.unlink(body_path)
+            except OSError:
+                pass
+    matches = list(re.finditer(r"(https?://\S+/pull/(\d+))", output))
+    if not matches:
+        raise RepoError("cli-error", "the create response did not contain a pull request URL")
+    match = matches[-1]
+    return {
+        "created": True,
+        "number": int(match.group(2)),
+        "url": match.group(1).rstrip(".,;)]"),
+    }
 
 
 def command_issue_ref(context: Context, number: int) -> Dict[str, Any]:
@@ -4057,6 +4234,11 @@ def build_parser() -> argparse.ArgumentParser:
     branch_get.add_argument("name")
     branch_get.add_argument("--repository", choices=("issue", "push"), default="issue")
 
+    pr = commands.add_parser("pr", help="pull request operations")
+    pr_commands = pr.add_subparsers(dest="pr_command", required=True)
+    pr_create = pr_commands.add_parser("create", help="create or reuse a pull request")
+    pr_create.add_argument("--payload", required=True)
+
     issue = commands.add_parser("issue", help="issue operations")
     issue_commands = issue.add_subparsers(dest="issue_command", required=True)
 
@@ -4185,6 +4367,11 @@ def run_command(context: Context, args: argparse.Namespace) -> Any:
         require_provider(context)
         if args.branch_command == "get":
             return command_branch_get(context, args.name, args.repository)
+    if args.command == "pr":
+        require_provider(context)
+        require_capture(context)
+        if args.pr_command == "create":
+            return command_pr_create(context, args.payload)
     if args.command == "issue":
         if args.issue_command == "get":
             require_provider(context)

@@ -300,6 +300,11 @@ if argv[:2] == ["rev-parse", "--show-toplevel"]:
     out(state["toplevel"] + "\\n")
 if argv[:2] == ["rev-parse", "--abbrev-ref"]:
     out(state.get("branch", "main") + "\\n")
+if argv[:2] == ["rev-parse", "HEAD"]:
+    head = state.get("head")
+    if head is None:
+        sys.exit(1)
+    out(head + "\\n")
 if argv[:1] == ["symbolic-ref"]:
     value = state.get("remoteHead")
     if value is None:
@@ -402,6 +407,8 @@ def key_for(argv):
         return "--version"
     if argv[:2] == ["auth", "status"]:
         return "auth status"
+    if argv[:2] == ["pr", "create"]:
+        return "pr create"
     if argv[:1] == ["api"]:
         method, path = api_key(argv[1:])
         return "api:" + method + " " + path
@@ -436,6 +443,10 @@ if value is None and argv[:1] == ["issue"] and argv[1:2] == ["create"]:
 if value is None and argv[:1] == ["issue"] and argv[1:2] == ["comment"]:
     record(key)
     sys.stdout.write("https://github.com/org/proj/issues/7#issuecomment-1\\n")
+    sys.exit(0)
+if value is None and argv[:2] == ["pr", "create"]:
+    record(key)
+    sys.stdout.write("https://github.com/org/proj/pull/42\\n")
     sys.exit(0)
 if value is None and argv[:1] == ["issue"]:
     record(key)

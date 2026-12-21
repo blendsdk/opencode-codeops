@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 17:50
-> **Progress**: 8/135 tasks (6%)
+> **Last Updated**: 2026-12-21 17:52
+> **Progress**: 12/135 tasks (9%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -114,10 +114,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-01](03-01-adapter-deliver-extensions.md) §Proposed Changes 5 · ST-5…12, malformed PR part of ST-16 · FR-15, AR-147, AR-22
 **Objective**: Add the approved PR mutation with payload, ref, head, org-owner, PR-list, and timeout rules.
 
-- [ ] 1.3.1 [spec-author] Write `scripts/codeops_repo_pr.spec.test.mjs` (ST-5…12, malformed pulls/URL part of ST-16) — `scripts/codeops_repo_pr.spec.test.mjs`
-- [ ] 1.3.2 [red-phase] Run `scripts/codeops_repo_pr.spec.test.mjs` and record the expected red result — `scripts/codeops_repo_pr.spec.test.mjs`
-- [ ] 1.3.3 Add shared framing-aware bounded payload validation (for `pr create` and body-bearing issue commands) and scrubbing, head/base/open-PR checks, validated-scratch body file, argv-only `gh pr create`, URL result, timeout/consent handling — `scripts/codeops_repo.py`
-- [ ] 1.3.4 Run `scripts/codeops_repo_pr.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_pr.spec.test.mjs`
+- [x] 1.3.1 [spec-author] Write `scripts/codeops_repo_pr.spec.test.mjs` (ST-5…12, malformed pulls/URL part of ST-16) — `scripts/codeops_repo_pr.spec.test.mjs` ✅ (completed: 2026-12-21 17:51; pr create spec and fixtures written)
+- [x] 1.3.2 [red-phase] Run `scripts/codeops_repo_pr.spec.test.mjs` and record the expected red result — `scripts/codeops_repo_pr.spec.test.mjs` ✅ (completed: 2026-12-21 17:51; red confirmed: pr create absent (12/12 fail))
+- [x] 1.3.3 Add shared framing-aware bounded payload validation (for `pr create` and body-bearing issue commands) and scrubbing, head/base/open-PR checks, validated-scratch body file, argv-only `gh pr create`, URL result, timeout/consent handling — `scripts/codeops_repo.py` ✅ (completed: 2026-12-21 17:52; pr create and framed payload reader implemented)
+- [x] 1.3.4 Run `scripts/codeops_repo_pr.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_pr.spec.test.mjs` ✅ (completed: 2026-12-21 17:52; pr spec 12/12 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_repo_pr.spec.test.mjs`
