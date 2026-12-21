@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:07
-> **Progress**: 24/135 tasks (18%)
+> **Last Updated**: 2026-12-21 18:08
+> **Progress**: 28/135 tasks (21%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -190,10 +190,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §Input file schemas, §`check-questions` · [07](07-testing-strategy.md) ST-21 (check-questions/schema cases) · AR-24
 **Objective**: Establish the closed question/security schema and visibility refusal with no writes.
 
-- [ ] 2.2.1 [spec-author] Write `scripts/codeops_deliver_questions.spec.test.mjs` (ST-21 check-questions/schema cases) — `scripts/codeops_deliver_questions.spec.test.mjs`
-- [ ] 2.2.2 [red-phase] Run `scripts/codeops_deliver_questions.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_questions.spec.test.mjs`
-- [ ] 2.2.3 Implement `check-questions` (closed category/origin/uncertainty/security input schema and visibility refusal; reads only) — `scripts/codeops_deliver.py`
-- [ ] 2.2.4 Run `scripts/codeops_deliver_questions.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_questions.spec.test.mjs`
+- [x] 2.2.1 [spec-author] Write `scripts/codeops_deliver_questions.spec.test.mjs` (ST-21 check-questions/schema cases) — `scripts/codeops_deliver_questions.spec.test.mjs` ✅ (completed: 2026-12-21 18:07; questions schema spec written)
+- [x] 2.2.2 [red-phase] Run `scripts/codeops_deliver_questions.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_questions.spec.test.mjs` ✅ (completed: 2026-12-21 18:07; red confirmed: check-questions absent)
+- [x] 2.2.3 Implement `check-questions` (closed category/origin/uncertainty/security input schema and visibility refusal; reads only) — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:08; check-questions and schema implemented)
+- [x] 2.2.4 Run `scripts/codeops_deliver_questions.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_questions.spec.test.mjs` ✅ (completed: 2026-12-21 18:08; questions spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_questions.spec.test.mjs`

@@ -583,6 +583,103 @@ def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[st
     }
 
 
+
+def _load_json_file(path_text: str, label: str) -> Any:
+    try:
+        raw = Path(path_text).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise LocalError("invalid-input", f"{label} could not be read")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise LocalError("invalid-input", f"{label} is not valid JSON")
+
+
+def _validate_question_record(record: Any, index: int, allow_q: bool = False) -> Dict[str, Any]:
+    if not isinstance(record, dict):
+        raise LocalError("invalid-input", f"question {index} must be an object")
+    allowed = {"category", "question", "options", "security", "origin", "uncertain"}
+    if allow_q:
+        allowed.add("q")
+    unknown = set(record) - allowed
+    if unknown:
+        raise LocalError("invalid-input", f"question {index} has unknown fields")
+    for key in ("category", "question", "options", "security", "origin"):
+        if key not in record:
+            raise LocalError("invalid-input", f"question {index} is missing {key}")
+    category = record["category"]
+    question = record["question"]
+    options = record["options"]
+    security = record["security"]
+    origin = record["origin"]
+    if not isinstance(category, str) or not category.strip():
+        raise LocalError("invalid-input", f"question {index} category must be a non-empty string")
+    if not isinstance(question, str) or not question.strip():
+        raise LocalError("invalid-input", f"question {index} question must be a non-empty string")
+    if (
+        not isinstance(options, list)
+        or not MIN_OPTIONS <= len(options) <= MAX_OPTIONS
+        or any(not isinstance(option, str) or not option.strip() for option in options)
+    ):
+        raise LocalError("invalid-input", f"question {index} options must be 2 to 26 non-empty strings")
+    if not isinstance(security, bool):
+        raise LocalError("invalid-input", f"question {index} security must be a boolean")
+    if not isinstance(origin, str) or origin not in ORIGINS:
+        raise LocalError("invalid-input", f"question {index} origin is not supported")
+    if "uncertain" in record and not isinstance(record["uncertain"], bool):
+        raise LocalError("invalid-input", f"question {index} uncertain must be a boolean")
+    result = {
+        "category": category,
+        "question": question,
+        "options": list(options),
+        "security": security,
+        "origin": origin,
+    }
+    if "uncertain" in record:
+        result["uncertain"] = record["uncertain"]
+    if allow_q and "q" in record:
+        if not isinstance(record["q"], str) or not re.fullmatch(r"Q[1-9][0-9]*", record["q"]):
+            raise LocalError("invalid-input", f"question {index} q must be a Q identifier")
+        result["q"] = record["q"]
+    return result
+
+
+def _validate_questions(payload: Any, allow_q: bool = False) -> List[Dict[str, Any]]:
+    if not isinstance(payload, list):
+        raise LocalError("invalid-input", "questions must be a JSON array")
+    return [
+        _validate_question_record(record, index, allow_q=allow_q)
+        for index, record in enumerate(payload)
+    ]
+
+
+def _question_is_security(record: Dict[str, Any]) -> bool:
+    return bool(
+        record.get("security") is True
+        or record.get("origin") == "security-finding"
+        or record.get("uncertain") is True
+        or str(record.get("category", "")).strip().casefold() == "security & compliance"
+    )
+
+
+def _refuse_security(
+    records: List[Dict[str, Any]], visibility: str
+) -> bool:
+    security = any(_question_is_security(record) for record in records)
+    if security and visibility != "private":
+        raise LocalError(
+            "security-question",
+            "a security question cannot be parked on a non-private repository",
+        )
+    return security
+
+
+def _check_questions(visibility: str, questions_path: str) -> Dict[str, Any]:
+    records = _validate_questions(_load_json_file(questions_path, "questions file"))
+    security = _refuse_security(records, visibility)
+    return {"security": security}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -591,6 +688,9 @@ def _build_parser() -> argparse.ArgumentParser:
     register.add_argument("--plan-dir", required=True)
     register.add_argument("--issue", required=True, type=int)
     register.add_argument("--base", required=True)
+    check = commands.add_parser("check-questions", help="validate questions and security visibility")
+    check.add_argument("--visibility", choices=VISIBILITIES, required=True)
+    check.add_argument("--questions", required=True)
     return parser
 
 
@@ -600,6 +700,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "register-init":
             root = _resolve_root(args.root)
             return _ok(_register_init(root, args.plan_dir, args.issue, args.base))
+        if args.command == "check-questions":
+            return _ok(_check_questions(args.visibility, args.questions))
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)
