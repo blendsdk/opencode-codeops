@@ -36,6 +36,13 @@ that withholds security-marked bodies.
 
 **Approved complexity:** AR-147 (RD-13) approved the adapter `pr create` command (challenger
 converged; user approved). No additional Complexity Escalation Gate is triggered by this plan.
+The two stdlib helpers (`codeops_deliver.py`, `codeops_deliver_workspace.py`) and the
+`codeops_plan.py` discovery extension are ordinary feature code in the repository's existing
+Python helper pattern; they add no dependency, service, store, generated framework, or test
+harness, and each subcommand maps directly to a deterministic RD-13 FR/AC contract (see 03-02
+Overview). Their new Node suites directly prove accepted behavior; files are measured against the
+existing size signal at phase ends. AR-29 records the alternatives (prose-only, monolith, JS
+boundary) and the chosen smallest split.
 
 ## Planning Coverage
 
@@ -93,11 +100,11 @@ python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_repo.py" pr create --payload pr.
 |----------|---------|
 | Auto-design chain | Deliver is a supported root workflow; one root context reaches make-plan, preflight, exec-plan (AR-4) |
 | Answer store | Plan register `## Deliver questions` section with marker, `Base:` line, fixed table (AR-21) |
-| Preflight evidence | Canonical status + plan-design digest; execution bookkeeping does not stale a pass (AR-10) |
-| Mode signal | Exact OpenCode 2.5.1 cancellation patterns; bare cancellation re-asks inline (AR-16) |
-| Base freshness | Read-only fetch from issue remote; fail closed on unreadable base (AR-13) |
-| Comment safety | Own-account comment dedupe; security questions checked before any write (AR-24, AR-25) |
-| Helpers | `codeops_deliver.py` + `codeops_deliver_workspace.py`; plan discovery in `codeops_plan.py` (AR-29) |
+| Preflight evidence | Canonical status + plan-design digest; execution bookkeeping does not stale a pass; completed report beats leftover notes (AR-10) |
+| Mode signal | Question-tool result only; exact OpenCode 2.5.1 patterns; skip-eligible pauses route through the tool and map cancellation (AR-16) |
+| Base freshness | Persisted `Base:` for existing branches; read-only base/branch fetches; fail closed on unreadable base (AR-13) |
+| Comment safety | Own-account comment dedupe; security questions stop parking writes/commits/pushes/comments after detection (earlier workspace branch/register may remain local/unpushed) (AR-24, AR-25) |
+| Helpers | `codeops_deliver.py` + `codeops_deliver_workspace.py`; ordinary feature-code justification; plan discovery in `codeops_plan.py` (AR-29) |
 
 ## Specialist Agents
 
@@ -116,10 +123,10 @@ only to agent-template/installer/AGENTS-managed-block changes, which this plan d
 - `skills/deliver/SKILL.md` (new) and the coordinated skill/shared files in `03-05`
 - `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts` (new), `plugin/index.ts`
 - `scripts/codeops_deliver.py`, `scripts/codeops_deliver_workspace.py` (new), `scripts/codeops_plan.py`, `scripts/codeops_repo.py`
-- `scripts/codeops_repo_deliver.spec.test.mjs`, `scripts/codeops_repo_deliver.impl.test.mjs`, `scripts/codeops_deliver*.spec.test.mjs`, `scripts/codeops_plan_deliver*.spec.test.mjs`, `plugin/deliver-command*.test.mjs`, `scripts/deliver-*-content.*.test.mjs` (new)
+- `scripts/codeops_repo_detect.spec.test.mjs`, `scripts/codeops_repo_branch.spec.test.mjs`, `scripts/codeops_repo_pr.spec.test.mjs`, `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_deliver.impl.test.mjs`; `scripts/codeops_deliver_{register,questions,park,park_safety,answers,rederive,digest,classify,report,stage,workspace,workspace_restore}.spec.test.mjs`, `scripts/codeops_deliver.impl.test.mjs`, `scripts/codeops_deliver_workspace.impl.test.mjs`, `scripts/codeops_plan_deliver.spec.test.mjs`, `scripts/codeops_plan_deliver.impl.test.mjs`; `plugin/deliver-command.spec.test.mjs`, `plugin/deliver-command-registration.spec.test.mjs`, `plugin/deliver-command.impl.test.mjs`; `scripts/deliver-{skill-entry,skill-execution,skill-finish}-content.spec.test.mjs`, `scripts/deliver-skill-content.impl.test.mjs`, `scripts/deliver-{auto-design-layout,make-plan,preflight,exec-plan,shared-contracts,docs}-content.spec.test.mjs`, `scripts/deliver-wiring-content.impl.test.mjs` (new)
 - `codeops/test-map/content.json`, `README.md`, `CHANGELOG.md`
 
 ## Roadmap Sync
 
-`plans/00-roadmap.md` row RD-13 advances to `Plan Created` (📋) and links this plan through the
-`Implements: RD-13` declaration. Preflight advance is a later hook, not part of this plan.
+`plans/00-roadmap.md` row RD-13 is linked to this plan through the `Implements: RD-13` declaration:
+it starts at `Plan Created` (📋) and the preflight pass hook advances it to `Plan Preflighted` (🔬).

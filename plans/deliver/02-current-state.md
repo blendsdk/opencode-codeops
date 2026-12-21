@@ -52,15 +52,15 @@
 
 | File | Purpose | Changes Needed |
 |---|---|---|
-| `scripts/codeops_repo.py` | Single tracker/CI adapter | Add `/user` + branch allowlist, `detect` fields + `--strict`, `branch get`, `require_repo_enabled`, `pr create`, own-account comment dedupe |
+| `scripts/codeops_repo.py` | Single tracker/CI adapter | Add `/user` + branch allowlist, `detect` fields + `--strict`, `branch get`, `pr create`, own-account comment dedupe; reuse existing `require_capture` |
 | `scripts/codeops_repo_fixtures.mjs` | Fake `gh`/`git` harness | Add `/user` and default-branch defaults, `pr` command dispatch, `git rev-parse HEAD`, login fixture support |
-| `scripts/codeops_plan.py` | Read-only plan parser + mark | Add `deliver-plan` discovery and `mark --state open` |
+| `scripts/codeops_plan.py` | Read-only plan parser + mark | Add `deliver-plan` discovery only; keep existing mark states and sanctioned hand-edit restore |
 | `bin/lib/deliver-command.mjs`, `.d.mts` | New `/deliver` command helper | Create modeled on `enhance-command` |
 | `plugin/index.ts` | Plugin setup/registration | Register `/deliver` with feature detection and one warning |
 | `scripts/codeops_deliver.py` | New protocol/state helper | Create (AR-29) |
 | `scripts/codeops_deliver_workspace.py` | New local git workspace helper | Create (AR-29) |
 | `skills/deliver/SKILL.md` | New coordinating skill | Create (FR-1 … FR-14) |
-| `skills/make-plan/SKILL.md` | Planning skill | `--rd` input, issue folder/resume seam, question routing, roadmap ask mapping |
+| `skills/make-plan/SKILL.md` | Planning skill | `--rd`/`--plan-dir`/`--scope-baseline` inputs, issue folder/resume seam, trusted baseline, question routing; normal roadmap routing |
 | `skills/preflight/SKILL.md`, `report-format.md` | Preflight skill/report | Pass-status + design digest contract, `--continue`/stale routing, deliver fix authority, question routing |
 | `skills/exec-plan/SKILL.md`, `execution-protocol.md`, `commit-modes.md` | Execution skill/references | Deliver resume/stop mapping, `[!]` restore, headless candidate override, plan-end evidence |
 | `_shared/auto-design.md` | Auto-design policy | Add deliver root workflow and context propagation |
@@ -68,7 +68,7 @@
 | `_shared/issue-capture.md` | Capture protocol | Add deliver command-line override and TUI exception |
 | `_shared/ci-watch.md` | CI watch protocol | Document deliver stop mapping / bounded wait (owner stays here) |
 | `skills/git-commit/SKILL.md`, `skills/issues/SKILL.md` | Commit/issue contracts | Fix `Refs:` trailer wording in `issues`; preserve PR-body `Refs` distinction |
-| `README.md`, `CHANGELOG.md` | User/release docs | Add `/deliver`, headless setup, timeout/duration guidance, new adapter/helper changes |
+| `README.md`, `CHANGELOG.md` | User/release docs | Add `/deliver`, headless setup, timeout/duration guidance, recorded sandbox checklist, new adapter/helper changes |
 | `plugin/enhance-command.spec.test.mjs` | Existing plugin command test | Update expected command list to include `deliver` |
 | `codeops/test-map/content.json` | Content test list | Register new content spec/impl files |
 
@@ -139,4 +139,5 @@ updates docs.
 | Preflight digest normalization diverges from report format | Medium | Medium | One helper + report-format update + AC-16 tests; legacy reports treated stale |
 | Live tracker/branch behavior cannot be exercised in the test suite | Medium | Medium | Fake `gh`/`git` contracts for all deterministic paths; optional recorded sandbox steps for runtime only |
 | Git fetch of base adds network failure path | Low | Medium | Fail closed with `base-unavailable`; no working-tree mutation; rerun safe |
+| Cross-repository PR from an organization-owned fork is unsupported by installed gh 2.103.0 `--head` (external CLI limitation) | Low | Medium | Adapter follows FR-15 and passes the rendered `<owner>:<branch>` head; gh failure propagates through existing `_map_failure` closed codes (generic `cli-error`) / `follow-up-failed` with delivery pushed; no plan-local owner restriction; upgrade gh or use a user-owned fork |
 | Content tests exceed test size signal | Medium | Low | Split skill-content and wiring-content suites; measure at phase end |

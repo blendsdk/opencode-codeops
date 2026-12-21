@@ -43,7 +43,8 @@ export function registerDeliverCommand(ctx) // -> Promise<boolean>, feature-dete
 3. If the next token is also a bare issue reference (`#N` or all-digit `N`) before any follow-up
    word, reject as multiple leading references (e.g. `#12 #13`).
 4. Once the first non-reference token appears, every remaining token including later `#N` mentions
-   is the follow-up text, joined with single spaces between tokens (preserve internal content).
+   is the follow-up text, joined with single spaces between tokens (whitespace is normalized;
+   punctuation and later `#N` mentions are preserved).
 5. Reject (usage only) when: empty/whitespace argument; first token not a valid positive issue
    reference (e.g. `abc`, `#`, `0`, `-1`); or multiple leading references.
 
@@ -53,7 +54,7 @@ export function registerDeliverCommand(ctx) // -> Promise<boolean>, feature-dete
   `using CodeOps deliver issue #N <follow-up>` when there is one, trimmed with no trailing space.
   The submitted request keeps the invocation's `sessionID`, attachments/files, and delivery.
 - Invalid input shows exactly the usage line through a usage-only reply prompt and submits no
-  deliver request. The reply prompt text is deterministic, for example:
+  deliver request. The full reply prompt is the exact fixed literal:
 
   ```text
   The user ran `/deliver` with invalid input. Reply with exactly this line and do nothing else:
@@ -61,9 +62,8 @@ export function registerDeliverCommand(ctx) // -> Promise<boolean>, feature-dete
   Usage: /deliver <#N|N> [follow-up] — one issue per run.
   ```
 
-  `buildDeliverPrompt({ number: null, followUp: "", valid: false })` returns that usage-only text
-  (or an equivalent usage-only reply carrying the exact usage line); it must not contain a
-  `using CodeOps deliver issue` request.
+  `buildDeliverPrompt({ number: null, followUp: "", valid: false })` returns that exact text; it
+  must not contain a `using CodeOps deliver issue` request.
 
 ### Plugin registration
 
@@ -83,19 +83,20 @@ export function registerDeliverCommand(ctx) // -> Promise<boolean>, feature-dete
 
 | Error Case | Handling Strategy | AR Ref |
 |---|---|---|
-| Host lacks command or session prompt API | Return `false`; plugin logs one content-free warning; no throw | AR-29 |
-| Command transform throws | Return `false`; plugin logs one content-free warning | AR-29 |
-| Submission (`session.prompt`) throws | Swallow inside `execute`; host command loop continues | AR-29 |
-| Empty / non-numeric / `0` / multiple leading refs | Usage-only reply with exact usage line; no deliver request | AR-29 |
-| Follow-up contains later `#N` | Treated as follow-up text | AR-29 |
-| Attachments/files passed | Preserved on the submitted prompt | AR-29 |
+| Host lacks command or session prompt API | Return `false`; plugin logs one content-free warning; no throw | FR-12 / AR-158 |
+| Command transform throws | Return `false`; plugin logs one content-free warning | FR-12 / AR-158 |
+| Submission (`session.prompt`) throws | Swallow inside `execute`; host command loop continues | FR-12 / AR-158 |
+| Empty / non-numeric / `0` / multiple leading refs | Exact usage-only reply with the fixed usage line; no deliver request | FR-12 / AR-158 |
+| Follow-up contains later `#N` | Treated as follow-up text | FR-12 / AR-158 |
+| Attachments/files passed | Preserved on the submitted prompt | FR-12 / AR-158 |
 
 ## Testing Requirements
 
-`plugin/deliver-command.spec.test.mjs` (new) covers ST-37 … ST-39: exact submissions for
-`/deliver #12 then open a PR to develop`, `/deliver 12`, `/deliver #12 then fix #13`; exact usage
-line for empty, `abc`, `0`, `#12 #13`, and no deliver request; registration guard false cases;
-one described command; attachments/delivery preserved; execute never throws; plugin setup registers
-both commands when the API exists and completes without it. `plugin/deliver-command.impl.test.mjs`
-covers parser whitespace/leading-zero/multiline follow-up edge cases and the exact reply text.
-Update the existing enhance plugin test for two commands.
+`plugin/deliver-command.spec.test.mjs` (new) covers ST-37…ST-38: exact submissions for
+`/deliver #12 then open a PR to develop`, `/deliver 12`, `/deliver #12 then fix #13`; exact fixed
+reply literal for empty, `abc`, `0`, `#12 #13`, and no deliver request.
+`plugin/deliver-command-registration.spec.test.mjs` (new) covers ST-39: registration guard false
+cases; one described command; attachments/delivery preserved; execute never throws; plugin setup
+registers both commands when the API exists and completes without it.
+`plugin/deliver-command.impl.test.mjs` covers parser whitespace/leading-zero/multiline follow-up
+edge cases and the exact reply text. Update the existing enhance plugin test for two commands.
