@@ -29,3 +29,5 @@
 | RV-006 | 4 | MINOR | scripts/deliver-make-plan-content.spec.test.mjs, scripts/deliver-shared-contracts-content.spec.test.mjs | fixed |
 | RV-007 | 4 | MAJOR | README.md, scripts/deliver-docs-content.spec.test.mjs | fixed |
 | RV-008 | 4 | MINOR | scripts/deliver-docs-content.spec.test.mjs | fixed |
+| RV-001 | 5 | MINOR | skills/deliver/SKILL.md | fixed |
+| RV-002 | 5 | MINOR | skills/deliver/SKILL.md | fixed |
