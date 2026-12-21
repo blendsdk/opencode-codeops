@@ -47,7 +47,13 @@
           "scripts/issues-plan-content.spec.test.mjs",
           "scripts/issues-plan-content.impl.test.mjs",
           "scripts/ci-watch-content.spec.test.mjs",
-          "scripts/ci-watch-content.impl.test.mjs"
+          "scripts/ci-watch-content.impl.test.mjs",
+          "scripts/deliver-auto-design-layout-content.spec.test.mjs",
+          "scripts/deliver-make-plan-content.spec.test.mjs",
+          "scripts/deliver-preflight-content.spec.test.mjs",
+          "scripts/deliver-exec-plan-content.spec.test.mjs",
+          "scripts/deliver-shared-contracts-content.spec.test.mjs",
+          "scripts/deliver-docs-content.spec.test.mjs"
         ]
       },
       "durationSec": 40,

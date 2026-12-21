@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:45
-> **Progress**: 115/135 tasks (85%)
+> **Last Updated**: 2026-12-21 18:49
+> **Progress**: 116/135 tasks (86%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -597,7 +597,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`codeops/test-map/content.json` · AR-29
 **Objective**: Register the green wiring/docs content specs in the test map and prove map health.
 
-- [ ] 4.8.1 Append the six green wiring/docs content spec files (`deliver-auto-design-layout-content`, `deliver-make-plan-content`, `deliver-preflight-content`, `deliver-exec-plan-content`, `deliver-shared-contracts-content`, `deliver-docs-content`) as literal arguments to `content.guidance.run.command` in `codeops/test-map/content.json` and run `node bin/codeops-test.mjs check --strict` — `codeops/test-map/content.json`
+- [x] 4.8.1 Append the six green wiring/docs content spec files (`deliver-auto-design-layout-content`, `deliver-make-plan-content`, `deliver-preflight-content`, `deliver-exec-plan-content`, `deliver-shared-contracts-content`, `deliver-docs-content`) as literal arguments to `content.guidance.run.command` in `codeops/test-map/content.json` and run `node bin/codeops-test.mjs check --strict` — `codeops/test-map/content.json` ✅ (completed: 2026-12-21 18:49; content map registered; check strict map ok; full task gate passed)
 
 **Test slices**: `content.guidance` (task; map change triggers full gate)
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline HEAD`
