@@ -604,10 +604,12 @@ def rd_delivery(statuses: tuple[PlanStatus, ...]) -> dict[str, str]:
 
 
 
+#: Exact deliver-plan discovery marker line in a plan register.
 DELIVER_MARKER_LINE_RE = re.compile(r"^<!--\s*codeops:deliver-plan v1 issue=([1-9][0-9]*)\s*-->$")
 
 
 def _split_plan_row(line: str) -> list[str]:
+    """Split one Markdown table row on unescaped pipes into trimmed cells."""
     stripped = line.strip()
     if not (stripped.startswith("|") and stripped.endswith("|")):
         return []
@@ -634,6 +636,7 @@ def _split_plan_row(line: str) -> list[str]:
 
 
 def _deliver_marker_info(register_text: str, issue: int) -> tuple[bool, str | None, int]:
+    """Return marker presence, base, and open-question count for a register."""
     lines = register_text.splitlines()
     marker_index = -1
     for index, line in enumerate(lines):
@@ -672,7 +675,19 @@ def _deliver_marker_info(register_text: str, issue: int) -> tuple[bool, str | No
     return True, base, open_count
 
 
+
+def _deliver_gate_passed(register_text: str) -> bool:
+    """Return whether the register Status header starts with a passing gate marker."""
+    for line in register_text.splitlines():
+        match = re.match(r"^>\s*\*\*Status\*\*:\s*(.*)$", line.strip())
+        if match:
+            status = match.group(1).strip()
+            return status.startswith("✅") and "GATE PASSED" in status and "BLOCKED" not in status
+    return False
+
+
 def _implements_matches(index_text: str, issue: int, repository: str | None) -> bool:
+    """Return whether an Implements line matches issue and optional repository."""
     for target in parse_implements(index_text):
         if target == f"gh:{issue}":
             return True
@@ -688,6 +703,7 @@ def _implements_matches(index_text: str, issue: int, repository: str | None) -> 
 
 
 def _git_plan_output(root: Path, args: list[str]) -> tuple[int, str, str]:
+    """Run one bounded Git command for ref-based plan discovery."""
     try:
         completed = subprocess.run(
             ["git", *args],
@@ -706,6 +722,7 @@ def _git_plan_output(root: Path, args: list[str]) -> tuple[int, str, str]:
 
 
 def _deliver_plan_error(message: str) -> int:
+    """Print an invalid-input JSON error envelope and return exit status 1."""
     print(json.dumps({"ok": False, "code": "invalid-input", "message": message}))
     return 1
 
@@ -825,7 +842,7 @@ def deliver_plan_main(argv: list[str]) -> int:
         if not marker and not implements:
             continue
         files = plan_files(plan_rel)
-        gate_passed = bool(register_text and "✅ GATE PASSED" in register_text)
+        gate_passed = bool(register_text and _deliver_gate_passed(register_text))
         missing: list[str] = []
         if "00-ambiguity-register.md" not in files:
             missing.append("00-ambiguity-register.md")

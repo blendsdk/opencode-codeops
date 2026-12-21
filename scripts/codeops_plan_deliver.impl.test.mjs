@@ -123,6 +123,26 @@ describe("deliver-plan implementation edges", () => {
     assert.ok(onlyIndex.missing.includes("99-execution-plan.md"))
   })
 
+  it("should require the register status header rather than quoted gate wording", () => {
+    const root = tempDir()
+    writeFiles(root, {
+      "plans/quoted/00-ambiguity-register.md": [
+        "# Ambiguity Register: Q", "",
+        "> **Status**: ❌ GATE BLOCKED — 1 items unresolved",
+        "> example: ✅ GATE PASSED",
+        "",
+        "## Deliver questions", "",
+        MARKER, "Base: main", "",
+        "| Q | AR | Question | Options | Status | Answer | Comment |",
+        "|---|---|---|---|---|---|---|", "",
+      ].join("\n"),
+    })
+    const result = runPlan(["deliver-plan", "--root", root, "--issue", "12", "--json"])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(result.json.matches[0].gatePassed, false)
+    assert.equal(result.json.matches[0].complete, false)
+  })
+
   it("should reject malformed arguments and unresolvable refs", () => {
     const root = tempDir()
     for (const args of [

@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from codeops_repo import scrub_text  # noqa: E402
 from codeops_plan import parse_issue_closes, parse_tasks  # noqa: E402
 
+#: Fixed outcome reason catalog keyed by stable code; every text stays within 120 characters.
 REASON_CATALOG: Dict[str, str] = {
     "verified": "delivery verified and pushed",
     "already-done": "already complete",
@@ -97,6 +98,7 @@ REASON_CATALOG: Dict[str, str] = {
     "blocked-task": "plan has an unresolved blocked task",
 }
 
+#: Closed origin enum for deliver question records.
 ORIGINS = (
     "scope",
     "planning",
@@ -107,12 +109,16 @@ ORIGINS = (
     "security-finding",
     "follow-up",
 )
+#: Visibility values accepted by helper security checks.
 VISIBILITIES = ("private", "public", "internal", "unknown")
+#: Bounds shared with the adapter comment and option contracts.
 MAX_COMMENT = 60000
 MAX_OPTIONS = 26
 MIN_OPTIONS = 2
 MAX_PARAPHRASE = 500
+#: Branch/base reference syntax accepted by deliver helpers.
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
+#: Delivery register and comment markers understood by the helper.
 DELIVER_HEADING_RE = re.compile(r"^##\s+Deliver questions\s*$")
 MARKER_RE = re.compile(r"^<!--\s*codeops:deliver-plan v1 issue=([1-9][0-9]*)\s*-->$")
 QUESTIONS_MARKER_RE = re.compile(
@@ -121,10 +127,13 @@ QUESTIONS_MARKER_RE = re.compile(
 QUESTIONS_MARKER_ANY_RE = re.compile(
     r"<!--\s*codeops:deliver-questions v1 body=([0-9a-f]{16})\s*-->"
 )
+#: Fixed deliver questions table columns and separator.
 DELIVER_COLUMNS = ["Q", "AR", "Question", "Options", "Status", "Answer", "Comment"]
 DELIVER_HEADER_LINE = "| Q | AR | Question | Options | Status | Answer | Comment |"
 DELIVER_SEPARATOR_LINE = "|---|----|----------|---------|--------|--------|---------|"
+#: Control-character run collapsed before table or comment output.
 CONTROL_RUN_RE = re.compile(r"[\r\n\t\x00-\x1f\x7f-\x9f]+")
+#: Option labels rendered in question comments.
 OPTION_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
@@ -138,20 +147,24 @@ class LocalError(Exception):
 
 
 def _print(payload: Dict[str, Any]) -> None:
+    """Print one JSON payload object to standard output."""
     print(json.dumps(payload, ensure_ascii=False))
 
 
 def _ok(payload: Dict[str, Any]) -> int:
+    """Print a success envelope with extra fields and return exit status 0."""
     _print({"ok": True, **payload})
     return 0
 
 
 def _fail(error: LocalError) -> int:
+    """Print a closed refusal envelope and return exit status 1."""
     _print({"ok": False, "code": error.code, "message": error.message})
     return 1
 
 
 def _resolve_root(root_text: str) -> Path:
+    """Resolve and validate the repository root directory, or raise invalid-input."""
     try:
         root = Path(root_text).resolve(strict=True)
     except (OSError, ValueError, RuntimeError):
@@ -162,6 +175,7 @@ def _resolve_root(root_text: str) -> Path:
 
 
 def _resolve_plan_dir(root: Path, plan_text: str) -> Path:
+    """Resolve a plan directory against the repository root, rejecting escapes."""
     candidate = Path(plan_text)
     if not candidate.is_absolute():
         candidate = root / candidate
@@ -177,6 +191,7 @@ def _resolve_plan_dir(root: Path, plan_text: str) -> Path:
 
 
 def _register_path(root: Path, plan_dir: Path) -> Path:
+    """Return the contained register path for a plan, rejecting symlink escapes."""
     path = plan_dir / "00-ambiguity-register.md"
     try:
         resolved = path.resolve(strict=False)
@@ -192,23 +207,27 @@ def _register_path(root: Path, plan_dir: Path) -> Path:
 
 
 def _validate_ref(value: str, label: str) -> str:
+    """Validate a branch or path reference and raise invalid-input when malformed."""
     if not isinstance(value, str) or not REF_RE.fullmatch(value or "") or ".." in (value or ""):
         raise LocalError("invalid-input", f"{label} is not a valid reference")
     return value
 
 
 def _scrub(text: str, root: Path) -> str:
+    """Scrub tracker-derived text with the adapter scrubber and collapse control runs."""
     scrubbed, _ = scrub_text(text, root)
     collapsed = CONTROL_RUN_RE.sub(" ", scrubbed)
     return collapsed
 
 
 def _escape_cell(text: str) -> str:
+    """Collapse control runs and escape backslashes and pipes for one table cell."""
     collapsed = CONTROL_RUN_RE.sub(" ", text)
     return collapsed.replace("\\", "\\\\").replace("|", "\\|")
 
 
 def _unescape_cell(text: str) -> str:
+    """Decode escaped backslashes and pipes from one table cell."""
     result: List[str] = []
     index = 0
     while index < len(text):
@@ -223,6 +242,7 @@ def _unescape_cell(text: str) -> str:
 
 
 def _split_row(line: str) -> List[str]:
+    """Split one Markdown table row on unescaped pipes into trimmed cells."""
     stripped = line.strip()
     if not (stripped.startswith("|") and stripped.endswith("|")) or len(stripped) < 2:
         raise LocalError("invalid-register", "malformed register table row")
@@ -249,14 +269,17 @@ def _split_row(line: str) -> List[str]:
 
 
 def _render_row(cells: List[str]) -> str:
+    """Render escaped table cells as one Markdown table row."""
     return "| " + " | ".join(_escape_cell(cell) for cell in cells) + " |"
 
 
 def _strip_eol(line: str) -> str:
+    """Remove a line's trailing CR/LF characters."""
     return line.rstrip("\r\n")
 
 
 def _atomic_write(path: Path, text: str) -> None:
+    """Atomically replace a file with UTF-8 text, preserving permissions."""
     path.parent.mkdir(parents=True, exist_ok=True)
     target = path.resolve()
     temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
@@ -316,6 +339,7 @@ def _find_shared_table(
 
 
 def _find_deliver_section(lines: List[str]) -> Optional[Tuple[int, int]]:
+    """Locate the level-two Deliver questions section bounds in register lines."""
     start = -1
     for index, line in enumerate(lines):
         if DELIVER_HEADING_RE.match(_strip_eol(line).strip()):
@@ -334,6 +358,7 @@ def _find_deliver_section(lines: List[str]) -> Optional[Tuple[int, int]]:
 def _parse_deliver_section(
     lines: List[str],
 ) -> Tuple[int, int, Dict[str, Any], List[Dict[str, Any]]]:
+    """Parse marker, base, table header, and rows of the deliver section."""
     section = _find_deliver_section(lines)
     if section is None:
         raise LocalError("invalid-register", "the deliver questions section is missing")
@@ -395,6 +420,7 @@ def _parse_deliver_section(
 def _parse_deliver_row(
     cells: List[str], seen_q: set, seen_ar: set, line_index: int
 ) -> Dict[str, Any]:
+    """Validate and decode one deliver questions table row."""
     q_text, ar_text, question, options_text, status, answer, comment = cells
     q_match = re.fullmatch(r"Q([1-9][0-9]*)", q_text.strip())
     if not q_match:
@@ -449,6 +475,7 @@ def _parse_deliver_row(
 def _load_register_document(
     root: Path, plan_dir: Path
 ) -> Tuple[Path, str, List[str], Dict[str, Any]]:
+    """Load and validate the register, markers, and deliver rows for a plan."""
     path = _register_path(root, plan_dir)
     if not path.is_file():
         raise LocalError("invalid-register", "the deliver register does not exist")
@@ -479,7 +506,19 @@ def _load_register_document(
     }
 
 
+
+def _register_gate_passed(register_text: str) -> bool:
+    """Return whether the register's Status header starts with a passing gate marker."""
+    for line in register_text.splitlines():
+        match = re.match(r"^>\s*\*\*Status\*\*:\s*(.*)$", line.strip())
+        if match:
+            status = match.group(1).strip()
+            return status.startswith("✅") and "GATE PASSED" in status and "BLOCKED" not in status
+    return False
+
+
 def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[str, Any]:
+    """Create or make idempotent the plan register and Deliver questions section."""
     if issue <= 0:
         raise LocalError("invalid-input", "issue must be a positive integer")
     validated_base = _validate_ref(base, "base branch")
@@ -500,7 +539,10 @@ def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[st
     plan_name = plan_dir.name or "Plan"
 
     if register.exists():
-        text = register.read_text(encoding="utf-8")
+        try:
+            text = register.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise LocalError("invalid-register", "the register could not be read")
         lines = text.splitlines(keepends=True)
         markers = [
             (index, match)
@@ -516,6 +558,7 @@ def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[st
                 )
             header_index, last_index, _, _ = _find_shared_table(lines)
             block = [
+                "\n",
                 "## Deliver questions\n",
                 "\n",
                 f"{marker}\n",
@@ -593,6 +636,7 @@ def _register_init(root: Path, plan_text: str, issue: int, base: str) -> Dict[st
 
 
 def _load_json_file(path_text: str, label: str) -> Any:
+    """Read and decode a JSON file, raising invalid-input on failure."""
     try:
         raw = Path(path_text).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -604,6 +648,7 @@ def _load_json_file(path_text: str, label: str) -> Any:
 
 
 def _validate_question_record(record: Any, index: int, allow_q: bool = False) -> Dict[str, Any]:
+    """Validate one closed-schema question record and return its normalized fields."""
     if not isinstance(record, dict):
         raise LocalError("invalid-input", f"question {index} must be an object")
     allowed = {"category", "question", "options", "security", "origin", "uncertain"}
@@ -653,6 +698,7 @@ def _validate_question_record(record: Any, index: int, allow_q: bool = False) ->
 
 
 def _validate_questions(payload: Any, allow_q: bool = False) -> List[Dict[str, Any]]:
+    """Validate a JSON array of question records."""
     if not isinstance(payload, list):
         raise LocalError("invalid-input", "questions must be a JSON array")
     return [
@@ -662,6 +708,7 @@ def _validate_questions(payload: Any, allow_q: bool = False) -> List[Dict[str, A
 
 
 def _question_is_security(record: Dict[str, Any]) -> bool:
+    """Return whether a question record is security-classified."""
     return bool(
         record.get("security") is True
         or record.get("origin") == "security-finding"
@@ -673,6 +720,7 @@ def _question_is_security(record: Dict[str, Any]) -> bool:
 def _refuse_security(
     records: List[Dict[str, Any]], visibility: str
 ) -> bool:
+    """Refuse security questions on non-private visibility and return the security flag."""
     security = any(_question_is_security(record) for record in records)
     if security and visibility != "private":
         raise LocalError(
@@ -683,6 +731,7 @@ def _refuse_security(
 
 
 def _check_questions(visibility: str, questions_path: str) -> Dict[str, Any]:
+    """Validate questions and enforce their visibility security rule."""
     records = _validate_questions(_load_json_file(questions_path, "questions file"))
     security = _refuse_security(records, visibility)
     return {"security": security}
@@ -690,10 +739,12 @@ def _check_questions(visibility: str, questions_path: str) -> Dict[str, Any]:
 
 
 def _hash_body(body: str) -> str:
+    """Return the first 16 lowercase hex characters of SHA-256 over a UTF-8 body."""
     return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
 
 
-def _parse_issue_file(path_text: str, expected_issue: int) -> Dict[str, Any]:
+def _parse_issue_file(path_text: str, expected_issue: int, root: Path) -> Dict[str, Any]:
+    """Validate and normalize the issue-get envelope, comments, and body hash."""
     data = _load_json_file(path_text, "issue file")
     if not isinstance(data, dict):
         raise LocalError("invalid-input", "issue file must contain a JSON object")
@@ -733,8 +784,14 @@ def _parse_issue_file(path_text: str, expected_issue: int) -> Dict[str, Any]:
             or not isinstance(comment_body, str)
             or not isinstance(created, str)
             or not isinstance(url, str)
+            or not url.strip()
+            or CONTROL_RUN_RE.search(url)
+            or not re.fullmatch(r"https?://\S+", url)
         ):
             raise LocalError("invalid-input", f"comment {index} is malformed")
+        normalized_url = _scrub(url, root)
+        if not normalized_url or CONTROL_RUN_RE.search(normalized_url):
+            raise LocalError("invalid-input", f"comment {index} url is malformed")
         normalized.append(
             {
                 "id": comment_id,
@@ -742,7 +799,7 @@ def _parse_issue_file(path_text: str, expected_issue: int) -> Dict[str, Any]:
                 "authorAssociation": association,
                 "body": comment_body,
                 "createdAt": created,
-                "url": url,
+                "url": normalized_url,
             }
         )
     return {
@@ -756,6 +813,7 @@ def _parse_issue_file(path_text: str, expected_issue: int) -> Dict[str, Any]:
 def _parse_shared_rows(
     lines: List[str],
 ) -> Tuple[int, int, List[str], List[Dict[str, Any]]]:
+    """Parse numbered rows from the shared ambiguity register table."""
     header_index, last, header_cells, row_indices = _find_shared_table(lines)
     if header_cells[4] not in ("Decision", "User Decision"):
         raise LocalError("invalid-register", "the shared register decision column is malformed")
@@ -776,6 +834,7 @@ def _parse_shared_rows(
 def _validate_lockstep(
     deliver_rows: List[Dict[str, Any]], shared_rows: List[Dict[str, Any]]
 ) -> None:
+    """Verify deliver rows and shared register rows match one-to-one."""
     shared_numbers = {row["number"] for row in shared_rows}
     deliver_numbers = {row["ar_number"] for row in deliver_rows}
     for row in deliver_rows:
@@ -787,6 +846,7 @@ def _validate_lockstep(
 
 
 def _insert_lines(lines: List[str], index: int, additions: List[str]) -> List[str]:
+    """Insert newline-terminated lines at one position, preserving surrounding bytes."""
     if not additions:
         return lines
     prefix = list(lines[:index])
@@ -798,6 +858,7 @@ def _insert_lines(lines: List[str], index: int, additions: List[str]) -> List[st
 
 
 def _option_lines(question: str, options: List[str], q_label: str) -> List[str]:
+    """Render one question's text, lettered options, and reply instructions."""
     lines = [f"{q_label}: {question}"]
     for index, option in enumerate(options):
         lines.append(f"{OPTION_LETTERS[index]}) {option}")
@@ -811,6 +872,7 @@ def _render_questions_comment(
     open_qs: List[str],
     repark_trigger: Optional[str] = None,
 ) -> str:
+    """Render the marker-stamped questions comment with optional repark trigger."""
     open_set = set(open_qs)
     lines = [f"<!-- codeops:deliver-questions v1 body={body_hash} -->"]
     if repark_trigger:
@@ -824,6 +886,7 @@ def _render_questions_comment(
 
 
 def _row_view(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the public view of one deliver question row."""
     return {
         "q": row["q"],
         "ar": row["ar"],
@@ -843,11 +906,12 @@ def _park(
     visibility: str,
     questions_path: str,
 ) -> Dict[str, Any]:
+    """Park questions into both register tables and render their comment."""
     if issue <= 0:
         raise LocalError("invalid-input", "issue must be a positive integer")
     records = _validate_questions(_load_json_file(questions_path, "questions file"))
     _refuse_security(records, visibility)
-    issue_data = _parse_issue_file(issue_path, issue)
+    issue_data = _parse_issue_file(issue_path, issue, root)
     register, _, lines, document = _load_register_document(root, _resolve_plan_dir(root, plan_text))
     if document["issue"] != issue:
         raise LocalError("invalid-register", "the deliver register belongs to another issue")
@@ -911,16 +975,20 @@ def _park(
 
 
 
+#: Author associations whose answers are trusted.
 TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
+#: Standalone answer-line and markdown fence patterns.
 ATTEMPT_RE = re.compile(r"^[Qq]([0-9]+)\s*:(.*)$")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
 
 
 def _comment_key(comment: Dict[str, Any]) -> Tuple[str, int]:
+    """Return the deterministic (createdAt, id) ordering key for a comment."""
     return (comment["createdAt"], comment["id"])
 
 
 def _answer_attempts(body: str) -> Dict[int, List[str]]:
+    """Extract standalone Qn answer attempts from a comment body."""
     attempts: Dict[int, List[str]] = {}
     fence_char = ""
     fence_length = 0
@@ -951,6 +1019,7 @@ def _answer_attempts(body: str) -> Dict[int, List[str]]:
 def _authoritative_comment(
     comments: List[Dict[str, Any]], login: str
 ) -> Optional[Tuple[Dict[str, Any], str]]:
+    """Select the newest own-account questions comment and its body hash."""
     lowered = login.casefold()
     matches: List[Tuple[Tuple[str, int], Dict[str, Any], str]] = []
     for comment in comments:
@@ -967,6 +1036,7 @@ def _authoritative_comment(
 
 
 def _load_paraphrases(path_text: Optional[str], root: Path) -> Dict[str, str]:
+    """Load, scrub, and bound paraphrase summaries keyed by question and comment URL."""
     if not path_text:
         return {}
     payload = _load_json_file(path_text, "paraphrases file")
@@ -986,6 +1056,7 @@ def _load_paraphrases(path_text: Optional[str], root: Path) -> Dict[str, str]:
 
 
 def _render_shared_decision(row: Dict[str, Any]) -> Tuple[str, str]:
+    """Return the shared register decision and status cells for a deliver row."""
     if row["status"] == "open":
         return "—", "❌ Open"
     return (
@@ -995,10 +1066,12 @@ def _render_shared_decision(row: Dict[str, Any]) -> Tuple[str, str]:
 
 
 def _answer_view(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the resolved-answer view of one deliver row."""
     return {"q": row["q"], "answer": row["answer"], "comment": row["comment"]}
 
 
 def _normalize_question(text: str) -> str:
+    """Normalize whitespace for semantic question comparison."""
     return re.sub(r"\s+", " ", text.strip())
 
 
@@ -1012,11 +1085,12 @@ def _resolve_answers(
     rederived_path: Optional[str] = None,
     paraphrases_path: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """Resolve trusted answers, re-derive questions, and render repark comments."""
     if issue <= 0:
         raise LocalError("invalid-input", "issue must be a positive integer")
     if not isinstance(login, str) or not login.strip():
         raise LocalError("invalid-input", "login must be a non-empty string")
-    issue_data = _parse_issue_file(issue_path, issue)
+    issue_data = _parse_issue_file(issue_path, issue, root)
     if issue_data["truncated"]:
         raise LocalError("invalid-state", "the issue comment read is truncated")
     register, original_text, lines, document = _load_register_document(
@@ -1374,6 +1448,7 @@ def _resolve_answers(
 
 
 
+#: Execution-owned task status suffixes and inline scope metadata normalized from plans.
 STATUS_SUFFIX_RE = re.compile(
     r"\s+(?:✅|⏳|🚫)\s*\((?:completed|implemented|Blocked)(?::|\s+\d{4}-)"
     r"(?:(?!\s(?:✅|⏳|🚫)\s*\().)*?\)(?:\s+[—–-]\s+(?:(?!(?:✅|⏳|🚫)\s*\().)*)?\s*$"
@@ -1384,6 +1459,7 @@ INLINE_SCOPE_RE = re.compile(
 
 
 def _normalize_execution_plan(text: str) -> str:
+    """Normalize execution-owned metadata in an execution plan for digestion."""
     output: List[str] = []
     skip_expected_continuation = False
     for raw_line in text.splitlines(keepends=True):
@@ -1428,6 +1504,7 @@ def _normalize_execution_plan(text: str) -> str:
 
 
 def _plan_digest(root: Path, plan_text: str) -> str:
+    """Compute the SHA-256 digest over sorted normalized design artifacts."""
     plan_dir = _resolve_plan_dir(root, plan_text)
     names = [
         "00-index.md",
@@ -1457,6 +1534,7 @@ def _plan_digest(root: Path, plan_text: str) -> str:
 
 
 def _preflight_state(root: Path, plan_text: str) -> Dict[str, Any]:
+    """Classify the plan preflight state and return the current and reported digests."""
     plan_dir = _resolve_plan_dir(root, plan_text)
     digest = _plan_digest(root, plan_text)
     report = plan_dir / "00-preflight-report.md"
@@ -1494,6 +1572,7 @@ def _preflight_state(root: Path, plan_text: str) -> Dict[str, Any]:
 
 
 def _classify_text(text: str) -> Optional[str]:
+    """Classify one question-tool result text family."""
     lowered = text.replace("\u2019", "'").lower()
     if "user has answered your questions:" in lowered:
         return "answered"
@@ -1514,6 +1593,7 @@ def _classify_text(text: str) -> Optional[str]:
 
 
 def _classify_json(value: Any) -> Optional[str]:
+    """Classify a decoded question-tool result object."""
     if isinstance(value, str):
         return _classify_text(value)
     if not isinstance(value, dict):
@@ -1565,6 +1645,7 @@ def _classify_json(value: Any) -> Optional[str]:
 
 
 def _classify_question(result_path: str) -> str:
+    """Read and classify one question-tool result file."""
     try:
         raw = Path(result_path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -1586,6 +1667,7 @@ def _classify_question(result_path: str) -> str:
 
 
 def _report(args: argparse.Namespace) -> Dict[str, Any]:
+    """Validate report inputs and render the outcome line and status body."""
     issue_text = str(args.issue or "")
     if not re.fullmatch(r"[0-9]+", issue_text) or int(issue_text) <= 0:
         raise LocalError("invalid-input", "issue must be a positive integer")
@@ -1650,6 +1732,7 @@ def _report(args: argparse.Namespace) -> Dict[str, Any]:
 
 
 def _plan_complete(root: Path, plan_dir: Path) -> bool:
+    """Return whether the plan has all required documents and a passed gate header."""
     required = [
         "00-index.md",
         "01-requirements.md",
@@ -1670,10 +1753,11 @@ def _plan_complete(root: Path, plan_dir: Path) -> bool:
         text = register.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
-    return "✅ GATE PASSED" in text
+    return _register_gate_passed(text)
 
 
 def _parse_bool(value: str, label: str) -> bool:
+    """Parse a strict true/false CLI flag value."""
     if value == "true":
         return True
     if value == "false":
@@ -1682,16 +1766,33 @@ def _parse_bool(value: str, label: str) -> bool:
 
 
 def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
+    """Parse exact delivery verification bullets outside fenced blocks."""
     lines = text.splitlines()
+    fence: Optional[str] = None
     start = None
     for index, line in enumerate(lines):
-        if line.strip() == "## Delivery verification":
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            marker = stripped[:3]
+            fence = None if fence == marker else (fence or marker)
+            continue
+        if fence:
+            continue
+        if stripped == "## Delivery verification":
             start = index
             break
     if start is None:
         return None
     end = len(lines)
+    fence = None
     for index in range(start + 1, len(lines)):
+        stripped = lines[index].strip()
+        if stripped.startswith(("```", "~~~")):
+            marker = stripped[:3]
+            fence = None if fence == marker else (fence or marker)
+            continue
+        if fence:
+            continue
         if lines[index].startswith("## "):
             end = index
             break
@@ -1702,7 +1803,15 @@ def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
         "verified-at": re.compile(r"^- verified-at: (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)$"),
         "ci-closure": re.compile(r"^- ci-closure: (settled|active|red)$"),
     }
+    fence = None
     for line in lines[start + 1 : end]:
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            marker = stripped[:3]
+            fence = None if fence == marker else (fence or marker)
+            continue
+        if fence:
+            continue
         for key, pattern in patterns.items():
             match = pattern.match(line)
             if match:
@@ -1715,6 +1824,7 @@ def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
 
 
 def _git(root: Path, args: List[str]) -> Tuple[int, str, str]:
+    """Run one bounded local Git command and return its exit code and output."""
     try:
         completed = subprocess.run(
             ["git", *args],
@@ -1735,6 +1845,7 @@ def _git(root: Path, args: List[str]) -> Tuple[int, str, str]:
 def _head_is_current(
     root: Path, plan_rel: str, verified_head: str, current_head: str
 ) -> bool:
+    """Return whether verified-head equals current-head or trails by ledger-only commits."""
     verified = verified_head.lower()
     current = current_head.lower()
     if verified == current:
@@ -1751,7 +1862,7 @@ def _head_is_current(
         if len(parts) > 2:
             allowed.add(f"codeops/features/{parts[2]}/00-roadmap.md")
     for sha in [line.strip() for line in output.splitlines() if line.strip()]:
-        code, files, _ = _git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", sha])
+        code, files, _ = _git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-m", sha])
         if code != 0:
             return False
         changed = [line.strip() for line in files.splitlines() if line.strip()]
@@ -1761,6 +1872,7 @@ def _head_is_current(
 
 
 def _stage(args: argparse.Namespace) -> Dict[str, Any]:
+    """Derive the current rerun stage and catalog reason from plan evidence and flags."""
     try:
         open_questions = int(args.open_questions)
     except (TypeError, ValueError):
@@ -1790,14 +1902,20 @@ def _stage(args: argparse.Namespace) -> Dict[str, Any]:
         return {"stage": "preflight-rescan", "reason": None}
     if preflight == "blocked":
         return {"stage": "stopped", "reason": "preflight-blocked"}
-    plan_text = (plan_dir / "99-execution-plan.md").read_text(encoding="utf-8")
+    try:
+        plan_text = (plan_dir / "99-execution-plan.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise LocalError("invalid-input", "the execution plan could not be read")
     tasks = parse_tasks(plan_text)
     if not tasks or any(task.marker.lower() != "x" for task in tasks):
         return {"stage": "exec", "reason": None}
     findings_path = plan_dir / "05-findings.md"
     if not findings_path.is_file() or findings_path.is_symlink():
         return {"stage": "exec", "reason": None}
-    findings_text = findings_path.read_text(encoding="utf-8")
+    try:
+        findings_text = findings_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise LocalError("invalid-input", "the findings ledger could not be read")
     evidence = _parse_delivery_evidence(findings_text)
     if evidence is None or evidence["final-verify"] != "pass":
         return {"stage": "exec", "reason": None}
@@ -1822,6 +1940,7 @@ def _stage(args: argparse.Namespace) -> Dict[str, Any]:
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser for all deliver helper subcommands."""
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     register = commands.add_parser("register-init", help="create or ready a deliver register")
@@ -1877,6 +1996,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """Dispatch one deliver helper command and print its JSON envelope."""
     args = _build_parser().parse_args(argv)
     try:
         if args.command == "register-init":

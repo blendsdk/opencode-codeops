@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, it } from "node:test"
 
@@ -130,6 +130,22 @@ for method, path in [
     assert.ok(pinIndex >= 0, "the repository pin must still be added")
   })
 
+  it("should accept a 60,000-astral-character body written with surrogate escapes", () => {
+    const fixture = forkFixture({ branch: HEAD_BRANCH })
+    fixture.gitState.head = HEAD
+    const bin = prBin(fixture)
+    const dir = scratch(fixture)
+    const raw = `{"title":"Astral","body":"${"\\ud83d\\ude00".repeat(60000)}","base":"develop"}`
+    const file = join(fixture.repo, "astral.json")
+    writeFileSync(file, raw, "utf8")
+    const result = run(fixture, bin, ["pr", "create", "--payload", file], {
+      env: { CODEOPS_TMPDIR: dir },
+    })
+    assert.equal(result.status, 0, result.stdout)
+    const call = bin.ghLog().find((entry) => entry.key === "pr create")
+    assert.equal(call.bodyFile, "😀".repeat(60000))
+  })
+
   it("should reject malformed JSON, non-object payloads, and oversized raw payloads", () => {
     const fixture = forkFixture({ branch: HEAD_BRANCH })
     fixture.gitState.head = HEAD
@@ -160,6 +176,15 @@ describe("provider read counts and cleanup", () => {
     const paths = apiCalls(bin).map((entry) => entry.argv[1])
     assert.equal(paths.filter((path) => path === "/user").length, 1)
     assert.equal(paths.filter((path) => path === "/repos/org/proj").length, 1)
+
+    const signedOut = forkFixture()
+    const signedOutBin = makeBin({
+      gitState: signedOut.gitState,
+      ghState: { version: "2.103.0", signedIn: false, responses: {} },
+    })
+    const signedOutResult = run(signedOut, signedOutBin, ["detect"])
+    assert.equal(signedOutResult.status, 0, signedOutResult.stdout)
+    assert.match(signedOutResult.json().warnings.join("\n"), /not-authenticated/)
   })
 
   it("should perform exactly one base, push, and PR-list read and clean the body file", () => {
@@ -256,6 +281,19 @@ describe("malformed responses, scrubbing, and head rendering", () => {
     })
     assert.equal(result.status, 1)
     assert.equal(result.json().error.code, "invalid-input")
+    assert.equal(bin.ghLog().some((entry) => entry.key === "pr create"), false)
+
+    const tmp = join(fixture.repo, "codeops", "tmp")
+    const real = join(tmp, "real")
+    const child = join(real, "child")
+    mkdirSync(child, { recursive: true })
+    const alias = join(tmp, "alias")
+    symlinkSync(real, alias)
+    const ancestor = run(fixture, bin, ["pr", "create", "--payload", prPayload(fixture)], {
+      env: { CODEOPS_TMPDIR: join(alias, "child") },
+    })
+    assert.equal(ancestor.status, 1)
+    assert.equal(ancestor.json().error.code, "invalid-input")
     assert.equal(bin.ghLog().some((entry) => entry.key === "pr create"), false)
   })
 })

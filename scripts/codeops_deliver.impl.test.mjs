@@ -268,3 +268,179 @@ describe("path containment and no-write refusals", () => {
     assert.equal(truncated.json.code, "invalid-state")
   })
 })
+
+function writePlanTree(root, { gatePassed = true, tasksDone = true } = {}) {
+  const planDir = join(root, "plans", "demo")
+  mkdirSync(planDir, { recursive: true })
+  writeFileSync(join(planDir, "00-index.md"), "# Demo\n\n> **Implements**: RD-1\n", "utf8")
+  writeFileSync(join(planDir, "00-ambiguity-register.md"), gatePassed
+    ? "# Ambiguity Register: Demo\n\n> **Status**: ✅ GATE PASSED — all 0 items resolved\n"
+    : "# Ambiguity Register: Demo\n\n> **Status**: ❌ GATE BLOCKED — 1 items unresolved\n> note: ✅ GATE PASSED example\n", "utf8")
+  writeFileSync(join(planDir, "01-requirements.md"), "# R\n", "utf8")
+  writeFileSync(join(planDir, "02-current-state.md"), "# C\n", "utf8")
+  writeFileSync(join(planDir, "03-01-design.md"), "# D\n", "utf8")
+  writeFileSync(join(planDir, "07-testing-strategy.md"), "# T\n", "utf8")
+  writeFileSync(join(planDir, "99-execution-plan.md"), `# Plan\n\n- [${tasksDone ? "x" : " "}] 1.1.1 Task\n`, "utf8")
+  return planDir
+}
+
+function stage(root, head, overrides = {}) {
+  const flags = {
+    pushed: true, clean: true, committed: true, roadmap: "absent", ...overrides,
+  }
+  return runHelper([
+    "stage", "--root", root, "--plan-dir", "plans/demo", "--open-questions", "0",
+    "--current-head", head, "--outcome-pushed", String(flags.pushed),
+    "--worktree-clean", String(flags.clean), "--evidence-committed", String(flags.committed),
+    "--roadmap-state", flags.roadmap,
+  ])
+}
+
+describe("phase 2 review regressions", () => {
+  it("should validate and scrub tracker comment URLs at every write boundary", () => {
+    const root = tempRoot()
+    const { issue, parkedComment } = setupParked(root)
+    const marker = parkedComment.split("\n")[0]
+    const questionComment = {
+      id: 100, author: "alice", authorAssociation: "OWNER", body: marker,
+      createdAt: "2026-01-01T00:00:00Z", url: "https://example.test/q/100",
+    }
+    const reply = {
+      id: 101, author: "bob", authorAssociation: "OWNER", body: "Q1: A",
+      createdAt: "2026-01-01T00:01:00Z", url: "https://example.test/c/101?token=supersecret123",
+    }
+    writeFileSync(issue, JSON.stringify({
+      issue: { number: 12, body: "Body" }, comments: [questionComment, reply], truncated: false,
+    }), "utf8")
+    const result = runHelper([
+      "resolve-answers", "--root", root, "--plan-dir", "plans/issue-12", "--issue", "12",
+      "--issue-file", issue, "--login", "alice", "--visibility", "private",
+    ])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    const url = result.json.resolved[0].comment
+    assert.ok(!url.includes("supersecret123"))
+    assert.match(url, /REDACTED:credential/)
+    assert.ok(!readFileSync(join(root, "plans/issue-12/00-ambiguity-register.md"), "utf8").includes("supersecret123"))
+
+    writeFileSync(issue, JSON.stringify({
+      issue: { number: 12, body: "Body" },
+      comments: [questionComment, { ...reply, url: "https://example.test/c/101\nnext" }],
+      truncated: false,
+    }), "utf8")
+    const invalid = runHelper([
+      "resolve-answers", "--root", root, "--plan-dir", "plans/issue-12", "--issue", "12",
+      "--issue-file", issue, "--login", "alice", "--visibility", "private",
+    ])
+    assert.equal(invalid.status, 1)
+    assert.equal(invalid.json.code, "invalid-input")
+  })
+
+  it("should require the status header for gate pass and reject a blocked header with quoted wording", () => {
+    const root = tempRoot()
+    writePlanTree(root, { gatePassed: false })
+    const result = stage(root, "a".repeat(40))
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.deepEqual(result.json, { ok: true, stage: "plan", reason: null })
+  })
+
+  it("should ignore delivery verification headings and bullets inside fenced blocks", () => {
+    const root = tempRoot()
+    const planDir = writePlanTree(root)
+    const digest = runHelper(["plan-digest", "--root", root, "--plan-dir", "plans/demo"]).json.digest
+    writeFileSync(join(planDir, "00-preflight-report.md"),
+      `# Preflight\n\n> **Status**: ✅ PREFLIGHT PASSED — clean\n> **Plan digest**: ${digest}\n`, "utf8")
+    const zeros = "0".repeat(40)
+    writeFileSync(join(planDir, "05-findings.md"), [
+      "# Findings", "",
+      "```markdown",
+      "## Delivery verification", "",
+      "- final-verify: pass",
+      `- verified-head: ${zeros}`,
+      "- verified-at: 2026-12-21 15:00",
+      "- ci-closure: settled",
+      "```", "",
+      "## Issue closes", "",
+      "| Issue | PR | Commits | Branch | State |",
+      "|---|---|---|---|---|",
+      "| #12 | — | 0000 | codeops/issue-12 | awaiting merge |",
+      "",
+    ].join("\n"), "utf8")
+    const result = stage(root, zeros)
+    assert.equal(result.status, 0, result.stdout)
+    assert.deepEqual(result.json, { ok: true, stage: "exec", reason: null })
+  })
+
+  it("should reject unreadable register artifacts with closed errors and add the section separator", () => {
+    const root = tempRoot()
+    const planDir = join(root, "plans", "issue-12")
+    mkdirSync(join(planDir, "00-ambiguity-register.md"), { recursive: true })
+    const unreadable = runHelper([
+      "register-init", "--root", root, "--plan-dir", "plans/issue-12", "--issue", "12", "--base", "develop",
+    ])
+    assert.equal(unreadable.status, 1)
+    assert.equal(unreadable.json.code, "invalid-register")
+
+    const fresh = tempRoot()
+    const freshPlan = join(fresh, "plans", "issue-12")
+    mkdirSync(freshPlan, { recursive: true })
+    writeFileSync(join(freshPlan, "00-ambiguity-register.md"), [
+      "# Ambiguity Register: X", "",
+      "| # | Category | Ambiguity / Gap | Options Presented | Decision | Status |",
+      "|---|---|---|---|---|---|",
+      "| 1 | Scope | Row | A / B | Chosen | ✅ Resolved |",
+      "", "## Resolution notes", "", "**AR-1.** Keep.", "",
+    ].join("\n"), "utf8")
+    const inserted = runHelper([
+      "register-init", "--root", fresh, "--plan-dir", "plans/issue-12", "--issue", "12", "--base", "develop",
+    ])
+    assert.equal(inserted.status, 0, inserted.stdout)
+    const text = readFileSync(join(freshPlan, "00-ambiguity-register.md"), "utf8")
+    assert.match(text, /\| ✅ Resolved \|\n\n## Deliver questions/)
+  })
+
+  it("should reject currency from a merge commit that introduces code changes", () => {
+    const root = tempRoot()
+    const planDir = writePlanTree(root)
+    const git = (args) => {
+      const res = spawnSync("git", args, { cwd: root, encoding: "utf8" })
+      assert.equal(res.status, 0, res.stderr || res.stdout)
+      return res.stdout.trim()
+    }
+    git(["init", "-q", "-b", "main"])
+    git(["config", "user.name", "Alice"])
+    git(["config", "user.email", "alice@example.com"])
+    const digest = runHelper(["plan-digest", "--root", root, "--plan-dir", "plans/demo"]).json.digest
+    writeFileSync(join(planDir, "00-preflight-report.md"),
+      `# Preflight\n\n> **Status**: ✅ PREFLIGHT PASSED — clean\n> **Plan digest**: ${digest}\n`, "utf8")
+    writeFileSync(join(planDir, "05-findings.md"), "# Findings\n\n## Issue closes\n\n| Issue | PR | Commits | Branch | State |\n|---|---|---|---|---|\n| #12 | — | 0000 | codeops/issue-12 | awaiting merge |\n", "utf8")
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "base"])
+    const base = git(["rev-parse", "HEAD"])
+    writeFileSync(join(planDir, "05-findings.md"), [
+      "# Findings", "",
+      "## Delivery verification", "",
+      "- final-verify: pass",
+      `- verified-head: ${base}`,
+      "- verified-at: 2026-12-21 15:00",
+      "- ci-closure: settled", "",
+      "## Issue closes", "",
+      "| Issue | PR | Commits | Branch | State |",
+      "|---|---|---|---|---|",
+      "| #12 | — | 0000 | codeops/issue-12 | awaiting merge |",
+      "",
+    ].join("\n"), "utf8")
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "ledger evidence"])
+    git(["checkout", "-q", "-b", "feature"])
+    mkdirSync(join(root, "src"), { recursive: true })
+    writeFileSync(join(root, "src", "app.js"), "export const x = 1\n", "utf8")
+    git(["add", "src/app.js"])
+    git(["commit", "-q", "-m", "code change"])
+    git(["checkout", "-q", "main"])
+    git(["merge", "-q", "--no-ff", "feature", "-m", "merge feature"])
+    const mergedHead = git(["rev-parse", "HEAD"])
+    const result = stage(root, mergedHead)
+    assert.equal(result.status, 0, result.stdout)
+    assert.deepEqual(result.json, { ok: true, stage: "exec", reason: null })
+  })
+})

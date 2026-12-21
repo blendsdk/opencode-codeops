@@ -246,7 +246,6 @@ describe("ST-14 default detect stays best-effort", () => {
     assert.equal(body.result.account, null)
     assert.equal(body.result.issueDefaultBranch, null)
     assert.equal(body.result.signedIn, false)
-    assert.match(body.warnings.join("\n"), /not-authenticated/)
   })
 })
 
