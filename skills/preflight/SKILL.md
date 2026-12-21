@@ -342,7 +342,7 @@ checklist. Full safeguards in [report-format.md](report-format.md).
 
 ## Key agent behavior rules
 
-> **Grounded Options & Recommendations (coding standards → Working style) apply here.** Before presenting options/findings/recommendations: filter out non-viable ones (no strawmen; ≥2 only when ≥2 are genuinely viable, else present the single viable path and name what was rejected), second-guess each, verify any code-modifying option against the actual current code (cite `file:line`), and lead with a recommendation backed by grounded reasoning. Match ceremony to stakes. In normal mode, the user decides. With active auto-design and existing remediation authorization, select and record the strongest eligible technical fix; never auto-waive risk or dismiss a critical/major finding, and escalate reserved decisions. **Recommendation hardening:** apply `_shared/recommendation-hardening.md` — for **high-stakes** findings (CRITICAL/MAJOR severity) spawn one independent challenger and reconcile *before* recording the recommendation; for all consequential findings run the in-context layers and close with the `Confidence:` / `Hardening:` disclosure.
+> **Grounded Options & Recommendations (coding standards → Working style) apply here.** Before presenting options/findings/recommendations: filter out non-viable ones (no strawmen; ≥2 only when ≥2 are genuinely viable, else present the single viable path and name what was rejected), second-guess each, verify any code-modifying option against the actual current code (cite `file:line`), and lead with a recommendation backed by grounded reasoning. Match ceremony to stakes. In normal mode, the user decides. With active auto-design and existing remediation authorization, select and record the strongest eligible technical fix; never auto-waive risk or dismiss a critical/major finding, and escalate reserved decisions. The narrow deliver-specific clause under **Deliver integration** amends this wording only for eligible minor plan-document notes with delegated provenance; reserved, security, and scope risks remain unchanged. **Recommendation hardening:** apply `_shared/recommendation-hardening.md` — for **high-stakes** findings (CRITICAL/MAJOR severity) spawn one independent challenger and reconcile *before* recording the recommendation; for all consequential findings run the in-context layers and close with the `Confidence:` / `Hardening:` disclosure.
 
 - **Be adversarial, not hostile** — findings should feel helpful, not critical.
 - **Specificity over volume** — one precise finding beats ten vague ones; never pad.
@@ -376,6 +376,15 @@ status, then ask the user what to do next (apply fixes, create a plan, start exe
 specific findings).
 
 ---
+
+
+## Deliver integration (preflight)
+
+When deliver invokes preflight with `--auto-design`, invoking deliver + `--auto-design` authorizes fixing eligible in-scope plan-document findings. Reserved rulings and iteration-bound handling follow the preflight skill and **do not** gain broader authority. Under deliver + auto-design, eligible minor (🟡) notes are recorded as accepted notes with delegated provenance (deliver root ID/eligibility) without a user ruling; reserved, security, and scope decisions still stop/park. This narrow deliver-specific clause amends the "never auto-waive risk" wording and the report-format "delegated resolution does not authorize applying the fix or waiving a finding" wording only for eligible minor plan-document notes: it is a minor plan-document note, not risk acceptance, and it gives `PASSED WITH NOTES` an authorized provenance path. Record the deliver root ID and eligibility in the finding's delegated resolution.
+
+**Blocked-report recovery.** An interactive `/deliver` rerun of a completed blocked report routes to preflight resolution/re-scan through the question tool: present the finding, collect the reserved ruling, apply an authorized fix, verify, write a new report. A non-interactive result stops. Add this route as an owner rule; it never weakens a reserved ruling.
+
+**Pause routing.** All pauses use the question tool and return the shared pending-question record (deliver classifies the result and routes: answered/inline applies the answer; non-interactive decision → park; non-interactive routine → skip/list (no park); non-interactive failure → stop; interactive cancellation → re-ask/stop locally). Keep the normal-mode chat wording intact.
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in
 > the validated `$CODEOPS_TMPDIR` in the owning worktree's `codeops/tmp/<runtime-id>/`.

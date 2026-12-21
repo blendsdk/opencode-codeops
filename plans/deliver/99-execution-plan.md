@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:43
-> **Progress**: 95/135 tasks (70%)
+> **Last Updated**: 2026-12-21 18:44
+> **Progress**: 99/135 tasks (73%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -517,10 +517,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`skills/preflight` · ST-50
 **Objective**: Wire digest/status, staleness exemption, notes precedence, fix authority, minor-note provenance, blocked interactive recovery, and pause routing.
 
-- [ ] 4.3.1 [spec-author] Write `scripts/deliver-preflight-content.spec.test.mjs` (ST-50) — `scripts/deliver-preflight-content.spec.test.mjs`
-- [ ] 4.3.2 [red-phase] Run `scripts/deliver-preflight-content.spec.test.mjs` and record the expected red result — `scripts/deliver-preflight-content.spec.test.mjs`
-- [ ] 4.3.3 Update `skills/preflight/SKILL.md` and `report-format.md` with the canonical status/digest contract, execution-owned exemptions, completed-report precedence, `--continue` states, deliver fix authority, minor-note provenance, blocked-report route, and pause routing — `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`
-- [ ] 4.3.4 Run `scripts/deliver-preflight-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-preflight-content.spec.test.mjs`
+- [x] 4.3.1 [spec-author] Write `scripts/deliver-preflight-content.spec.test.mjs` (ST-50) — `scripts/deliver-preflight-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; preflight content spec written)
+- [x] 4.3.2 [red-phase] Run `scripts/deliver-preflight-content.spec.test.mjs` and record the expected red result — `scripts/deliver-preflight-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; red confirmed: preflight deliver wiring absent)
+- [x] 4.3.3 Update `skills/preflight/SKILL.md` and `report-format.md` with the canonical status/digest contract, execution-owned exemptions, completed-report precedence, `--continue` states, deliver fix authority, minor-note provenance, blocked-report route, and pause routing — `skills/preflight/SKILL.md`, `skills/preflight/report-format.md` ✅ (completed: 2026-12-21 18:44; preflight digest/staleness/authority/routing wiring edited)
+- [x] 4.3.4 Run `scripts/deliver-preflight-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-preflight-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; preflight content spec 5/5 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-preflight-content.spec.test.mjs`
