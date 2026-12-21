@@ -1490,6 +1490,98 @@ def _preflight_state(root: Path, plan_text: str) -> Dict[str, Any]:
     return {"state": state, "digest": digest, "reportDigest": report_digest}
 
 
+
+def _classify_text(text: str) -> Optional[str]:
+    lowered = text.replace("\u2019", "'").lower()
+    if "user has answered your questions:" in lowered:
+        return "answered"
+    if "permission denied: question" in lowered or "cannot ask the user for permission" in lowered:
+        return "permission-rejected"
+    if "the user dismissed this question" in lowered:
+        return "interactive-cancel"
+    if (
+        "this non-interactive run cannot ask the user questions" in lowered
+        or "the question couldn't be shown to the user in this client" in lowered
+    ):
+        return "non-interactive"
+    if "rejected" in lowered and "permission" in lowered:
+        return "permission-rejected"
+    if "cancelled" in lowered or "canceled" in lowered:
+        return "interactive-cancel"
+    return None
+
+
+def _classify_json(value: Any) -> Optional[str]:
+    if isinstance(value, str):
+        return _classify_text(value)
+    if not isinstance(value, dict):
+        return None
+    if "answers" in value and isinstance(value["answers"], list):
+        return "answered"
+    status = value.get("status")
+    if isinstance(status, str):
+        lowered = status.strip().lower()
+        if lowered in ("answered", "answers"):
+            return "answered"
+        if "rejected" in lowered:
+            return "permission-rejected"
+        if lowered in ("cancelled", "canceled"):
+            message = value.get("message") or value.get("reason") or ""
+            if isinstance(message, str):
+                classified = _classify_text(message)
+                if classified and classified != "interactive-cancel":
+                    return classified
+            return "interactive-cancel"
+    if "result" in value:
+        result = value["result"]
+        if isinstance(result, str):
+            classified = _classify_text(result)
+            if classified:
+                return classified
+        elif isinstance(result, dict):
+            classified = _classify_json(result)
+            if classified:
+                return classified
+    if value.get("rejected") is True:
+        return "permission-rejected"
+    if "permission" in value and "rejected" in json.dumps(value).lower():
+        return "permission-rejected"
+    for key in ("error", "message", "detail", "details", "body"):
+        item = value.get(key)
+        if isinstance(item, str):
+            classified = _classify_text(item)
+            if classified:
+                return classified
+        elif isinstance(item, dict):
+            classified = _classify_json(item)
+            if classified:
+                return classified
+    string_values = [item for item in value.values() if isinstance(item, str)]
+    if string_values:
+        return _classify_text("\n".join(string_values))
+    return None
+
+
+def _classify_question(result_path: str) -> str:
+    try:
+        raw = Path(result_path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise LocalError("invalid-input", "result file could not be read")
+    stripped = raw.strip()
+    if not stripped:
+        raise LocalError("invalid-input", "result file is empty")
+    try:
+        payload = json.loads(stripped)
+    except ValueError:
+        payload = None
+        classified = _classify_text(stripped)
+    else:
+        classified = _classify_json(payload)
+    if not classified:
+        raise LocalError("invalid-input", "unrecognized question-tool result")
+    return classified
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1523,6 +1615,8 @@ def _build_parser() -> argparse.ArgumentParser:
     preflight = commands.add_parser("preflight-state", help="classify the preflight report state")
     preflight.add_argument("--root", required=True)
     preflight.add_argument("--plan-dir", required=True)
+    classify = commands.add_parser("classify-question", help="classify a question-tool result")
+    classify.add_argument("--result-file", required=True)
     return parser
 
 
@@ -1553,6 +1647,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "preflight-state":
             root = _resolve_root(args.root)
             return _ok(_preflight_state(root, args.plan_dir))
+        if args.command == "classify-question":
+            return _ok({"classification": _classify_question(args.result_file)})
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)

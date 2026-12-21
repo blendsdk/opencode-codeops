@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:13
-> **Progress**: 48/135 tasks (36%)
+> **Last Updated**: 2026-12-21 18:14
+> **Progress**: 52/135 tasks (39%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -286,10 +286,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`classify-question` · ST-25 · AR-16
 **Objective**: Classify question-tool results deterministically.
 
-- [ ] 2.8.1 [spec-author] Write `scripts/codeops_deliver_classify.spec.test.mjs` (ST-25) — `scripts/codeops_deliver_classify.spec.test.mjs`
-- [ ] 2.8.2 [red-phase] Run `scripts/codeops_deliver_classify.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_classify.spec.test.mjs`
-- [ ] 2.8.3 Implement `classify-question` for Form.State/permission/text inputs and the exact OpenCode 2.5.1 message families — `scripts/codeops_deliver.py`
-- [ ] 2.8.4 Run `scripts/codeops_deliver_classify.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_classify.spec.test.mjs`
+- [x] 2.8.1 [spec-author] Write `scripts/codeops_deliver_classify.spec.test.mjs` (ST-25) — `scripts/codeops_deliver_classify.spec.test.mjs` ✅ (completed: 2026-12-21 18:14; classify spec written)
+- [x] 2.8.2 [red-phase] Run `scripts/codeops_deliver_classify.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_classify.spec.test.mjs` ✅ (completed: 2026-12-21 18:14; red confirmed: classify absent)
+- [x] 2.8.3 Implement `classify-question` for Form.State/permission/text inputs and the exact OpenCode 2.5.1 message families — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:14; classify-question implemented)
+- [x] 2.8.4 Run `scripts/codeops_deliver_classify.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_classify.spec.test.mjs` ✅ (completed: 2026-12-21 18:14; classify spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_classify.spec.test.mjs`
