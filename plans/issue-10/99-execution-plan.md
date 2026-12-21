@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:41
-> **Progress**: 5/9 tasks (56%)
+> **Last Updated**: 2026-12-21 19:44
+> **Progress**: 6/9 tasks (67%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -84,7 +84,7 @@ task-size criteria in [quality-checklist.md](../../.opencode/skills/make-plan/qu
 **Reference**: 03-01 §Error Handling · 07-testing-strategy.md §Implementation Tests · AR #5, #1, #3
 **Objective**: Cover internal consistency, registration, and completion evidence.
 
-- [ ] 1.3.1 Add implementation tests in `scripts/organize-tests-content.impl.test.mjs` for reference registration, installed link depth, its hardcoded leak list including `references/test-design.md`, and advisory/safety consistency
+- [x] 1.3.1 Add implementation tests in `scripts/organize-tests-content.impl.test.mjs` for reference registration, installed link depth, its hardcoded leak list including `references/test-design.md`, and advisory/safety consistency ✅ (completed: 2026-12-21 19:44; impl tests 33 pass)
 - [ ] 1.3.2 Update `CHANGELOG.md` with the user-facing guidance entry
 - [ ] 1.3.3 Update `plans/00-roadmap.md` with the issue-built plan row and link (R5)
 - [ ] 1.3.4 Run the full gate and confirm all checks pass — `npm run verify`
