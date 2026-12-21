@@ -2077,8 +2077,8 @@ def _validated_scratch_root(context: Context) -> Path:
     """Return the validated repository scratch root for temporary body files.
 
     The bound CODEOPS_TMPDIR must exist as a real directory below the
-    repository's ``codeops/tmp`` root with no symlink component. There is no
-    OS-temp fallback: an absent or unsafe binding is ``invalid-input``.
+    repository scratch root with no symlink component. There is no OS-temp
+    fallback: an absent or unsafe binding is ``invalid-input``.
     """
     configured = os.environ.get("CODEOPS_TMPDIR")
     if not configured:
