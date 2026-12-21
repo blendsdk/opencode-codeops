@@ -605,6 +605,30 @@ def rd_delivery(statuses: tuple[PlanStatus, ...]) -> dict[str, str]:
 
 
 #: Exact deliver-plan discovery marker line in a plan register.
+
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def fence_step(state, line):
+    """Track a Markdown fence and tell whether a line is inside or opens/closes one.
+
+    ``state`` is ``None`` or a ``(character, length)`` tuple. Closing requires
+    the same fence character with at least the opening run length and no
+    trailing info text.
+    """
+    if state is not None:
+        character, length = state
+        match = re.match(r"^ {0,3}(`{3,}|~{3,})\s*$", line)
+        if match and match.group(1)[0] == character and len(match.group(1)) >= length:
+            return None, True
+        return state, True
+    match = FENCE_OPEN_RE.match(line)
+    if match:
+        token = match.group(1)
+        return (token[0], len(token)), True
+    return None, False
+
+
 DELIVER_MARKER_LINE_RE = re.compile(r"^<!--\s*codeops:deliver-plan v1 issue=([1-9][0-9]*)\s*-->$")
 
 
@@ -678,7 +702,11 @@ def _deliver_marker_info(register_text: str, issue: int) -> tuple[bool, str | No
 
 def _deliver_gate_passed(register_text: str) -> bool:
     """Return whether the register Status header starts with a passing gate marker."""
+    fence = None
     for line in register_text.splitlines():
+        fence, ignored = fence_step(fence, line)
+        if ignored:
+            continue
         match = re.match(r"^>\s*\*\*Status\*\*:\s*(.*)$", line.strip())
         if match:
             status = match.group(1).strip()

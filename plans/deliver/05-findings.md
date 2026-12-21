@@ -16,3 +16,6 @@
 | RV-006 | 2 | MINOR | scripts/codeops_deliver.py | fixed |
 | RV-007 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_deliver_workspace.py, scripts/codeops_plan.py | fixed |
 | RV-008 | 2 | MINOR | scripts/codeops_deliver.py | fixed |
+| RV-009 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_plan.py | fixed |
+| RV-010 | 2 | MINOR | scripts/codeops_deliver.py | fixed |
+| RV-011 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_plan.py | fixed |

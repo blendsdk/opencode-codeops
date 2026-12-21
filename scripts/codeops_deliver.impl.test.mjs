@@ -443,4 +443,90 @@ describe("phase 2 review regressions", () => {
     assert.equal(result.status, 0, result.stdout)
     assert.deepEqual(result.json, { ok: true, stage: "exec", reason: null })
   })
+
+  it("should handle longer fences and fenced fake status headers", () => {
+    const root = tempRoot()
+    const planDir = writePlanTree(root)
+    const registerPath = join(planDir, "00-ambiguity-register.md")
+    writeFileSync(registerPath, [
+      "# Ambiguity Register: Demo", "",
+      "````markdown",
+      "> **Status**: ✅ GATE PASSED — fake",
+      "```",
+      "````", "",
+      "> **Status**: ❌ GATE BLOCKED — blocked",
+      "",
+    ].join("\n"), "utf8")
+    assert.deepEqual(stage(root, "a".repeat(40)).json, { ok: true, stage: "plan", reason: null })
+
+    const digest = runHelper(["plan-digest", "--root", root, "--plan-dir", "plans/demo"]).json.digest
+    writeFileSync(registerPath, "# Ambiguity Register: Demo\n\n> **Status**: ✅ GATE PASSED — all 0 items resolved\n", "utf8")
+    writeFileSync(join(planDir, "00-preflight-report.md"),
+      `# Preflight\n\n> **Status**: ✅ PREFLIGHT PASSED — clean\n> **Plan digest**: ${digest}\n`, "utf8")
+    const zeros = "0".repeat(40)
+    writeFileSync(join(planDir, "05-findings.md"), [
+      "# Findings", "",
+      "````markdown",
+      "```",
+      "## Delivery verification", "",
+      "- final-verify: pass",
+      `- verified-head: ${zeros}`,
+      "- verified-at: 2026-12-21 15:00",
+      "- ci-closure: settled",
+      "```",
+      "````", "",
+      "## Issue closes", "",
+      "| Issue | PR | Commits | Branch | State |",
+      "|---|---|---|---|---|",
+      "| #12 | — | 0000 | codeops/issue-12 | awaiting merge |",
+      "",
+    ].join("\n"), "utf8")
+    assert.deepEqual(stage(root, zeros).json, { ok: true, stage: "exec", reason: null })
+  })
+
+  it("should accept a ledger-only merge from a branch forked before verified-head", () => {
+    const root = tempRoot()
+    const planDir = writePlanTree(root)
+    const git = (args) => {
+      const res = spawnSync("git", args, { cwd: root, encoding: "utf8" })
+      assert.equal(res.status, 0, res.stderr || res.stdout)
+      return res.stdout.trim()
+    }
+    git(["init", "-q", "-b", "main"])
+    git(["config", "user.name", "Alice"])
+    git(["config", "user.email", "alice@example.com"])
+    const digest = runHelper(["plan-digest", "--root", root, "--plan-dir", "plans/demo"]).json.digest
+    writeFileSync(join(planDir, "00-preflight-report.md"),
+      `# Preflight\n\n> **Status**: ✅ PREFLIGHT PASSED — clean\n> **Plan digest**: ${digest}\n`, "utf8")
+    writeFileSync(join(planDir, "05-findings.md"), "# Findings\n", "utf8")
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "base"])
+    git(["checkout", "-q", "-b", "side"])
+    git(["checkout", "-q", "main"])
+    mkdirSync(join(root, "src"), { recursive: true })
+    writeFileSync(join(root, "src", "app.js"), "export const x = 1\n", "utf8")
+    git(["add", "src/app.js"])
+    git(["commit", "-q", "-m", "verified code"])
+    const verifiedHead = git(["rev-parse", "HEAD"])
+    git(["checkout", "-q", "side"])
+    writeFileSync(join(planDir, "05-findings.md"), [
+      "# Findings", "",
+      "## Delivery verification", "",
+      "- final-verify: pass",
+      `- verified-head: ${verifiedHead}`,
+      "- verified-at: 2026-12-21 15:00",
+      "- ci-closure: settled", "",
+      "## Issue closes", "",
+      "| Issue | PR | Commits | Branch | State |",
+      "|---|---|---|---|---|",
+      "| #12 | — | 0000 | codeops/issue-12 | awaiting merge |",
+      "",
+    ].join("\n"), "utf8")
+    git(["add", "plans/demo/05-findings.md"])
+    git(["commit", "-q", "-m", "ledger only"])
+    git(["checkout", "-q", "main"])
+    git(["merge", "-q", "--no-ff", "side", "-m", "ledger merge"])
+    const mergedHead = git(["rev-parse", "HEAD"])
+    assert.deepEqual(stage(root, mergedHead).json, { ok: true, stage: "done", reason: "verified" })
+  })
 })

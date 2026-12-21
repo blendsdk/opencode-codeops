@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from codeops_repo import scrub_text  # noqa: E402
-from codeops_plan import parse_issue_closes, parse_tasks  # noqa: E402
+from codeops_plan import fence_step, parse_issue_closes, parse_tasks  # noqa: E402
 
 #: Fixed outcome reason catalog keyed by stable code; every text stays within 120 characters.
 REASON_CATALOG: Dict[str, str] = {
@@ -509,7 +509,11 @@ def _load_register_document(
 
 def _register_gate_passed(register_text: str) -> bool:
     """Return whether the register's Status header starts with a passing gate marker."""
+    fence = None
     for line in register_text.splitlines():
+        fence, ignored = fence_step(fence, line)
+        if ignored:
+            continue
         match = re.match(r"^>\s*\*\*Status\*\*:\s*(.*)$", line.strip())
         if match:
             status = match.group(1).strip()
@@ -1768,17 +1772,13 @@ def _parse_bool(value: str, label: str) -> bool:
 def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
     """Parse exact delivery verification bullets outside fenced blocks."""
     lines = text.splitlines()
-    fence: Optional[str] = None
+    fence = None
     start = None
     for index, line in enumerate(lines):
-        stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            marker = stripped[:3]
-            fence = None if fence == marker else (fence or marker)
+        fence, ignored = fence_step(fence, line)
+        if ignored:
             continue
-        if fence:
-            continue
-        if stripped == "## Delivery verification":
+        if line.strip() == "## Delivery verification":
             start = index
             break
     if start is None:
@@ -1786,12 +1786,8 @@ def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
     end = len(lines)
     fence = None
     for index in range(start + 1, len(lines)):
-        stripped = lines[index].strip()
-        if stripped.startswith(("```", "~~~")):
-            marker = stripped[:3]
-            fence = None if fence == marker else (fence or marker)
-            continue
-        if fence:
+        fence, ignored = fence_step(fence, lines[index])
+        if ignored:
             continue
         if lines[index].startswith("## "):
             end = index
@@ -1805,12 +1801,8 @@ def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
     }
     fence = None
     for line in lines[start + 1 : end]:
-        stripped = line.strip()
-        if stripped.startswith(("```", "~~~")):
-            marker = stripped[:3]
-            fence = None if fence == marker else (fence or marker)
-            continue
-        if fence:
+        fence, ignored = fence_step(fence, line)
+        if ignored:
             continue
         for key, pattern in patterns.items():
             match = pattern.match(line)
@@ -1862,7 +1854,20 @@ def _head_is_current(
         if len(parts) > 2:
             allowed.add(f"codeops/features/{parts[2]}/00-roadmap.md")
     for sha in [line.strip() for line in output.splitlines() if line.strip()]:
-        code, files, _ = _git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-m", sha])
+        code, parents_text, _ = _git(root, ["rev-list", "--parents", "-n", "1", sha])
+        if code != 0:
+            return False
+        parents = parents_text.split()
+        if len(parents) > 2:
+            code, files, _ = _git(
+                root,
+                ["diff-tree", "--no-commit-id", "--name-only", "-r", parents[1], sha],
+            )
+        else:
+            code, files, _ = _git(
+                root,
+                ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha],
+            )
         if code != 0:
             return False
         changed = [line.strip() for line in files.splitlines() if line.strip()]

@@ -143,6 +143,28 @@ describe("deliver-plan implementation edges", () => {
     assert.equal(result.json.matches[0].complete, false)
   })
 
+  it("should ignore a fenced fake status header in register discovery", () => {
+    const root = tempDir()
+    writeFiles(root, {
+      "plans/fenced/00-ambiguity-register.md": [
+        "# Ambiguity Register: F", "",
+        "````markdown",
+        "> **Status**: ✅ GATE PASSED — fake",
+        "```",
+        "````", "",
+        "> **Status**: ❌ GATE BLOCKED — real",
+        "",
+        "## Deliver questions", "",
+        MARKER, "Base: main", "",
+        "| Q | AR | Question | Options | Status | Answer | Comment |",
+        "|---|---|---|---|---|---|---|", "",
+      ].join("\n"),
+    })
+    const result = runPlan(["deliver-plan", "--root", root, "--issue", "12", "--json"])
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(result.json.matches[0].gatePassed, false)
+  })
+
   it("should reject malformed arguments and unresolvable refs", () => {
     const root = tempDir()
     for (const args of [
