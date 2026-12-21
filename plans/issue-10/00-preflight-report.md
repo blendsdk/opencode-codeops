@@ -8,7 +8,7 @@
 > **Independence**: fresh session (did not author the plan); same model family; uniform-effort
 > Effort: high→unavailable (fail-open)
 > **Mode**: deliver + auto-design active (eligible in-scope plan-document fixes authorized; no scope expansion) · scope: strict
-> **Plan digest**: a5de53c7a16d2614cee5afd8743a789d7826167b7a32f2e68f349dafc972f6eb
+> **Plan digest**: cc4c55f170fab074bc0866cb850cedbd4e242bde2fc6c564f75701139ac40baa
 > **Last Updated**: 2026-12-21
 
 ### Codebase Context Summary

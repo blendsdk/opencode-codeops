@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:47
-> **Progress**: 7/9 tasks (78%)
+> **Last Updated**: 2026-12-21 19:52
+> **Progress**: 9/9 tasks (100%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -86,8 +86,8 @@ task-size criteria in [quality-checklist.md](../../.opencode/skills/make-plan/qu
 
 - [x] 1.3.1 Add implementation tests in `scripts/organize-tests-content.impl.test.mjs` for reference registration, installed link depth, its hardcoded leak list including `references/test-design.md`, and advisory/safety consistency ✅ (completed: 2026-12-21 19:44; impl tests 33 pass)
 - [x] 1.3.2 Update `CHANGELOG.md` with the user-facing guidance entry ✅ (completed: 2026-12-21 19:47; changelog updated; task verify 33 pass)
-- [ ] 1.3.3 Update `plans/00-roadmap.md` with the issue-built plan row and link (R5)
-- [ ] 1.3.4 Run the full gate and confirm all checks pass — `npm run verify`
+- [x] 1.3.3 Update `plans/00-roadmap.md` with the issue-built plan row and link (R5) ✅ (completed: 2026-12-21 19:50; roadmap row Executing)
+- [x] 1.3.4 Run the full gate and confirm all checks pass — `npm run verify` ✅ (completed: 2026-12-21 19:52; full verify 1965 pass)
 
 **Deliverables**:
 - [ ] Implementation test additions
