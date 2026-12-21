@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:25
-> **Progress**: 76/135 tasks (56%)
+> **Last Updated**: 2026-12-21 18:26
+> **Progress**: 80/135 tasks (59%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -417,7 +417,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 3: `/deliver` Command and Plugin Registration
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `7bf0a2614f60f7852c6ea1c9c44a6d08a01a0d1b` (strict scope)
+> **Expected modification set** (strict scope): `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts`, `plugin/index.ts`, `plugin/deliver-command.spec.test.mjs`, `plugin/deliver-command-registration.spec.test.mjs`, `plugin/deliver-command.impl.test.mjs`, `plugin/enhance-command.spec.test.mjs`, `codeops/file-size-decisions.md` (possible), `plans/deliver/99-execution-plan.md`, `plans/deliver/05-findings.md` (possible), `plans/00-roadmap.md`
 > **Reasoning**: medium — a small command helper matching the existing `/enhance` pattern.
 
 ### Step 3.1: Command Parser and Usage Builder
@@ -425,10 +426,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-03](03-03-deliver-command-and-plugin.md) §Parsing precedence, §Submission and usage reply · [07](07-testing-strategy.md) ST-37…38 · FR-12/AR-158
 **Objective**: Implement exact parsing, submissions, and fixed usage reply.
 
-- [ ] 3.1.1 [spec-author] Write `plugin/deliver-command.spec.test.mjs` (ST-37…38) — `plugin/deliver-command.spec.test.mjs`
-- [ ] 3.1.2 [red-phase] Run `plugin/deliver-command.spec.test.mjs` and record the expected red result — `plugin/deliver-command.spec.test.mjs`
-- [ ] 3.1.3 Create `bin/lib/deliver-command.mjs` and `.d.mts` with parser, exact usage-only reply, and prompt builder — `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts`
-- [ ] 3.1.4 Run `plugin/deliver-command.spec.test.mjs` green and complete the slice verification — `plugin/deliver-command.spec.test.mjs`
+- [x] 3.1.1 [spec-author] Write `plugin/deliver-command.spec.test.mjs` (ST-37…38) — `plugin/deliver-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; deliver command spec written)
+- [x] 3.1.2 [red-phase] Run `plugin/deliver-command.spec.test.mjs` and record the expected red result — `plugin/deliver-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; red confirmed: deliver command absent)
+- [x] 3.1.3 Create `bin/lib/deliver-command.mjs` and `.d.mts` with parser, exact usage-only reply, and prompt builder — `bin/lib/deliver-command.mjs`, `bin/lib/deliver-command.d.mts` ✅ (completed: 2026-12-21 18:26; deliver command parser/builder implemented)
+- [x] 3.1.4 Run `plugin/deliver-command.spec.test.mjs` green and complete the slice verification — `plugin/deliver-command.spec.test.mjs` ✅ (completed: 2026-12-21 18:26; deliver command spec 3/3 green)
 
 **Test slices**: `plugin.runtime` (task)
 **Red verify**: `node --test plugin/deliver-command.spec.test.mjs`
