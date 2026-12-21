@@ -60,7 +60,7 @@ MAX_DESCRIPTION = 200
 MAX_SCRUB_CHARS = 60000
 MAX_SCRUB_DEPTH = 8
 #: Raw JSON input bound allowing six-character escapes around the decoded bounds.
-MAX_PAYLOAD_CHARS = (MAX_BODY + MAX_TITLE) * 6 + 8192
+MAX_PAYLOAD_CHARS = (MAX_BODY + MAX_TITLE + 512) * 12 + 8192
 
 #: JSON Schema keywords the bundled validator understands. The set is closed:
 #: any other keyword in the committed schema is reported as a validation error.
@@ -661,6 +661,46 @@ def body_with_fingerprint(body: str, value: str) -> str:
     return f"{cleaned}\n\n{marker}" if cleaned else marker
 
 
+#: Provider subcommand options that consume the following argument as a value.
+_GH_VALUE_OPTIONS = frozenset(
+    {
+        "--title",
+        "--body",
+        "--body-file",
+        "--label",
+        "--reason",
+        "--duplicate-of",
+        "--add-label",
+        "--remove-label",
+        "--add-sub-issue",
+        "--remove-sub-issue",
+        "--base",
+        "--head",
+        "--description",
+        "--color",
+        "--name",
+    }
+)
+
+
+def _has_repo_option(args: List[str]) -> bool:
+    """Tell whether provider arguments already carry a repository option.
+
+    Values of value-taking options are skipped so a title or label equal to
+    ``--repo`` or ``-R`` never suppresses the repository pin.
+    """
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item in ("--repo", "-R"):
+            return True
+        if item in _GH_VALUE_OPTIONS:
+            index += 2
+            continue
+        index += 1
+    return False
+
+
 class Runner:
     """Run `gh` and `git` with argument lists, timeouts, retries, and error mapping."""
 
@@ -744,8 +784,7 @@ class Runner:
             and self.context.pin
             and args
             and args[0] not in ("api", "auth")
-            and "--repo" not in args
-            and "-R" not in args
+            and not _has_repo_option(args)
         ):
             command = ["gh", args[0], *args[1:], "-R", self.context.pin]
         return command
@@ -1771,6 +1810,13 @@ def command_detect(
             if strict:
                 raise
             context.warnings.append(f"{error.code}: {error.message}")
+    elif (
+        not strict
+        and context.provider == "github"
+        and context.cli_path
+        and not context.signed_in
+    ):
+        context.warnings.append("not-authenticated: the GitHub CLI is not signed in")
     push_remote, push_repository = _resolve_push_target(context, selected_branch)
     account = {"login": context.account_login} if context.account_login else None
     cli = None
@@ -1780,7 +1826,7 @@ def command_detect(
         "provider": context.provider,
         "host": context.host,
         "issueRepository": context.issue_repository,
-        "pushRepository": push_repository or context.push_repository,
+        "pushRepository": push_repository or None,
         "issueRemote": context.issue_remote,
         "remotes": context.remotes,
         "visibility": context.visibility,
@@ -1801,13 +1847,14 @@ def _branch_read(context: Context, name: str, repository: str) -> Dict[str, Any]
     paths. Missing branches return ``exists: false``; other provider errors
     propagate their closed code, and malformed payloads become ``cli-error``.
     """
+    validated = _validate_ref(name, "branch")
     runner = Runner(context.settings, context)
-    path = f"/repos/{repository}/branches/{urllib.parse.quote(name, safe='')}"
+    path = f"/repos/{repository}/branches/{urllib.parse.quote(validated, safe='')}"
     try:
         raw = runner.api("GET", path)
     except RepoError as error:
         if error.code == "not-found":
-            return {"repository": repository, "branch": name, "exists": False, "sha": ""}
+            return {"repository": repository, "branch": validated, "exists": False, "sha": ""}
         raise
     if not isinstance(raw, dict):
         raise RepoError("cli-error", "malformed branch response")
@@ -1815,9 +1862,13 @@ def _branch_read(context: Context, name: str, repository: str) -> Dict[str, Any]
     if not isinstance(commit, dict):
         raise RepoError("cli-error", "malformed branch response")
     sha = commit.get("sha")
-    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", sha):
+    if not isinstance(sha, str):
         raise RepoError("cli-error", "malformed branch response")
-    return {"repository": repository, "branch": name, "exists": True, "sha": sha}
+    try:
+        sha = _validate_sha(sha)
+    except RepoError:
+        raise RepoError("cli-error", "malformed branch response")
+    return {"repository": repository, "branch": validated, "exists": True, "sha": sha}
 
 
 def command_branch_get(
@@ -1827,7 +1878,7 @@ def command_branch_get(
     validated = _validate_ref(name, "branch")
     if repository == "push":
         _, resolved = _resolve_push_target(context, validated)
-        repo = resolved or context.push_repository
+        repo = resolved
     else:
         repo = context.issue_repository
     if not repo:
@@ -2084,26 +2135,12 @@ def _validated_scratch_root(context: Context) -> Path:
     if not configured:
         raise RepoError("invalid-input", "CODEOPS_TMPDIR is not set")
     candidate = Path(configured)
-    try:
-        if candidate.is_symlink():
-            raise RepoError("invalid-input", "CODEOPS_TMPDIR must not be a symlink")
-        resolved = candidate.resolve(strict=True)
-    except RepoError:
-        raise
-    except (OSError, RuntimeError):
-        raise RepoError("invalid-input", "CODEOPS_TMPDIR is unavailable")
-    if not resolved.is_dir():
-        raise RepoError("invalid-input", "CODEOPS_TMPDIR is not a directory")
+    if ".." in candidate.parts:
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR must not contain parent segments")
     root = context.settings.root.resolve()
-    base = (root / "codeops" / "tmp").resolve(strict=False)
+    lexical = candidate if candidate.is_absolute() else root / candidate
     try:
-        resolved.relative_to(base)
-    except ValueError:
-        raise RepoError(
-            "invalid-input", "CODEOPS_TMPDIR is outside the repository scratch root"
-        )
-    try:
-        relative = resolved.relative_to(root)
+        relative = lexical.relative_to(root)
     except ValueError:
         raise RepoError(
             "invalid-input", "CODEOPS_TMPDIR is outside the repository scratch root"
@@ -2116,7 +2153,22 @@ def _validated_scratch_root(context: Context) -> Path:
         except OSError:
             raise RepoError("invalid-input", "CODEOPS_TMPDIR is unavailable")
         if stat.S_ISLNK(info.st_mode):
-            raise RepoError("invalid-input", "CODEOPS_TMPDIR contains a symlink")
+            raise RepoError("invalid-input", "CODEOPS_TMPDIR must not contain a symlink")
+        if not stat.S_ISDIR(info.st_mode):
+            raise RepoError("invalid-input", "CODEOPS_TMPDIR is not a directory")
+    try:
+        resolved = lexical.resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR is unavailable")
+    if not resolved.is_dir():
+        raise RepoError("invalid-input", "CODEOPS_TMPDIR is not a directory")
+    base = (root / "codeops" / "tmp").resolve(strict=False)
+    try:
+        resolved.relative_to(base)
+    except ValueError:
+        raise RepoError(
+            "invalid-input", "CODEOPS_TMPDIR is outside the repository scratch root"
+        )
     return resolved
 
 
@@ -2146,10 +2198,9 @@ def command_pr_create(context: Context, payload_path: str) -> Dict[str, Any]:
         raise RepoError("invalid-input", "the head branch must differ from the base branch")
     try:
         local_head = runner.git(["rev-parse", "HEAD"]).strip()
+        local_head = _validate_sha(local_head)
     except RepoError:
         raise RepoError("invalid-input", "local HEAD could not be read")
-    if not re.fullmatch(r"[0-9a-fA-F]{40,64}", local_head):
-        raise RepoError("invalid-input", "local HEAD is not a valid commit id")
     issue_repo = context.issue_repository
     push_repo = context.push_repository or issue_repo
     base_info = _branch_read(context, base, issue_repo)

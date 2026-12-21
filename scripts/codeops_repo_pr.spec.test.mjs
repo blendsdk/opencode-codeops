@@ -12,7 +12,7 @@
  */
 
 import assert from "node:assert/strict"
-import { mkdirSync, readdirSync, symlinkSync } from "node:fs"
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, it } from "node:test"
 
@@ -133,6 +133,19 @@ describe("ST-5 payload validation and framing bounds", () => {
     const over = writePayload(issueFixtureRepo, "over.json", { body: "b".repeat(60001) })
     assert.equal(run(issueFixtureRepo, issueBin, ["issue", "update", "7", "--payload", over]).status, 1)
   })
+
+  it("should accept a decoded 60,000-astral-character body written with surrogate escapes", () => {
+    const fixture = prFixture()
+    fixture.gitState.head = HEAD_SHA
+    const bin = makePrBin(fixture)
+    const raw = `{"title":"Astral","body":"${"\\ud83d\\ude00".repeat(60000)}","base":"develop"}`
+    const file = join(fixture.repo, "astral.json")
+    writeFileSync(file, raw, "utf8")
+    const result = runPr(fixture, bin, file)
+    assert.equal(result.status, 0, result.stdout)
+    const call = bin.ghLog().find((entry) => entry.key === "pr create")
+    assert.equal(call.bodyFile, "😀".repeat(60000))
+  })
 })
 
 describe("ST-6 same-repository create, scrubbing, and scratch", () => {
@@ -191,6 +204,16 @@ describe("ST-6 same-repository create, scrubbing, and scratch", () => {
     const unsafe = runPr(fixture, bin, file, { CODEOPS_TMPDIR: link })
     assert.equal(unsafe.status, 1)
     assert.equal(unsafe.json().error.code, "invalid-input")
+    assert.equal(workCalls(bin).length, 0)
+
+    const real = join(tmp, "real")
+    const child = join(real, "child")
+    mkdirSync(child, { recursive: true })
+    const alias = join(tmp, "alias")
+    symlinkSync(real, alias)
+    const ancestor = runPr(fixture, bin, file, { CODEOPS_TMPDIR: join(alias, "child") })
+    assert.equal(ancestor.status, 1)
+    assert.equal(ancestor.json().error.code, "invalid-input")
     assert.equal(workCalls(bin).length, 0)
   })
 })

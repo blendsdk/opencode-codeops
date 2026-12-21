@@ -23,9 +23,11 @@ import {
   githubGh,
   issueFixture,
   makeBin,
+  makeRepo,
   ok,
   operationMarker,
   run,
+  validConfig,
   writePayload,
 } from "./codeops_repo_fixtures.mjs"
 
@@ -94,6 +96,38 @@ for method, path in [
       "err:invalid-input",
       "err:invalid-input",
     ])
+  })
+
+  it("should keep the repository pin when a title or label equals --repo or -R", () => {
+    const fixture = makeRepo({
+      remotes: { origin: "git@ghe.acme.test:org/proj.git" },
+      config: validConfig({ repo: { host: "ghe.acme.test" } }),
+    })
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /user": ok({ login: "alice" }),
+        "api:GET /repos/org/proj": ok({ visibility: "private", default_branch: "main" }),
+      }),
+    })
+    const file = writePayload(fixture, "flag-like.json", {
+      title: "--repo",
+      body: "B",
+      kind: "bug",
+      labels: ["-R"],
+    })
+    const result = run(fixture, bin, ["issue", "create", "--payload", file])
+    assert.equal(result.status, 0, result.stdout)
+    const create = bin.ghLog().find((entry) => entry.key === "issue create")
+    assert.equal(create.argv[create.argv.indexOf("--title") + 1], "--repo")
+    const labelValues = create.argv.flatMap((item, index) =>
+      item === "--label" ? [create.argv[index + 1]] : [],
+    )
+    assert.ok(labelValues.includes("-R"))
+    const pinIndex = create.argv.findIndex(
+      (item, index) => item === "-R" && create.argv[index + 1] === "ghe.acme.test/org/proj",
+    )
+    assert.ok(pinIndex >= 0, "the repository pin must still be added")
   })
 
   it("should reject malformed JSON, non-object payloads, and oversized raw payloads", () => {
