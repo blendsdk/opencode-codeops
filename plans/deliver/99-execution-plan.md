@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:44
-> **Progress**: 103/135 tasks (76%)
+> **Last Updated**: 2026-12-21 18:45
+> **Progress**: 107/135 tasks (79%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -549,10 +549,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §issue-capture, §ci-watch, §git-commit · ST-52 (issue-capture/ci-watch/git-commit parts)
 **Objective**: Wire deliver overrides and parking rule in shared contracts while preserving owner phrases.
 
-- [ ] 4.5.1 [spec-author] Write `scripts/deliver-shared-contracts-content.spec.test.mjs` (ST-52 issue-capture/ci-watch/git-commit parts) — `scripts/deliver-shared-contracts-content.spec.test.mjs`
-- [ ] 4.5.2 [red-phase] Run `scripts/deliver-shared-contracts-content.spec.test.mjs` and record the expected red result — `scripts/deliver-shared-contracts-content.spec.test.mjs`
-- [ ] 4.5.3 Update `_shared/issue-capture.md`, `_shared/ci-watch.md`, and `skills/git-commit/SKILL.md` — `_shared/issue-capture.md`, `_shared/ci-watch.md`, `skills/git-commit/SKILL.md`
-- [ ] 4.5.4 Run `scripts/deliver-shared-contracts-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-shared-contracts-content.spec.test.mjs`
+- [x] 4.5.1 [spec-author] Write `scripts/deliver-shared-contracts-content.spec.test.mjs` (ST-52 issue-capture/ci-watch/git-commit parts) — `scripts/deliver-shared-contracts-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; shared contracts spec part written)
+- [x] 4.5.2 [red-phase] Run `scripts/deliver-shared-contracts-content.spec.test.mjs` and record the expected red result — `scripts/deliver-shared-contracts-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:44; red confirmed: shared deliver wiring absent)
+- [x] 4.5.3 Update `_shared/issue-capture.md`, `_shared/ci-watch.md`, and `skills/git-commit/SKILL.md` — `_shared/issue-capture.md`, `_shared/ci-watch.md`, `skills/git-commit/SKILL.md` ✅ (completed: 2026-12-21 18:45; issue-capture/ci-watch/git-commit deliver wiring edited)
+- [x] 4.5.4 Run `scripts/deliver-shared-contracts-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-shared-contracts-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:45; shared contracts spec 3/3 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-shared-contracts-content.spec.test.mjs`

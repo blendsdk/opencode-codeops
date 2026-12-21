@@ -43,6 +43,16 @@ Use `feat`, `fix`, `refactor`, `test`, `docs`, or `chore` unless repository guid
 Use the adapter's `issue ref` output in `Refs` (`Refs: #12`, or `Refs: owner/repo#12` on a fork),
 never a closing keyword; a closing keyword would bypass the merge/close gate.
 
+
+## Deliver parking exception
+
+For a deliver parking push whose staged paths are only the deliver-owned plan/register/question
+artifacts (never implementation files), verify the staged allowlist and artifact-only scope, record
+that verification, and allow the push without running the working-tree code gate against
+uncommitted `[~]` leftovers; hooks still run, and a hook failure stops. Normal push commits keep the
+full-gate rule. Keep `Refs: #12` / `Refs: owner/repo#N` as the trailer wording; never use a closing
+keyword.
+
 ---
 
 > **Workspace hygiene (non-negotiable):** put every temporary artifact this run creates in

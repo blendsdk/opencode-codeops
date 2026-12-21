@@ -89,6 +89,17 @@ One watcher per SHA. Re-read the ledger immediately before appending; a `watchin
 is checked, not duplicated. Concurrent exec-plan sessions on one plan are unsupported; a duplicate
 row is reported.
 
+
+## Deliver integration
+
+This subsection is an explicit deliver-only override; the existing one-status-check plan-end rule
+and phrases for non-deliver workflows remain intact. A deliver run waits only for an already-running
+watcher from the current session within its existing 30-minute deadline and never starts a second
+watcher; with no running watcher it status-checks once. `watching` after that check stops
+`ci-watch-active` for rerun status-check; unresolved red (ours)/uncertain/fix failure stops
+`ci-red`; green/timed-out/no-CI/not-triggered and red (unrelated)/red (infrastructure) are settled
+per the owner protocol. Do not restate the watch rules elsewhere.
+
 ## Ledger
 
 The current plan's `05-findings.md` gains a `## CI watches` section:
