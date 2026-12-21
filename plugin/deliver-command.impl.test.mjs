@@ -51,10 +51,11 @@ describe("deliver command implementation edges", () => {
         "Usage: /deliver <#N|N> [follow-up] — one issue per run.",
     )
     let calls = 0
+    const adds = []
     const ctx = {
       command: {
         transform: async (callback) => {
-          await callback({ add: () => {} })
+          await callback({ add: (entry) => adds.push(entry) })
         },
       },
       session: {
@@ -65,6 +66,8 @@ describe("deliver command implementation edges", () => {
       },
     }
     assert.equal(await registerDeliverCommand(ctx), true)
+    await adds[0].execute({ sessionID: "s", prompt: { text: "#12" }, delivery: "queue" })
+    assert.equal(calls, 1, "the host prompt was attempted and its failure swallowed")
   })
 
   it("should submit exactly one prompt for a valid input and handle a missing text field", async () => {

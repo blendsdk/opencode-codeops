@@ -53,13 +53,12 @@ describe("ST-37 deliver command parsing and submission prompt", () => {
     )
   })
 
-  it("should keep attachments, delivery, and session when submitted", async () => {
+  it("should build the canonical request without a trailing space", async () => {
     const { parseDeliverArguments, buildDeliverPrompt } = await deliver()
     const parsed = parseDeliverArguments("#12 then open a PR to release")
     const text = buildDeliverPrompt(parsed)
     assert.equal(text, "using CodeOps deliver issue #12 then open a PR to release")
     assert.ok(!text.endsWith(" "))
-    assert.ok(text.startsWith("using CodeOps deliver issue #12"))
   })
 })
 

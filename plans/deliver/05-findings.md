@@ -19,3 +19,5 @@
 | RV-009 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_plan.py | fixed |
 | RV-010 | 2 | MINOR | scripts/codeops_deliver.py | fixed |
 | RV-011 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_plan.py | fixed |
+| RV-001 | 3 | MINOR | plugin/deliver-command.impl.test.mjs | fixed |
+| RV-002 | 3 | MINOR | plugin/deliver-command.spec.test.mjs | fixed |
