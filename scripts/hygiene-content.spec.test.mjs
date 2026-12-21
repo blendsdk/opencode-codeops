@@ -44,7 +44,7 @@ const CATALOG_ROLES = {
 
 /** Existing skill hygiene footers covered by the repository-scratch policy. */
 const HYGIENE_SKILLS = [
-  "analyze-agents", "analyze-project", "assess-file-size", "clean-comments", "exec-plan",
+  "analyze-agents", "analyze-project", "assess-file-size", "clean-comments", "deliver", "exec-plan",
   "git-commit", "grill-me", "issues", "make-plan", "make-requirements", "organize-tests",
   "outcome-review", "preflight", "retro-requirements", "roadmap", "setup-codeops",
   "setup-repo", "setup-routing", "techdocs", "upgrade-plan",

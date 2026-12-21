@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 19:02
-> **Progress**: 129/135 tasks (96%)
+> **Last Updated**: 2026-12-21 19:03
+> **Progress**: 130/135 tasks (96%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -674,7 +674,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [07](07-testing-strategy.md) §Implementation Tests · AR-29
 **Objective**: Add negative/drift checks and register the green skill specs in the content map and hygiene list.
 
-- [ ] 5.4.1 Create `scripts/deliver-skill-content.impl.test.mjs`, append the three skill specs and this impl file to `content.guidance.run.command` in `codeops/test-map/content.json`, add `deliver` to `HYGIENE_SKILLS` in `scripts/hygiene-content.spec.test.mjs`, and run `node bin/codeops-test.mjs check --strict` — `scripts/deliver-skill-content.impl.test.mjs`, `codeops/test-map/content.json`, `scripts/hygiene-content.spec.test.mjs`
+- [x] 5.4.1 Create `scripts/deliver-skill-content.impl.test.mjs`, append the three skill specs and this impl file to `content.guidance.run.command` in `codeops/test-map/content.json`, add `deliver` to `HYGIENE_SKILLS` in `scripts/hygiene-content.spec.test.mjs`, and run `node bin/codeops-test.mjs check --strict` — `scripts/deliver-skill-content.impl.test.mjs`, `codeops/test-map/content.json`, `scripts/hygiene-content.spec.test.mjs` ✅ (completed: 2026-12-21 19:03; skill impl suite 76/76 green; map check strict ok; hygiene list updated)
 
 **Test slices**: `content.guidance` (task; map change triggers full gate)
 **Task verify**: `node bin/codeops-test.mjs run --gate task --baseline HEAD`

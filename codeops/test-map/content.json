@@ -53,7 +53,11 @@
           "scripts/deliver-preflight-content.spec.test.mjs",
           "scripts/deliver-exec-plan-content.spec.test.mjs",
           "scripts/deliver-shared-contracts-content.spec.test.mjs",
-          "scripts/deliver-docs-content.spec.test.mjs"
+          "scripts/deliver-docs-content.spec.test.mjs",
+          "scripts/deliver-skill-entry-content.spec.test.mjs",
+          "scripts/deliver-skill-execution-content.spec.test.mjs",
+          "scripts/deliver-skill-finish-content.spec.test.mjs",
+          "scripts/deliver-skill-content.impl.test.mjs"
         ]
       },
       "durationSec": 40,

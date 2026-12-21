@@ -165,7 +165,7 @@ with no feature path stops `feature-required` with no branch/file change.
    - Only after a non-stop check perform the switch/create (restore original if a requested switch
      cannot complete). Report the base-moved note when `baseMoved` is true; never rebase or merge
      automatically. At the end of every run with a clean tree and `restoreOriginal` true, call
-     `restore --branch <originalBranch>`; never restore on a dirty tree or when `originalBranch` is
+     `codeops_deliver_workspace.py restore --branch <originalBranch>`; never restore on a dirty tree or when `originalBranch` is
      null.
 
 ## 5. Planning
@@ -355,7 +355,7 @@ JSON to a temp file under `$CODEOPS_TMPDIR` and use the adapter command
 `codeops_repo.py pr create --payload FILE` with the requested base, `draft` only when asked, and a
 composed short scrubbed title/body (summary, verification, `Refs <issue ref>` line), never copying
 issue bodies/comments. Cross-repository heads render `<pushOwner>:<branch>` for the adapter;
-provider/CLI failures on `gh pr create` follow the normal failed follow-up `stopped` mapping.
+provider/CLI failures on the adapter `pr create` call follow the normal failed follow-up `stopped` mapping.
 Without a request, report the PR-ready summary (branch, base, `Refs <issue ref>` line).
 
 Render the report with the fixed sections: branch; commits; verification result; issue-close
