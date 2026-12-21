@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 17:55
-> **Progress**: 18/135 tasks (13%)
+> **Progress**: 19/135 tasks (14%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -145,7 +145,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ### Step 1.5: Implementation Tests and Hardening
 
-- [ ] 1.5.1 Create `scripts/codeops_repo_deliver.impl.test.mjs` for allowlist/path edges, read counts, payload framing, temp cleanup + missing-scratch fail-closed, malformed responses, scrub edges, cross-repository head rendering, and forged dedupe — `scripts/codeops_repo_deliver.impl.test.mjs`
+- [x] 1.5.1 Create `scripts/codeops_repo_deliver.impl.test.mjs` for allowlist/path edges, read counts, payload framing, temp cleanup + missing-scratch fail-closed, malformed responses, scrub edges, cross-repository head rendering, and forged dedupe — `scripts/codeops_repo_deliver.impl.test.mjs` ✅ (completed: 2026-12-21 17:55; adapter impl suite 8/8 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Task verify**: `node --test scripts/codeops_repo_deliver.impl.test.mjs`
