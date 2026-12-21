@@ -12,6 +12,10 @@ All notable changes to CodeOps are recorded here.
 - deliver helpers: add `codeops_deliver.py` and `codeops_deliver_workspace.py` with plan digest and preflight state support
 - docs: document headless delivery setup, outcomes, parking, and the recorded sandbox checklist in the README
 
+### Fixes
+
+- deliver: restore the original branch after a clean finish run
+
 ### Documentation
 
 - organize-tests: add selection-aware test design guidance for stable identity, ownership, cost tier, fixtures, and oracles

@@ -3,7 +3,7 @@
 > **Plan**: [Index](00-index.md)
 > **Implements**: gh:12
 > **CodeOps Artifact Schema**: 1
-> **Progress**: 5/8 tasks (62%)
+> **Progress**: 6/8 tasks (75%)
 > **Created**: 2026-12-21 20:15
 
 ## Task Rules
@@ -58,7 +58,7 @@
 **Objective**: Cover section-scoped consistency, release notes, roadmap linkage, and the full gate.
 
 - [x] 1.3.1 Add the section-10 restore consistency assertion in `scripts/deliver-skill-content.impl.test.mjs` ✅ (completed: 2026-12-21 20:16; impl assertion added; task verify 18 pass)
-- [ ] 1.3.2 Update `CHANGELOG.md` with the Unreleased fix entry
+- [x] 1.3.2 Update `CHANGELOG.md` with the Unreleased fix entry ✅ (completed: 2026-12-21 20:17; Unreleased fix entry added; task verify 18 pass)
 - [ ] 1.3.3 Confirm `plans/00-roadmap.md` retains the existing T-21 issue-built plan row and link (R4, AR-5)
 - [ ] 1.3.4 Run the full gate and confirm all checks pass — `npm run verify`
 
