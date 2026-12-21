@@ -77,6 +77,26 @@ describe("deliver skill implementation boundaries", () => {
     assert.match(text, /Q \| AR \| Question \| Options \| Status \| Answer \| Comment|deliver rows/i)
   })
 
+  it("should require the finish section to restore the original branch before reporting", () => {
+    const raw = skillRaw()
+    const start = raw.indexOf("## 10.")
+    const end = raw.indexOf("## 11.")
+    assert.ok(start >= 0 && end > start, "finish section exists")
+    const text = flat(raw.slice(start, end))
+    assert.match(text, /codeops_deliver_workspace\.py restore --root \. --branch <originalBranch>/)
+    assert.match(
+      text,
+      /restoreOriginal` true and a non-null `originalBranch` and the worktree is clean/i,
+    )
+    assert.match(
+      text,
+      /report and status-comment `branch` fields still name the delivered `codeops\/issue-N` branch/i,
+    )
+    assert.match(text, /never restore on a dirty tree or when `originalBranch` is null/i)
+    const restoreAt = text.indexOf("codeops_deliver_workspace.py restore")
+    assert.ok(restoreAt >= 0 && text.indexOf("Render the report") > restoreAt)
+  })
+
   it("should carry the workspace hygiene footer and no forbidden fallback", () => {
     const raw = skillRaw()
     const text = skill()
