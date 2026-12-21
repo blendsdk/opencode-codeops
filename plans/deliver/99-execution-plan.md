@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:10
-> **Progress**: 40/135 tasks (30%)
+> **Last Updated**: 2026-12-21 18:12
+> **Progress**: 44/135 tasks (33%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -254,10 +254,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §Comment and answer grammars, §`resolve-answers` · ST-23, ST-24, ST-21 re-derived security · AR-17, AR-21, AR-24, AR-27
 **Objective**: Add all-row re-derivation/Q-ID matching, paraphrase path, missing-marker recovery, revision trigger priority, and open-questions-remain repark rules.
 
-- [ ] 2.6.1 [spec-author] Write `scripts/codeops_deliver_rederive.spec.test.mjs` (ST-23, ST-24, re-derived security cases) — `scripts/codeops_deliver_rederive.spec.test.mjs`
-- [ ] 2.6.2 [red-phase] Run `scripts/codeops_deliver_rederive.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_rederive.spec.test.mjs`
-- [ ] 2.6.3 Extend `resolve-answers` with `--rederived`/`--paraphrases`/`--visibility`, added/changed/reopened row rules, paraphrase map, missing-marker recovery, open-remain repark condition, deterministic `Repark-for` priority, and security refusal before writes — `scripts/codeops_deliver.py`
-- [ ] 2.6.4 Run `scripts/codeops_deliver_rederive.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_rederive.spec.test.mjs`
+- [x] 2.6.1 [spec-author] Write `scripts/codeops_deliver_rederive.spec.test.mjs` (ST-23, ST-24, re-derived security cases) — `scripts/codeops_deliver_rederive.spec.test.mjs` ✅ (completed: 2026-12-21 18:12; rederive/answers spec written)
+- [x] 2.6.2 [red-phase] Run `scripts/codeops_deliver_rederive.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_rederive.spec.test.mjs` ✅ (completed: 2026-12-21 18:12; red confirmed: rederive/repark missing (7/9 fail))
+- [x] 2.6.3 Extend `resolve-answers` with `--rederived`/`--paraphrases`/`--visibility`, added/changed/reopened row rules, paraphrase map, missing-marker recovery, open-remain repark condition, deterministic `Repark-for` priority, and security refusal before writes — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:12; rederived/paraphrase/repark/recovery implemented)
+- [x] 2.6.4 Run `scripts/codeops_deliver_rederive.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_rederive.spec.test.mjs` ✅ (completed: 2026-12-21 18:12; rederive spec 9/9 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_rederive.spec.test.mjs`

@@ -977,9 +977,9 @@ def _load_paraphrases(path_text: Optional[str], root: Path) -> Dict[str, str]:
         if not isinstance(value, str) or not value.strip():
             raise LocalError("invalid-input", "paraphrase summaries must be non-empty strings")
         scrubbed = _scrub(value, root)
-        if len(scrubbed) > MAX_PARAPHRASE:
-            raise LocalError("invalid-input", "paraphrase summaries must be at most 500 characters")
-        result[key] = scrubbed
+        if not scrubbed.strip():
+            raise LocalError("invalid-input", "paraphrase summaries must be non-empty")
+        result[key] = scrubbed[:MAX_PARAPHRASE]
     return result
 
 
@@ -992,39 +992,12 @@ def _render_shared_decision(row: Dict[str, Any]) -> Tuple[str, str]:
     )
 
 
-def _apply_answer_rows(
-    lines: List[str],
-    rows: List[Dict[str, Any]],
-    shared_rows: List[Dict[str, Any]],
-    changed: List[Dict[str, Any]],
-) -> List[str]:
-    updated = list(lines)
-    shared_by_number = {row["number"]: row for row in shared_rows}
-    for row in changed:
-        original = updated[row["line_index"]]
-        ending = "\r\n" if original.endswith("\r\n") else ("\n" if original.endswith("\n") else "")
-        options_json = json.dumps(row["options"], ensure_ascii=False, separators=(",", ":"))
-        rendered = _render_row(
-            [row["q"], row["ar"], row["question"], options_json, row["status"], row["answer"], row["comment"]]
-        )
-        updated[row["line_index"]] = rendered + ending
-        shared = shared_by_number.get(row["ar_number"])
-        if shared is not None:
-            decision, status = _render_shared_decision(row)
-            rendered_options = "; ".join(
-                f"{OPTION_LETTERS[index]}) {option}" for index, option in enumerate(row["options"])
-            )
-            shared_line = _render_row(
-                [str(row["ar_number"]), "Deliver question", row["question"], rendered_options, decision, status]
-            )
-            shared_original = updated[shared["line_index"]]
-            shared_ending = (
-                "\r\n"
-                if shared_original.endswith("\r\n")
-                else ("\n" if shared_original.endswith("\n") else "")
-            )
-            updated[shared["line_index"]] = shared_line + shared_ending
-    return updated
+def _answer_view(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {"q": row["q"], "answer": row["answer"], "comment": row["comment"]}
+
+
+def _normalize_question(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip())
 
 
 def _resolve_answers(
@@ -1044,17 +1017,28 @@ def _resolve_answers(
     issue_data = _parse_issue_file(issue_path, issue)
     if issue_data["truncated"]:
         raise LocalError("invalid-state", "the issue comment read is truncated")
-    register, _, lines, document = _load_register_document(root, _resolve_plan_dir(root, plan_text))
+    register, original_text, lines, document = _load_register_document(
+        root, _resolve_plan_dir(root, plan_text)
+    )
     if document["issue"] != issue:
         raise LocalError("invalid-register", "the deliver register belongs to another issue")
     _, _, _, shared_rows = _parse_shared_rows(lines)
-    rows: List[Dict[str, Any]] = list(document["rows"])
+    rows: List[Dict[str, Any]] = [dict(row) for row in document["rows"]]
     _validate_lockstep(rows, shared_rows)
     paraphrases = _load_paraphrases(paraphrases_path, root)
+    rederived_records: Optional[List[Dict[str, Any]]] = None
+    if rederived_path:
+        rederived_payload = _load_json_file(rederived_path, "rederived file")
+        rederived_records = _validate_questions(rederived_payload, allow_q=True)
+        _refuse_security(rederived_records, visibility)
     current_hash = issue_data["hash"]
     authoritative = _authoritative_comment(issue_data["comments"], login.strip())
     if authoritative is None:
-        open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+        open_qs = [
+            row["q"]
+            for row in sorted(rows, key=lambda item: item["q_number"])
+            if row["status"] == "open"
+        ]
         repark = bool(open_qs)
         comment_body = (
             _render_questions_comment(rows, current_hash, open_qs, "recovery")
@@ -1070,7 +1054,7 @@ def _resolve_answers(
             "needsRederivation": False,
             "needsParaphrase": [],
             "resolved": [
-                _row_view(row)
+                _answer_view(row)
                 for row in sorted(rows, key=lambda item: item["q_number"])
                 if row["status"] == "answered"
             ],
@@ -1081,17 +1065,12 @@ def _resolve_answers(
         }
     questions_comment, authoritative_hash = authoritative
     body_changed = current_hash != authoritative_hash
-    eligible = [
-        comment
-        for comment in issue_data["comments"]
-        if comment["authorAssociation"] in TRUSTED_ASSOCIATIONS
-        and _comment_key(comment) > _comment_key(questions_comment)
-    ]
-    parsed_attempts = {comment["id"]: _answer_attempts(comment["body"]) for comment in eligible}
-    newest_first = sorted(eligible, key=_comment_key, reverse=True)
-
-    if body_changed and not rederived_path:
-        open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+    if body_changed and rederived_records is None:
+        open_qs = [
+            row["q"]
+            for row in sorted(rows, key=lambda item: item["q_number"])
+            if row["status"] == "open"
+        ]
         return {
             "hash": current_hash,
             "authoritativeMissing": False,
@@ -1099,7 +1078,7 @@ def _resolve_answers(
             "needsRederivation": True,
             "needsParaphrase": [],
             "resolved": [
-                _row_view(row)
+                _answer_view(row)
                 for row in sorted(rows, key=lambda item: item["q_number"])
                 if row["status"] == "answered"
             ],
@@ -1109,10 +1088,89 @@ def _resolve_answers(
             "commentBody": None,
         }
 
-    changed_rows: List[Dict[str, Any]] = []
+    original_rows = {row["q"]: dict(row) for row in rows}
+    rederived_changed = False
+    skip_answers: set = set()
+    new_rows: List[Dict[str, Any]] = []
+    if rederived_records is not None:
+        existing = {row["q"]: row for row in rows}
+        seen: set = set()
+        pending_new: List[Dict[str, Any]] = []
+        for record in rederived_records:
+            if "q" in record:
+                qid = record["q"]
+                if qid not in existing:
+                    raise LocalError("invalid-input", "rederived question references an unknown Q")
+                if qid in seen:
+                    raise LocalError("invalid-input", "rederived question repeats a Q identifier")
+                seen.add(qid)
+                row = existing[qid]
+                scrubbed_question = _scrub(record["question"], root)
+                scrubbed_options = [_scrub(option, root) for option in record["options"]]
+                if not scrubbed_question.strip() or any(
+                    not option.strip() for option in scrubbed_options
+                ):
+                    raise LocalError("invalid-input", "a re-derived question or option became empty")
+                unchanged = (
+                    _normalize_question(scrubbed_question) == _normalize_question(row["question"])
+                    and scrubbed_options == row["options"]
+                )
+                if not unchanged:
+                    row["question"] = scrubbed_question
+                    row["options"] = scrubbed_options
+                    row["status"] = "open"
+                    row["answer"] = ""
+                    row["comment"] = ""
+                    rederived_changed = True
+                    skip_answers.add(row["q_number"])
+            else:
+                pending_new.append(record)
+        missing = [row["q"] for row in rows if row["q"] not in seen]
+        if missing:
+            raise LocalError("invalid-input", "rederived input omitted existing questions")
+        next_q = max((row["q_number"] for row in rows), default=0) + 1
+        next_ar = max(
+            [row["number"] for row in shared_rows]
+            + [row["ar_number"] for row in rows],
+            default=0,
+        ) + 1
+        for record in pending_new:
+            scrubbed_question = _scrub(record["question"], root)
+            scrubbed_options = [_scrub(option, root) for option in record["options"]]
+            if not scrubbed_question.strip() or any(
+                not option.strip() for option in scrubbed_options
+            ):
+                raise LocalError("invalid-input", "a re-derived question or option became empty")
+            row = {
+                "q_number": next_q,
+                "ar_number": next_ar,
+                "q": f"Q{next_q}",
+                "ar": f"AR-{next_ar}",
+                "question": scrubbed_question,
+                "options": scrubbed_options,
+                "status": "open",
+                "answer": "",
+                "comment": "",
+                "line_index": None,
+            }
+            rows.append(row)
+            new_rows.append(row)
+            rederived_changed = True
+            skip_answers.add(next_q)
+            next_q += 1
+            next_ar += 1
+
+    eligible = [
+        comment
+        for comment in issue_data["comments"]
+        if comment["authorAssociation"] in TRUSTED_ASSOCIATIONS
+        and _comment_key(comment) > _comment_key(questions_comment)
+    ]
+    parsed_attempts = {comment["id"]: _answer_attempts(comment["body"]) for comment in eligible}
+    newest_first = sorted(eligible, key=_comment_key, reverse=True)
     needs_paraphrase: List[Dict[str, str]] = []
     for row in rows:
-        if row["status"] != "open":
+        if row["status"] != "open" or row["q_number"] in skip_answers:
             continue
         q_number = row["q_number"]
         attempts: Optional[List[str]] = None
@@ -1125,9 +1183,7 @@ def _resolve_answers(
                 attempts = found
                 chosen_comment = comment
                 break
-        if not attempts or chosen_comment is None:
-            continue
-        if len(attempts) != 1:
+        if not attempts or chosen_comment is None or len(attempts) != 1:
             continue
         remainder = attempts[0]
         letter_match = re.fullmatch(r"[A-Za-z]", remainder)
@@ -1137,7 +1193,6 @@ def _resolve_answers(
                 row["status"] = "answered"
                 row["answer"] = remainder.upper()
                 row["comment"] = chosen_comment["url"]
-                changed_rows.append(row)
                 continue
         other_match = re.match(r"(?i)^other\s*:\s*(.*)$", remainder)
         if other_match and other_match.group(1).strip():
@@ -1148,11 +1203,10 @@ def _resolve_answers(
                     {"q": row["q"], "comment": chosen_comment["url"], "text": selected}
                 )
                 continue
-            summary = paraphrases[key]
+            summary = paraphrases[key][:MAX_PARAPHRASE]
             row["status"] = "answered"
             row["answer"] = f"other: {summary}"
             row["comment"] = chosen_comment["url"]
-            changed_rows.append(row)
             continue
 
     if needs_paraphrase:
@@ -1163,41 +1217,150 @@ def _resolve_answers(
             "needsRederivation": False,
             "needsParaphrase": needs_paraphrase,
             "resolved": [
-                _row_view(row)
+                _answer_view(row)
                 for row in sorted(rows, key=lambda item: item["q_number"])
                 if row["status"] == "answered"
             ],
-            "open": [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"],
+            "open": [
+                row["q"]
+                for row in sorted(rows, key=lambda item: item["q_number"])
+                if row["status"] == "open"
+            ],
             "hasNewTrustedReply": False,
             "reparkRequired": False,
             "commentBody": None,
         }
 
-    open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
-    open_numbers = {row["q_number"] for row in rows if row["status"] == "open"}
-    has_new_reply = any(
-        any(number in parsed_attempts[comment["id"]] for number in open_numbers)
+    open_rows = [row for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+    open_qs = [row["q"] for row in open_rows]
+    open_numbers = {row["q_number"] for row in open_rows}
+    triggering = [
+        comment
         for comment in eligible
+        if any(number in parsed_attempts[comment["id"]] for number in open_numbers)
+    ]
+    has_new_reply = bool(triggering)
+    newest_reply_url = (
+        max(triggering, key=_comment_key)["url"] if triggering else None
     )
-    repark = bool(open_qs and has_new_reply)
+    repark = bool(open_qs and (body_changed or rederived_changed or has_new_reply))
+    trigger: Optional[str] = None
+    if repark:
+        if body_changed:
+            trigger = "body-change"
+        elif newest_reply_url:
+            trigger = newest_reply_url
+        else:
+            trigger = "body-change"
     comment_body = (
-        _render_questions_comment(rows, current_hash, open_qs) if repark else None
+        _render_questions_comment(rows, current_hash, open_qs, trigger) if repark else None
     )
     if comment_body is not None and len(comment_body) > MAX_COMMENT:
         raise LocalError("comment-too-large", "rendered questions comment exceeds the size limit")
-    if changed_rows:
-        updated = _apply_answer_rows(lines, rows, shared_rows, changed_rows)
-        updated_text = "".join(updated)
-        if updated_text != "".join(lines):
-            _atomic_write(register, updated_text)
+
+    original_by_q = original_rows
+    changed_existing: List[Dict[str, Any]] = []
+    for row in rows:
+        if row.get("line_index") is None:
+            continue
+        before = original_by_q[row["q"]]
+        if any(
+            row[field] != before[field]
+            for field in ("question", "options", "status", "answer", "comment")
+        ):
+            changed_existing.append(row)
+    updated = list(lines)
+    for row in changed_existing:
+        original_line = updated[row["line_index"]]
+        ending = (
+            "\r\n"
+            if original_line.endswith("\r\n")
+            else ("\n" if original_line.endswith("\n") else "")
+        )
+        options_json = json.dumps(row["options"], ensure_ascii=False, separators=(",", ":"))
+        rendered = _render_row(
+            [
+                row["q"],
+                row["ar"],
+                row["question"],
+                options_json,
+                row["status"],
+                row["answer"],
+                row["comment"],
+            ]
+        )
+        updated[row["line_index"]] = rendered + ending
+
+    shared_by_number = {row["number"]: row for row in shared_rows}
+    new_shared_lines: List[str] = []
+    changed_existing_numbers = {row["q_number"] for row in changed_existing}
+    for row in rows:
+        is_changed = row["q_number"] in changed_existing_numbers
+        is_new = row.get("line_index") is None
+        if not (is_changed or is_new):
+            continue
+        decision, status = _render_shared_decision(row)
+        rendered_options = "; ".join(
+            f"{OPTION_LETTERS[index]}) {option}"
+            for index, option in enumerate(row["options"])
+        )
+        shared_line = _render_row(
+            [
+                str(row["ar_number"]),
+                "Deliver question",
+                row["question"],
+                rendered_options,
+                decision,
+                status,
+            ]
+        )
+        shared = shared_by_number.get(row["ar_number"])
+        if shared is not None and is_changed:
+            original_line = updated[shared["line_index"]]
+            ending = (
+                "\r\n"
+                if original_line.endswith("\r\n")
+                else ("\n" if original_line.endswith("\n") else "")
+            )
+            updated[shared["line_index"]] = shared_line + ending
+        elif shared is None and is_new:
+            new_shared_lines.append(shared_line + "\n")
+
+    new_deliver_lines: List[str] = []
+    for row in rows:
+        if row.get("line_index") is not None:
+            continue
+        options_json = json.dumps(row["options"], ensure_ascii=False, separators=(",", ":"))
+        new_deliver_lines.append(
+            _render_row(
+                [
+                    row["q"],
+                    row["ar"],
+                    row["question"],
+                    options_json,
+                    row["status"],
+                    row["answer"],
+                    row["comment"],
+                ]
+            )
+            + "\n"
+        )
+    if new_deliver_lines:
+        updated = _insert_lines(updated, document["parsed"]["rows_end"], new_deliver_lines)
+    if new_shared_lines:
+        _, last_index, _, _ = _find_shared_table(updated)
+        updated = _insert_lines(updated, last_index + 1, new_shared_lines)
+    updated_text = "".join(updated)
+    if updated_text != original_text:
+        _atomic_write(register, updated_text)
     return {
         "hash": current_hash,
         "authoritativeMissing": False,
-        "bodyChanged": False,
+        "bodyChanged": body_changed,
         "needsRederivation": False,
         "needsParaphrase": [],
         "resolved": [
-            _row_view(row)
+            _answer_view(row)
             for row in sorted(rows, key=lambda item: item["q_number"])
             if row["status"] == "answered"
         ],
