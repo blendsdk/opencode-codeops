@@ -37,7 +37,7 @@
   the consistency assertion.
 - Red/green evidence: red phase observed 3 expected failing tests (entry restore assertion, ST-74,
   ST-75); green phase passed 13 tests, then 17 and 18 tests after spec/impl additions.
-- Full gate: `npm run verify` passed on verified head `edda102` (1,968 tests, 0 failures, version
+- Full gate: `npm run verify` passed on verified head `cff6e5f` (1,968 tests, 0 failures, version
   parity 5.2.0).
 
 ## CI watches
@@ -54,7 +54,7 @@ the CI closure is settled.
 
 | Issue | PR | Commits | Branch | State |
 |-------|----|---------|--------|-------|
-| gh:12 | — | 982d281, 3f14d1c, 53f063c, 654ea25, 37572ae, edda102 | codeops/issue-12 | awaiting merge |
+| gh:12 | — | 982d281, 3f14d1c, 53f063c, 654ea25, 37572ae, edda102, cff6e5f | codeops/issue-12 | awaiting merge |
 
 ## Issue candidates
 
@@ -66,6 +66,6 @@ No issue candidates from this run.
 ## Delivery verification
 
 - final-verify: pass
-- verified-head: edda1021f43c156b67a5e72989535dd8f5cd18e2
-- verified-at: 2026-12-21 20:30
+- verified-head: cff6e5f9def895ead89a4d3fec4e77a3280b8502
+- verified-at: 2026-12-21 20:28
 - ci-closure: settled
