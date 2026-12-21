@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:09
-> **Progress**: 32/135 tasks (24%)
+> **Progress**: 36/135 tasks (27%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -222,10 +222,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`park`, §Comment and answer grammars · ST-21 (park cases) · AR-17, AR-21, AR-24
 **Objective**: Harden park with security refusal, scrubbing, escaping, bounds, and option cap.
 
-- [ ] 2.4.1 [spec-author] Write `scripts/codeops_deliver_park_safety.spec.test.mjs` (ST-21 park security refusal/comment cases) — `scripts/codeops_deliver_park_safety.spec.test.mjs`
-- [ ] 2.4.2 [red-phase] Run `scripts/codeops_deliver_park_safety.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_park_safety.spec.test.mjs`
-- [ ] 2.4.3 Add park security re-check before writes, scrubbing of all tracker-derived strings, decoded-before-escape bounds with no dangling escapes, option cap 2–26, and 60,000-char refusal (`comment-too-large`, no write) — `scripts/codeops_deliver.py`
-- [ ] 2.4.4 Run `scripts/codeops_deliver_park_safety.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_park_safety.spec.test.mjs`
+- [x] 2.4.1 [spec-author] Write `scripts/codeops_deliver_park_safety.spec.test.mjs` (ST-21 park security refusal/comment cases) — `scripts/codeops_deliver_park_safety.spec.test.mjs` ✅ (completed: 2026-12-21 18:09; park safety spec written)
+- [x] 2.4.2 [red-phase] Run `scripts/codeops_deliver_park_safety.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_park_safety.spec.test.mjs` ✅ (completed: 2026-12-21 18:09; red result: shared park core already enforces safety (5/5 pass))
+- [x] 2.4.3 Add park security re-check before writes, scrubbing of all tracker-derived strings, decoded-before-escape bounds with no dangling escapes, option cap 2–26, and 60,000-char refusal (`comment-too-large`, no write) — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:09; park security/scrub/bounds/60k enforced)
+- [x] 2.4.4 Run `scripts/codeops_deliver_park_safety.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_park_safety.spec.test.mjs` ✅ (completed: 2026-12-21 18:09; park safety spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_park_safety.spec.test.mjs`
