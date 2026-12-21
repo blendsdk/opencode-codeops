@@ -346,6 +346,20 @@ def _commits(args: argparse.Namespace) -> Dict[str, Any]:
     return {"commits": listed}
 
 
+
+def _restore(args: argparse.Namespace) -> Dict[str, Any]:
+    root = _gcwd(args.root)
+    branch = _validate_ref(args.branch, "branch")
+    if _is_dirty(root):
+        raise LocalError("invalid-state", "the worktree is dirty")
+    if _resolve_commit(root, f"refs/heads/{branch}") is None:
+        raise LocalError("invalid-state", "the branch does not exist")
+    code, _, _ = _git(root, ["checkout", "-q", branch])
+    if code != 0:
+        raise LocalError("invalid-state", "the branch could not be checked out")
+    return {"restored": True, "branch": branch}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver_workspace.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -362,6 +376,9 @@ def _build_parser() -> argparse.ArgumentParser:
     commits.add_argument("--root", required=True)
     commits.add_argument("--base-tip", required=True)
     commits.add_argument("--ref", required=True)
+    restore = commands.add_parser("restore", help="restore the original branch on a clean tree")
+    restore.add_argument("--root", required=True)
+    restore.add_argument("--branch", required=True)
     return parser
 
 
@@ -372,6 +389,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _ok(_check(args))
         if args.command == "commits":
             return _ok(_commits(args))
+        if args.command == "restore":
+            return _ok(_restore(args))
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)

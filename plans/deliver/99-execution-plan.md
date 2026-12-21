@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:17
-> **Progress**: 64/135 tasks (47%)
+> **Last Updated**: 2026-12-21 18:18
+> **Progress**: 68/135 tasks (50%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -350,10 +350,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`restore` · ST-33 · AR-15
 **Objective**: Restore the original branch only when the tree is clean and the branch exists.
 
-- [ ] 2.12.1 [spec-author] Write `scripts/codeops_deliver_workspace_restore.spec.test.mjs` (ST-33) — `scripts/codeops_deliver_workspace_restore.spec.test.mjs`
-- [ ] 2.12.2 [red-phase] Run `scripts/codeops_deliver_workspace_restore.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_workspace_restore.spec.test.mjs`
-- [ ] 2.12.3 Add `restore` with clean-tree/missing-branch refusals and no-switch guarantees — `scripts/codeops_deliver_workspace.py`
-- [ ] 2.12.4 Run `scripts/codeops_deliver_workspace_restore.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_workspace_restore.spec.test.mjs`
+- [x] 2.12.1 [spec-author] Write `scripts/codeops_deliver_workspace_restore.spec.test.mjs` (ST-33) — `scripts/codeops_deliver_workspace_restore.spec.test.mjs` ✅ (completed: 2026-12-21 18:17; restore spec written)
+- [x] 2.12.2 [red-phase] Run `scripts/codeops_deliver_workspace_restore.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_workspace_restore.spec.test.mjs` ✅ (completed: 2026-12-21 18:17; red confirmed: restore absent)
+- [x] 2.12.3 Add `restore` with clean-tree/missing-branch refusals and no-switch guarantees — `scripts/codeops_deliver_workspace.py` ✅ (completed: 2026-12-21 18:18; workspace restore implemented)
+- [x] 2.12.4 Run `scripts/codeops_deliver_workspace_restore.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_workspace_restore.spec.test.mjs` ✅ (completed: 2026-12-21 18:18; restore spec 3/3 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_workspace_restore.spec.test.mjs`
