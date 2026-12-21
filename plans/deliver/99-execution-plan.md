@@ -3,7 +3,7 @@
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
 > **Last Updated**: 2026-12-21 18:20
-> **Progress**: 74/135 tasks (55%)
+> **Progress**: 75/135 tasks (56%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -397,7 +397,7 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ### Step 2.16: Implementation Tests — Plan Discovery
 
-- [ ] 2.16.1 Create `scripts/codeops_plan_deliver.impl.test.mjs` for plan-discovery edge, `--ref`, fork-ref, and real-git cases — `scripts/codeops_plan_deliver.impl.test.mjs`
+- [x] 2.16.1 Create `scripts/codeops_plan_deliver.impl.test.mjs` for plan-discovery edge, `--ref`, fork-ref, and real-git cases — `scripts/codeops_plan_deliver.impl.test.mjs` ✅ (completed: 2026-12-21 18:20; plan discovery impl suite 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Task verify**: `node --test scripts/codeops_plan_deliver.impl.test.mjs`
