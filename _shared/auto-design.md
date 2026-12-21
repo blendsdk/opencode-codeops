@@ -83,7 +83,10 @@ optional addition as an eligible technical decision.
 5. State the strongest counterargument and set confidence.
 6. Require a blind independent challenger for complex, sensitive, high-impact, or
    difficult-to-reverse choices. Material divergence, unavailable required review, or insufficient
-   confidence triggers bounded escalation; it never silently accepts or waives risk.
+   confidence triggers bounded escalation; it never silently accepts or waives risk. The narrow
+   deliver+auto-design minor plan-document note clause below is the only exception: accepting
+   eligible minor (🟡) preflight plan-document notes with delegated provenance is a technical
+   report-note class, not risk acceptance; reserved, security, and scope risks remain unchanged.
 7. Select the best-supported option. Strongest means most likely to make the whole project
    succeed, not the most sophisticated design.
 
@@ -123,7 +126,23 @@ When new evidence breaks an assumption or a reopen trigger fires, reopen the own
 mark affected downstream specifications, tests, tasks, implementation, and verification stale,
 repeat this policy, and rerun applicable readiness and semantic gates.
 
+## Deliver root workflow
+
+The deliver invocation itself is the root workflow activation: no `--auto-design` token is required
+on the deliver entry. Deliver assigns the root invocation ID and propagates the downward-only
+context to make-plan, preflight, and exec-plan; those child skills inherit that root context instead
+of minting a second root ID, and deliver passes `--auto-design` to those explicitly invoked children.
+Reserved categories and permission state remain unchanged.
+
+The context carries no interactivity or client/mode field; mode is learned only from the question
+tool's classified result. Under deliver + auto-design, acceptance of eligible minor (🟡) preflight
+plan-document notes with delegated provenance is a technical report-note class, not risk acceptance.
+This narrow deliver+auto-design minor plan-document note clause amends the "never silently accept or
+waive risk" wording for those plan notes only; reserved, security, and scope risks remain unchanged.
+
 ## Supported workflows
 
-The closed allowlist is `make-requirements`, `make-plan`, `preflight`, and `exec-plan`. Adding a
-workflow requires specification coverage and deterministic integration checks.
+The closed allowlist is `make-requirements`, `make-plan`, `preflight`, `exec-plan`, and `deliver`.
+Adding a workflow requires specification coverage and deterministic integration checks. Deliver is
+a supporting root workflow; the token-only activation rules for the other workflows remain
+unchanged, and a child may narrow authority but never widen it or activate deliver mode for itself.

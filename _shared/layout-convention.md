@@ -6,9 +6,10 @@ This is the **single source of truth** for where CodeOps artifacts live. It is a
 reference document, **not a skill** — it lives at the **plugin root** in `_shared/` (deliberately
 **outside** `skills/`), so the plugin loader, which treats each `skills/<dir>` as a skill, never
 meets a `SKILL.md`-less directory. Every layout-aware skill (`roadmap`, `make-requirements`,
-`make-plan`, `exec-plan`, `preflight`, `upgrade-plan`, `retro-requirements`, `techdocs`) **links here** (as
-`../../_shared/layout-convention.md`) for path resolution and ID rules instead of hardcoding
-paths. Change the layout in one place: here.
+`make-plan`, `exec-plan`, `preflight`, `upgrade-plan`, `retro-requirements`, `techdocs`, `deliver`)
+**links here** (as `../../_shared/layout-convention.md`) for path resolution and ID rules instead
+of hardcoding paths. Deliver resolves flat and nested plan folders, registers, and the nested
+feature before branch or file changes. Change the layout in one place: here.
 
 CodeOps supports two layouts. A repo is in exactly one of them, decided by a single marker file.
 

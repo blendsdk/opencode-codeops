@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:42
-> **Progress**: 87/135 tasks (64%)
+> **Last Updated**: 2026-12-21 18:43
+> **Progress**: 91/135 tasks (67%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -476,7 +476,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 4: Skill Wiring, Shared Contracts, and Docs
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `8d565a871888e4d16282e82e0e3ab9999a31498c` (strict scope)
+> **Expected modification set** (strict scope): `_shared/auto-design.md`, `_shared/layout-convention.md`, `_shared/issue-capture.md`, `_shared/ci-watch.md`, `skills/make-plan/SKILL.md`, `skills/preflight/SKILL.md`, `skills/preflight/report-format.md`, `skills/exec-plan/SKILL.md`, `skills/exec-plan/execution-protocol.md`, `skills/exec-plan/commit-modes.md`, `skills/git-commit/SKILL.md`, `skills/issues/SKILL.md`, `README.md`, `CHANGELOG.md`, `codeops/test-map/content.json`, `scripts/issues-skill-content.spec.test.mjs`, `scripts/hygiene-content.spec.test.mjs`, `scripts/deliver-auto-design-layout-content.spec.test.mjs`, `scripts/deliver-make-plan-content.spec.test.mjs`, `scripts/deliver-preflight-content.spec.test.mjs`, `scripts/deliver-exec-plan-content.spec.test.mjs`, `scripts/deliver-shared-contracts-content.spec.test.mjs`, `scripts/deliver-docs-content.spec.test.mjs`, `scripts/deliver-wiring-content.impl.test.mjs`, `codeops/file-size-decisions.md` (possible), `plans/deliver/99-execution-plan.md`, `plans/deliver/05-findings.md` (possible), `plans/00-roadmap.md`
 > **Reasoning**: high — shared protocol changes affect every workflow and must preserve existing rules.
 
 ### Step 4.1: Auto-Design and Layout Contracts
@@ -484,10 +485,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-05](03-05-skill-wiring-and-documentation.md) §`_shared/auto-design.md`, §`_shared/layout-convention.md` · [07](07-testing-strategy.md) ST-48 · AR-4, AR-8
 **Objective**: Add deliver as a root workflow with downward context and layout awareness.
 
-- [ ] 4.1.1 [spec-author] Write `scripts/deliver-auto-design-layout-content.spec.test.mjs` (ST-48) — `scripts/deliver-auto-design-layout-content.spec.test.mjs`
-- [ ] 4.1.2 [red-phase] Run `scripts/deliver-auto-design-layout-content.spec.test.mjs` and record the expected red result — `scripts/deliver-auto-design-layout-content.spec.test.mjs`
-- [ ] 4.1.3 Update `_shared/auto-design.md` (deliver root workflow, downward-only context/root inheritance, no client-mode field, token-only rules preserved) and `_shared/layout-convention.md` (deliver layout-aware) — `_shared/auto-design.md`, `_shared/layout-convention.md`
-- [ ] 4.1.4 Run `scripts/deliver-auto-design-layout-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-auto-design-layout-content.spec.test.mjs`
+- [x] 4.1.1 [spec-author] Write `scripts/deliver-auto-design-layout-content.spec.test.mjs` (ST-48) — `scripts/deliver-auto-design-layout-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; auto-design/layout spec written)
+- [x] 4.1.2 [red-phase] Run `scripts/deliver-auto-design-layout-content.spec.test.mjs` and record the expected red result — `scripts/deliver-auto-design-layout-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; red confirmed: deliver wiring absent)
+- [x] 4.1.3 Update `_shared/auto-design.md` (deliver root workflow, downward-only context/root inheritance, no client-mode field, token-only rules preserved) and `_shared/layout-convention.md` (deliver layout-aware) — `_shared/auto-design.md`, `_shared/layout-convention.md` ✅ (completed: 2026-12-21 18:43; auto-design deliver root and layout wiring edited)
+- [x] 4.1.4 Run `scripts/deliver-auto-design-layout-content.spec.test.mjs` green and complete the slice verification — `scripts/deliver-auto-design-layout-content.spec.test.mjs` ✅ (completed: 2026-12-21 18:43; auto-design/layout spec 4/4 green)
 
 **Test slices**: `content.guidance` (task)
 **Red verify**: `node --test scripts/deliver-auto-design-layout-content.spec.test.mjs`
