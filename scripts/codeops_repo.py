@@ -2595,11 +2595,23 @@ def command_issue_update(context: Context, number: int, payload_path: str) -> Di
 
 
 def _ensure_comment(context: Context, number: int, body: str) -> bool:
-    """Post a comment unless its marker or exact text is already present."""
+    """Post a comment unless the running account already posted its marker or exact text.
+
+    Deduplication only considers comments authored by the authenticated
+    account, so an untrusted commenter cannot suppress a CodeOps comment by
+    copying its marker or text. An unreadable login fails closed before any
+    post is attempted.
+    """
+    login = _account_login(context)
+    lowered_login = login.casefold()
     scrubbed, _ = scrub_text(body, context.settings.root)
     marker = operation_marker(number, scrubbed)
     comments = _all_comments(context, number, cap=FULL_COMMENT_CAP)
-    if any(marker in comment["body"] or comment["body"] == scrubbed for comment in comments):
+    if any(
+        str(comment.get("author") or "").casefold() == lowered_login
+        and (marker in comment["body"] or comment["body"] == scrubbed)
+        for comment in comments
+    ):
         return False
     runner = Runner(context.settings, context)
     _run_with_body_file(

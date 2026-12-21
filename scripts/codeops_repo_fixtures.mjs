@@ -599,7 +599,7 @@ export function commentFixture(overrides = {}) {
   return {
     id: 900,
     body: "A comment",
-    user: { login: "bob" },
+    user: { login: "alice" },
     author_association: "NONE",
     html_url: "https://github.com/org/proj/issues/7#issuecomment-900",
     created_at: "2026-01-03T00:00:00Z",

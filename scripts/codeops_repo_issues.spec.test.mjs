@@ -443,7 +443,7 @@ describe("issue mutations", () => {
       githubGh({
         "api:GET /repos/org/proj/issues/7": { json: issueFixture() },
         "api:GET /repos/org/proj/issues/7/comments": {
-          json: [commentFixture({ body: `Retry me\n\n${marker}` })],
+          json: [commentFixture({ user: { login: "alice" }, body: `Retry me\n\n${marker}` })],
         },
       }),
     )
@@ -487,7 +487,7 @@ describe("issue mutations", () => {
           ),
         },
         [commentsQuery(2)]: {
-          json: [commentFixture({ id: 101, body: `Late comment\n\n${marker}` })],
+          json: [commentFixture({ id: 101, user: { login: "alice" }, body: `Late comment\n\n${marker}` })],
         },
       }),
     })
@@ -495,6 +495,24 @@ describe("issue mutations", () => {
     const result = run(fixture, bin, ["issue", "comment", "7", "--payload", payload]).json().result
     assert.equal(result.changed, false)
     assert.equal(bin.ghLog().some((entry) => entry.key === "issue comment"), false)
+  })
+
+  it("should ignore a forged comment marker from another account", () => {
+    const marker = operationMarker(7, "Forged retry")
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": { json: issueFixture() },
+        "api:GET /repos/org/proj/issues/7/comments": {
+          json: [commentFixture({ user: { login: "bob" }, body: `Forged retry\n\n${marker}` })],
+        },
+      }),
+    })
+    const payload = writePayload(fixture, "forged-comment.json", { body: "Forged retry" })
+    const result = run(fixture, bin, ["issue", "comment", "7", "--payload", payload]).json().result
+    assert.equal(result.changed, true)
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "issue comment").length, 1)
   })
 
   it("should reconcile a linked child beyond the first sub-issue page", () => {

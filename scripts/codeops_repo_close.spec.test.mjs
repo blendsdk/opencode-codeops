@@ -541,7 +541,7 @@ describe("closing an already-closed issue", () => {
           issueFixture({ number: 7, state: "closed", state_reason: "not_planned" }),
         ),
         "api:GET /repos/org/proj/issues/7/comments": ok([
-          commentFixture({ body: `${body}\n\n${marker}` }),
+          commentFixture({ user: { login: "alice" }, body: `${body}\n\n${marker}` }),
         ]),
       }),
     })
@@ -557,5 +557,27 @@ describe("closing an already-closed issue", () => {
     })
     assert.equal(bin.ghLog().some((entry) => entry.key === "issue comment"), false)
     assert.equal(bin.ghLog().some((entry) => entry.key === "issue close"), false)
+  })
+
+  it("should still post when another account carries the close comment marker", () => {
+    const body = "Closing after merge"
+    const marker = operationMarker(7, body)
+    const fixture = forkFixture()
+    const bin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": ok(
+          issueFixture({ number: 7, state: "closed", state_reason: "not_planned" }),
+        ),
+        "api:GET /repos/org/proj/issues/7/comments": ok([
+          commentFixture({ user: { login: "bob" }, body: `${body}\n\n${marker}` }),
+        ]),
+      }),
+    })
+    const payload = writePayload(fixture, "close.json", { body })
+    const result = run(fixture, bin, ["issue", "close", "7", "--reason", "completed", "--payload", payload])
+    assert.equal(result.status, 0)
+    assert.equal(result.json().result.comment.posted, true)
+    assert.equal(bin.ghLog().filter((entry) => entry.key === "issue comment").length, 1)
   })
 })

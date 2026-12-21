@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 17:52
-> **Progress**: 12/135 tasks (9%)
+> **Last Updated**: 2026-12-21 17:55
+> **Progress**: 18/135 tasks (13%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -130,12 +130,12 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-01](03-01-adapter-deliver-extensions.md) §Proposed Changes 7, §Testing Requirements · ST-13 · AR-25
 **Objective**: Scope `_ensure_comment` dedupe to the running account and update every affected caller/harness/test in the same slice.
 
-- [ ] 1.4.1 [spec-author] Write `scripts/codeops_repo_comment.spec.test.mjs` (ST-13) — `scripts/codeops_repo_comment.spec.test.mjs`
-- [ ] 1.4.2 [spec-author] Extend `scripts/codeops_repo_fixtures.mjs` with local fake-gh `/user` data and login/author defaults for existing callers — `scripts/codeops_repo_fixtures.mjs`
-- [ ] 1.4.3 [spec-author] Update `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, and `scripts/codeops_repo.impl.test.mjs` duplicate-suppression expectations plus forged-comment regression — `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs`
-- [ ] 1.4.4 [red-phase] Run the declared comment/close/issues/impl specs and record the expected red result (expected failures only) — `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs`
-- [ ] 1.4.5 Implement `_account_login` and own-account `_ensure_comment` dedupe in the adapter — `scripts/codeops_repo.py`
-- [ ] 1.4.6 Run the declared comment/close/issues/impl specs green and complete the slice verification — `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs`
+- [x] 1.4.1 [spec-author] Write `scripts/codeops_repo_comment.spec.test.mjs` (ST-13) — `scripts/codeops_repo_comment.spec.test.mjs` ✅ (completed: 2026-12-21 17:53; comment dedupe spec written)
+- [x] 1.4.2 [spec-author] Extend `scripts/codeops_repo_fixtures.mjs` with local fake-gh `/user` data and login/author defaults for existing callers — `scripts/codeops_repo_fixtures.mjs` ✅ (completed: 2026-12-21 17:53; fixtures login/author defaults updated)
+- [x] 1.4.3 [spec-author] Update `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, and `scripts/codeops_repo.impl.test.mjs` duplicate-suppression expectations plus forged-comment regression — `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-21 17:53; existing callers and forged regressions updated)
+- [x] 1.4.4 [red-phase] Run the declared comment/close/issues/impl specs and record the expected red result (expected failures only) — `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-21 17:54; red confirmed: own-account dedupe absent (6 fail))
+- [x] 1.4.5 Implement `_account_login` and own-account `_ensure_comment` dedupe in the adapter — `scripts/codeops_repo.py` ✅ (completed: 2026-12-21 17:55; own-account ensure_comment implemented)
+- [x] 1.4.6 Run the declared comment/close/issues/impl specs green and complete the slice verification — `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs` ✅ (completed: 2026-12-21 17:55; comment/close/issues/impl specs 90/90 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_repo_comment.spec.test.mjs scripts/codeops_repo_issues.spec.test.mjs scripts/codeops_repo_close.spec.test.mjs scripts/codeops_repo.impl.test.mjs`

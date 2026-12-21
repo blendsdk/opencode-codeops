@@ -200,6 +200,7 @@ function watchRun({
 function githubGh(responses = {}) {
   return {
     responses: {
+      "api:GET /user": { json: { login: "alice" } },
       "api:GET /repos/org/proj": { json: metadata() },
       "api:GET /repos/org/proj/issues": { json: [] },
       "api:GET /repos/org/proj/issues/101": {
@@ -800,6 +801,54 @@ describe("read-only discovery composition", () => {
     assert.equal(result.status, 0)
     assert.doesNotMatch(result.stdout, /token/)
     assert.doesNotMatch(result.stdout, /https?:\/\//)
+  })
+})
+
+describe("stub login and forged marker", () => {
+  it("should dedupe only the running account and post for a forged marker", () => {
+    const fixture = forkFixture()
+    const body = "Dedupe me"
+    const marker = `<!-- codeops:op=v1:${createHash("sha256").update(`7\n${body}`).digest("hex").slice(0, 16)} -->`
+    const issue = {
+      number: 7,
+      state: "open",
+      state_reason: null,
+      title: "Stub",
+      body: "",
+      user: { login: "alice" },
+      author_association: "MEMBER",
+      labels: [],
+      html_url: "https://github.com/org/proj/issues/7",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    }
+    const payload = join(fixture.repo, "stub-comment.json")
+    writeFileSync(payload, JSON.stringify({ body }), "utf8")
+    const forgedBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": { json: issue },
+        "api:GET /repos/org/proj/issues/7/comments": {
+          json: [{ id: 1, body: `${body}\n\n${marker}`, user: { login: "bob" }, author_association: "NONE" }],
+        },
+      }),
+    })
+    const forged = run(fixture, forgedBin, ["issue", "comment", "7", "--payload", payload]).json()
+    assert.equal(forged.result.changed, true)
+    assert.equal(readLog(forgedBin.env.FAKE_GH_LOG).filter((entry) => entry.key === "issue comment").length, 1)
+
+    const ownBin = makeBin({
+      gitState: fixture.gitState,
+      ghState: githubGh({
+        "api:GET /repos/org/proj/issues/7": { json: issue },
+        "api:GET /repos/org/proj/issues/7/comments": {
+          json: [{ id: 1, body: `${body}\n\n${marker}`, user: { login: "alice" }, author_association: "MEMBER" }],
+        },
+      }),
+    })
+    const own = run(fixture, ownBin, ["issue", "comment", "7", "--payload", payload]).json()
+    assert.equal(own.result.changed, false)
+    assert.equal(readLog(ownBin.env.FAKE_GH_LOG).filter((entry) => entry.key === "issue comment").length, 0)
   })
 })
 
