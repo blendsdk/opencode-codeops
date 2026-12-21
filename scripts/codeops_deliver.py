@@ -1582,6 +1582,70 @@ def _classify_question(result_path: str) -> str:
     return classified
 
 
+
+def _report(args: argparse.Namespace) -> Dict[str, Any]:
+    issue_text = str(args.issue or "")
+    if not re.fullmatch(r"[0-9]+", issue_text) or int(issue_text) <= 0:
+        raise LocalError("invalid-input", "issue must be a positive integer")
+    issue = int(issue_text)
+    outcome = args.outcome
+    if outcome not in ("done", "parked", "stopped"):
+        raise LocalError("invalid-input", "outcome must be done, parked, or stopped")
+    code = args.reason_code
+    if code not in REASON_CATALOG:
+        raise LocalError("invalid-input", "reason code is not in the fixed catalog")
+    issue_ref = args.issue_ref
+    if code == "dirty-tree-other":
+        if not isinstance(issue_ref, str) or not re.fullmatch(r"[1-9][0-9]*", issue_ref):
+            raise LocalError("invalid-input", "dirty-tree-other requires a positive numeric --issue-ref")
+    elif issue_ref is not None:
+        raise LocalError("invalid-input", "--issue-ref is valid only for dirty-tree-other")
+    reason_text = REASON_CATALOG[code]
+    if code == "dirty-tree-other":
+        reason_text = reason_text.replace("#M", f"#{issue_ref}")
+
+    branch_output = "none"
+    if args.branch != "none":
+        value = args.branch
+        if (
+            not isinstance(value, str)
+            or not REF_RE.fullmatch(value)
+            or ".." in value
+            or CONTROL_RUN_RE.search(value)
+            or "<!--" in value
+        ):
+            raise LocalError("invalid-input", "branch is not a valid reference")
+        branch_output = value
+
+    commits_output = "none"
+    if args.commits != "none":
+        values = [part.strip() for part in args.commits.split(",")]
+        if not values or any(not re.fullmatch(r"[0-9a-fA-F]{40,64}", part) for part in values):
+            raise LocalError("invalid-input", "commits must be full hexadecimal SHAs or none")
+        commits_output = ", ".join(values)
+
+    verification = args.verification
+    if verification not in ("pass", "fail", "not run"):
+        raise LocalError("invalid-input", "verification must be pass, fail, or not run")
+
+    outcome_line = f"CODEOPS-DELIVER #{issue}: {outcome} — {reason_text}"
+    status_body: Optional[str] = None
+    if outcome in ("done", "stopped"):
+        status_body = "\n".join(
+            [
+                "<!-- codeops:deliver-status v1 -->",
+                f"outcome: {outcome}",
+                f"branch: {branch_output}",
+                f"commits: {commits_output}",
+                f"verification: {verification}",
+                f"reason: {reason_text}",
+            ]
+        )
+        if len(status_body) > MAX_COMMENT:
+            raise LocalError("comment-too-large", "rendered status comment exceeds the size limit")
+    return {"outcomeLine": outcome_line, "statusBody": status_body}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1617,6 +1681,14 @@ def _build_parser() -> argparse.ArgumentParser:
     preflight.add_argument("--plan-dir", required=True)
     classify = commands.add_parser("classify-question", help="classify a question-tool result")
     classify.add_argument("--result-file", required=True)
+    report_parser = commands.add_parser("report", help="render the outcome line and status body")
+    report_parser.add_argument("--issue", required=True)
+    report_parser.add_argument("--outcome", required=True)
+    report_parser.add_argument("--reason-code", required=True)
+    report_parser.add_argument("--issue-ref")
+    report_parser.add_argument("--branch", default="none")
+    report_parser.add_argument("--commits", default="none")
+    report_parser.add_argument("--verification", default="not run")
     return parser
 
 
@@ -1649,6 +1721,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _ok(_preflight_state(root, args.plan_dir))
         if args.command == "classify-question":
             return _ok({"classification": _classify_question(args.result_file)})
+        if args.command == "report":
+            return _ok(_report(args))
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)

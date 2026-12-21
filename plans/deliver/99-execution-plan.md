@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:14
-> **Progress**: 52/135 tasks (39%)
+> **Last Updated**: 2026-12-21 18:15
+> **Progress**: 56/135 tasks (41%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -302,10 +302,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`report`, §Fixed reason catalog · ST-26 · AR-18
 **Objective**: Render and validate fixed outcome lines and status comments.
 
-- [ ] 2.9.1 [spec-author] Write `scripts/codeops_deliver_report.spec.test.mjs` (ST-26) — `scripts/codeops_deliver_report.spec.test.mjs`
-- [ ] 2.9.2 [red-phase] Run `scripts/codeops_deliver_report.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_report.spec.test.mjs`
-- [ ] 2.9.3 Implement the fixed reason catalog, condition/error mapping, `report` validation (issue/branch/commits/reason code/`--issue-ref` substitution), reason-text rendering, and status body — `scripts/codeops_deliver.py`
-- [ ] 2.9.4 Run `scripts/codeops_deliver_report.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_report.spec.test.mjs`
+- [x] 2.9.1 [spec-author] Write `scripts/codeops_deliver_report.spec.test.mjs` (ST-26) — `scripts/codeops_deliver_report.spec.test.mjs` ✅ (completed: 2026-12-21 18:14; report spec written)
+- [x] 2.9.2 [red-phase] Run `scripts/codeops_deliver_report.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_report.spec.test.mjs` ✅ (completed: 2026-12-21 18:14; red confirmed: report absent)
+- [x] 2.9.3 Implement the fixed reason catalog, condition/error mapping, `report` validation (issue/branch/commits/reason code/`--issue-ref` substitution), reason-text rendering, and status body — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:15; report catalog/rendering implemented)
+- [x] 2.9.4 Run `scripts/codeops_deliver_report.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_report.spec.test.mjs` ✅ (completed: 2026-12-21 18:15; report spec 5/5 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_report.spec.test.mjs`
