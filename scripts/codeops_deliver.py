@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import datetime
@@ -42,6 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from codeops_repo import scrub_text  # noqa: E402
+from codeops_plan import parse_issue_closes, parse_tasks  # noqa: E402
 
 REASON_CATALOG: Dict[str, str] = {
     "verified": "delivery verified and pushed",
@@ -1646,6 +1648,179 @@ def _report(args: argparse.Namespace) -> Dict[str, Any]:
     return {"outcomeLine": outcome_line, "statusBody": status_body}
 
 
+
+def _plan_complete(root: Path, plan_dir: Path) -> bool:
+    required = [
+        "00-index.md",
+        "01-requirements.md",
+        "02-current-state.md",
+        "07-testing-strategy.md",
+        "99-execution-plan.md",
+    ]
+    for name in required:
+        path = plan_dir / name
+        if not path.is_file() or path.is_symlink():
+            return False
+    if not any(path.is_file() and not path.is_symlink() for path in plan_dir.glob("03-*.md")):
+        return False
+    register = plan_dir / "00-ambiguity-register.md"
+    if not register.is_file() or register.is_symlink():
+        return False
+    try:
+        text = register.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return "✅ GATE PASSED" in text
+
+
+def _parse_bool(value: str, label: str) -> bool:
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    raise LocalError("invalid-input", f"{label} must be true or false")
+
+
+def _parse_delivery_evidence(text: str) -> Optional[Dict[str, str]]:
+    lines = text.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if line.strip() == "## Delivery verification":
+            start = index
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith("## "):
+            end = index
+            break
+    values: Dict[str, str] = {}
+    patterns = {
+        "final-verify": re.compile(r"^- final-verify: (pass|fail)$"),
+        "verified-head": re.compile(r"^- verified-head: ([0-9a-f]{40,64})$"),
+        "verified-at": re.compile(r"^- verified-at: (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)$"),
+        "ci-closure": re.compile(r"^- ci-closure: (settled|active|red)$"),
+    }
+    for line in lines[start + 1 : end]:
+        for key, pattern in patterns.items():
+            match = pattern.match(line)
+            if match:
+                if key in values:
+                    return None
+                values[key] = match.group(1)
+    if set(values) != set(patterns):
+        return None
+    return values
+
+
+def _git(root: Path, args: List[str]) -> Tuple[int, str, str]:
+    try:
+        completed = subprocess.run(
+            ["git", *args],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 1, "", "git failed"
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+def _head_is_current(
+    root: Path, plan_rel: str, verified_head: str, current_head: str
+) -> bool:
+    verified = verified_head.lower()
+    current = current_head.lower()
+    if verified == current:
+        return True
+    code, _, _ = _git(root, ["merge-base", "--is-ancestor", verified, current])
+    if code != 0:
+        return False
+    code, output, _ = _git(root, ["rev-list", "--reverse", f"{verified}..{current}"])
+    if code != 0:
+        return False
+    allowed = {f"{plan_rel}/05-findings.md", "plans/00-roadmap.md"}
+    if plan_rel.startswith("codeops/features/"):
+        parts = plan_rel.split("/")
+        if len(parts) > 2:
+            allowed.add(f"codeops/features/{parts[2]}/00-roadmap.md")
+    for sha in [line.strip() for line in output.splitlines() if line.strip()]:
+        code, files, _ = _git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", sha])
+        if code != 0:
+            return False
+        changed = [line.strip() for line in files.splitlines() if line.strip()]
+        if any(path not in allowed for path in changed):
+            return False
+    return True
+
+
+def _stage(args: argparse.Namespace) -> Dict[str, Any]:
+    try:
+        open_questions = int(args.open_questions)
+    except (TypeError, ValueError):
+        raise LocalError("invalid-input", "--open-questions must be a non-negative integer")
+    if open_questions < 0:
+        raise LocalError("invalid-input", "--open-questions must be a non-negative integer")
+    current_head = args.current_head
+    if not isinstance(current_head, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", current_head):
+        raise LocalError("invalid-input", "--current-head must be a full hexadecimal SHA")
+    outcome_pushed = _parse_bool(args.outcome_pushed, "--outcome-pushed")
+    worktree_clean = _parse_bool(args.worktree_clean, "--worktree-clean")
+    evidence_committed = _parse_bool(args.evidence_committed, "--evidence-committed")
+    if args.roadmap_state not in ("done", "pending", "absent"):
+        raise LocalError("invalid-input", "--roadmap-state must be done, pending, or absent")
+    if open_questions > 0:
+        return {"stage": "parked", "reason": "questions-open"}
+    root = _resolve_root(args.root)
+    plan_dir = _resolve_plan_dir(root, args.plan_dir)
+    if not _plan_complete(root, plan_dir):
+        return {"stage": "plan", "reason": None}
+    preflight = _preflight_state(root, args.plan_dir)["state"]
+    if preflight == "missing":
+        return {"stage": "preflight", "reason": None}
+    if preflight == "in-progress":
+        return {"stage": "preflight-continue", "reason": None}
+    if preflight == "stale":
+        return {"stage": "preflight-rescan", "reason": None}
+    if preflight == "blocked":
+        return {"stage": "stopped", "reason": "preflight-blocked"}
+    plan_text = (plan_dir / "99-execution-plan.md").read_text(encoding="utf-8")
+    tasks = parse_tasks(plan_text)
+    if not tasks or any(task.marker.lower() != "x" for task in tasks):
+        return {"stage": "exec", "reason": None}
+    findings_path = plan_dir / "05-findings.md"
+    if not findings_path.is_file() or findings_path.is_symlink():
+        return {"stage": "exec", "reason": None}
+    findings_text = findings_path.read_text(encoding="utf-8")
+    evidence = _parse_delivery_evidence(findings_text)
+    if evidence is None or evidence["final-verify"] != "pass":
+        return {"stage": "exec", "reason": None}
+    try:
+        plan_rel = plan_dir.relative_to(root).as_posix()
+    except ValueError:
+        raise LocalError("invalid-input", "the plan directory escapes the repository root")
+    if not _head_is_current(root, plan_rel, evidence["verified-head"], current_head):
+        return {"stage": "exec", "reason": None}
+    if not parse_issue_closes(findings_text):
+        return {"stage": "exec", "reason": None}
+    if not (worktree_clean and evidence_committed and outcome_pushed):
+        return {"stage": "exec", "reason": None}
+    ci_closure = evidence["ci-closure"]
+    if ci_closure == "active":
+        return {"stage": "exec", "reason": None}
+    if ci_closure == "red":
+        return {"stage": "stopped", "reason": "ci-red"}
+    if args.roadmap_state == "pending":
+        return {"stage": "exec", "reason": None}
+    return {"stage": "done", "reason": "verified"}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1689,6 +1864,15 @@ def _build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--branch", default="none")
     report_parser.add_argument("--commits", default="none")
     report_parser.add_argument("--verification", default="not run")
+    stage_parser = commands.add_parser("stage", help="derive the rerun stage and reason")
+    stage_parser.add_argument("--root", required=True)
+    stage_parser.add_argument("--plan-dir", required=True)
+    stage_parser.add_argument("--open-questions", required=True)
+    stage_parser.add_argument("--current-head", required=True)
+    stage_parser.add_argument("--outcome-pushed", required=True)
+    stage_parser.add_argument("--worktree-clean", required=True)
+    stage_parser.add_argument("--evidence-committed", required=True)
+    stage_parser.add_argument("--roadmap-state", required=True)
     return parser
 
 
@@ -1723,6 +1907,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _ok({"classification": _classify_question(args.result_file)})
         if args.command == "report":
             return _ok(_report(args))
+        if args.command == "stage":
+            return _ok(_stage(args))
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:
         return _fail(error)

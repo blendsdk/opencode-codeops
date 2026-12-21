@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:15
-> **Progress**: 56/135 tasks (41%)
+> **Last Updated**: 2026-12-21 18:16
+> **Progress**: 60/135 tasks (44%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -318,10 +318,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §`stage` · ST-27 · AR-10, AR-12
 **Objective**: Derive stage from plan, preflight, exact completion evidence, CI closure, head currency, and roadmap state.
 
-- [ ] 2.10.1 [spec-author] Write `scripts/codeops_deliver_stage.spec.test.mjs` (ST-27) — `scripts/codeops_deliver_stage.spec.test.mjs`
-- [ ] 2.10.2 [red-phase] Run `scripts/codeops_deliver_stage.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_stage.spec.test.mjs`
-- [ ] 2.10.3 Implement `stage` output shape, FR-10 order, exact `## Delivery verification` parsing, `--current-head` verification/ledger-only+roadmap ancestry check, `--worktree-clean`/`--evidence-committed`, `--outcome-pushed`, `ci-closure` mapping, plan branch, and done predicate — `scripts/codeops_deliver.py`
-- [ ] 2.10.4 Run `scripts/codeops_deliver_stage.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_stage.spec.test.mjs`
+- [x] 2.10.1 [spec-author] Write `scripts/codeops_deliver_stage.spec.test.mjs` (ST-27) — `scripts/codeops_deliver_stage.spec.test.mjs` ✅ (completed: 2026-12-21 18:15; stage spec written)
+- [x] 2.10.2 [red-phase] Run `scripts/codeops_deliver_stage.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_stage.spec.test.mjs` ✅ (completed: 2026-12-21 18:15; red confirmed: stage absent)
+- [x] 2.10.3 Implement `stage` output shape, FR-10 order, exact `## Delivery verification` parsing, `--current-head` verification/ledger-only+roadmap ancestry check, `--worktree-clean`/`--evidence-committed`, `--outcome-pushed`, `ci-closure` mapping, plan branch, and done predicate — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:16; stage state machine implemented)
+- [x] 2.10.4 Run `scripts/codeops_deliver_stage.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_stage.spec.test.mjs` ✅ (completed: 2026-12-21 18:16; stage spec 7/7 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_stage.spec.test.mjs`
