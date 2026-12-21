@@ -8,7 +8,7 @@
 > **Independence**: fresh subagent audit (general-subagent fallback; preflight-auditor not offered); same model family; uniform-effort
 > Effort: high→unavailable (fail-open)
 > **Mode**: deliver + auto-design active (eligible in-scope plan-document fixes authorized; no scope expansion) · scope: strict
-> **Plan digest**: 46877bb7543a838f4827ea1b04250f2e0e7631f5ac0046ec675377b2ab5aee1a
+> **Plan digest**: 4f7e2ec75a917f0cb868e5a117885ba1c8cb554e8f3fc789cb4577601b1023f3
 > **Last Updated**: 2026-12-21
 
 ### Codebase Context Summary
