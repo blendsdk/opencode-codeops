@@ -908,6 +908,306 @@ def _park(
     }
 
 
+
+TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
+ATTEMPT_RE = re.compile(r"^[Qq]([0-9]+)\s*:(.*)$")
+FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+
+
+def _comment_key(comment: Dict[str, Any]) -> Tuple[str, int]:
+    return (comment["createdAt"], comment["id"])
+
+
+def _answer_attempts(body: str) -> Dict[int, List[str]]:
+    attempts: Dict[int, List[str]] = {}
+    fence_char = ""
+    fence_length = 0
+    for raw_line in body.split("\n"):
+        line = raw_line.rstrip("\r")
+        stripped = line.strip()
+        if fence_char:
+            if stripped.startswith(fence_char * fence_length) and set(stripped) == {fence_char}:
+                fence_char = ""
+            continue
+        opener = FENCE_RE.match(stripped)
+        if opener:
+            fence_char = opener.group(1)[0]
+            fence_length = len(opener.group(1))
+            continue
+        if stripped.startswith(">"):
+            continue
+        match = ATTEMPT_RE.match(stripped)
+        if not match:
+            continue
+        number = int(match.group(1))
+        if number <= 0:
+            continue
+        attempts.setdefault(number, []).append(match.group(2).strip())
+    return attempts
+
+
+def _authoritative_comment(
+    comments: List[Dict[str, Any]], login: str
+) -> Optional[Tuple[Dict[str, Any], str]]:
+    lowered = login.casefold()
+    matches: List[Tuple[Tuple[str, int], Dict[str, Any], str]] = []
+    for comment in comments:
+        if comment["author"].casefold() != lowered:
+            continue
+        marker = QUESTIONS_MARKER_ANY_RE.search(comment["body"])
+        if marker:
+            matches.append((_comment_key(comment), comment, marker.group(1)))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: item[0])
+    _, comment, body_hash = matches[-1]
+    return comment, body_hash
+
+
+def _load_paraphrases(path_text: Optional[str], root: Path) -> Dict[str, str]:
+    if not path_text:
+        return {}
+    payload = _load_json_file(path_text, "paraphrases file")
+    if not isinstance(payload, dict):
+        raise LocalError("invalid-input", "paraphrases file must be a JSON object")
+    result: Dict[str, str] = {}
+    for key, value in payload.items():
+        if not isinstance(key, str) or not key or "@" not in key:
+            raise LocalError("invalid-input", "paraphrase keys must be <Qn>@<comment-url>")
+        if not isinstance(value, str) or not value.strip():
+            raise LocalError("invalid-input", "paraphrase summaries must be non-empty strings")
+        scrubbed = _scrub(value, root)
+        if len(scrubbed) > MAX_PARAPHRASE:
+            raise LocalError("invalid-input", "paraphrase summaries must be at most 500 characters")
+        result[key] = scrubbed
+    return result
+
+
+def _render_shared_decision(row: Dict[str, Any]) -> Tuple[str, str]:
+    if row["status"] == "open":
+        return "—", "❌ Open"
+    return (
+        f"✅ Resolved — answered via comment: {row['comment']} ({row['answer']})",
+        "✅ Resolved",
+    )
+
+
+def _apply_answer_rows(
+    lines: List[str],
+    rows: List[Dict[str, Any]],
+    shared_rows: List[Dict[str, Any]],
+    changed: List[Dict[str, Any]],
+) -> List[str]:
+    updated = list(lines)
+    shared_by_number = {row["number"]: row for row in shared_rows}
+    for row in changed:
+        original = updated[row["line_index"]]
+        ending = "\r\n" if original.endswith("\r\n") else ("\n" if original.endswith("\n") else "")
+        options_json = json.dumps(row["options"], ensure_ascii=False, separators=(",", ":"))
+        rendered = _render_row(
+            [row["q"], row["ar"], row["question"], options_json, row["status"], row["answer"], row["comment"]]
+        )
+        updated[row["line_index"]] = rendered + ending
+        shared = shared_by_number.get(row["ar_number"])
+        if shared is not None:
+            decision, status = _render_shared_decision(row)
+            rendered_options = "; ".join(
+                f"{OPTION_LETTERS[index]}) {option}" for index, option in enumerate(row["options"])
+            )
+            shared_line = _render_row(
+                [str(row["ar_number"]), "Deliver question", row["question"], rendered_options, decision, status]
+            )
+            shared_original = updated[shared["line_index"]]
+            shared_ending = (
+                "\r\n"
+                if shared_original.endswith("\r\n")
+                else ("\n" if shared_original.endswith("\n") else "")
+            )
+            updated[shared["line_index"]] = shared_line + shared_ending
+    return updated
+
+
+def _resolve_answers(
+    root: Path,
+    plan_text: str,
+    issue: int,
+    issue_path: str,
+    login: str,
+    visibility: str,
+    rederived_path: Optional[str] = None,
+    paraphrases_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    if issue <= 0:
+        raise LocalError("invalid-input", "issue must be a positive integer")
+    if not isinstance(login, str) or not login.strip():
+        raise LocalError("invalid-input", "login must be a non-empty string")
+    issue_data = _parse_issue_file(issue_path, issue)
+    if issue_data["truncated"]:
+        raise LocalError("invalid-state", "the issue comment read is truncated")
+    register, _, lines, document = _load_register_document(root, _resolve_plan_dir(root, plan_text))
+    if document["issue"] != issue:
+        raise LocalError("invalid-register", "the deliver register belongs to another issue")
+    _, _, _, shared_rows = _parse_shared_rows(lines)
+    rows: List[Dict[str, Any]] = list(document["rows"])
+    _validate_lockstep(rows, shared_rows)
+    paraphrases = _load_paraphrases(paraphrases_path, root)
+    current_hash = issue_data["hash"]
+    authoritative = _authoritative_comment(issue_data["comments"], login.strip())
+    if authoritative is None:
+        open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+        repark = bool(open_qs)
+        comment_body = (
+            _render_questions_comment(rows, current_hash, open_qs, "recovery")
+            if repark
+            else None
+        )
+        if comment_body is not None and len(comment_body) > MAX_COMMENT:
+            raise LocalError("comment-too-large", "rendered questions comment exceeds the size limit")
+        return {
+            "hash": current_hash,
+            "authoritativeMissing": True,
+            "bodyChanged": False,
+            "needsRederivation": False,
+            "needsParaphrase": [],
+            "resolved": [
+                _row_view(row)
+                for row in sorted(rows, key=lambda item: item["q_number"])
+                if row["status"] == "answered"
+            ],
+            "open": open_qs,
+            "hasNewTrustedReply": False,
+            "reparkRequired": repark,
+            "commentBody": comment_body,
+        }
+    questions_comment, authoritative_hash = authoritative
+    body_changed = current_hash != authoritative_hash
+    eligible = [
+        comment
+        for comment in issue_data["comments"]
+        if comment["authorAssociation"] in TRUSTED_ASSOCIATIONS
+        and _comment_key(comment) > _comment_key(questions_comment)
+    ]
+    parsed_attempts = {comment["id"]: _answer_attempts(comment["body"]) for comment in eligible}
+    newest_first = sorted(eligible, key=_comment_key, reverse=True)
+
+    if body_changed and not rederived_path:
+        open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+        return {
+            "hash": current_hash,
+            "authoritativeMissing": False,
+            "bodyChanged": True,
+            "needsRederivation": True,
+            "needsParaphrase": [],
+            "resolved": [
+                _row_view(row)
+                for row in sorted(rows, key=lambda item: item["q_number"])
+                if row["status"] == "answered"
+            ],
+            "open": open_qs,
+            "hasNewTrustedReply": False,
+            "reparkRequired": False,
+            "commentBody": None,
+        }
+
+    changed_rows: List[Dict[str, Any]] = []
+    needs_paraphrase: List[Dict[str, str]] = []
+    for row in rows:
+        if row["status"] != "open":
+            continue
+        q_number = row["q_number"]
+        attempts: Optional[List[str]] = None
+        chosen_comment: Optional[Dict[str, Any]] = None
+        for comment in newest_first:
+            if row["comment"] and comment["url"] == row["comment"] and row["status"] == "answered":
+                continue
+            found = parsed_attempts[comment["id"]].get(q_number)
+            if found:
+                attempts = found
+                chosen_comment = comment
+                break
+        if not attempts or chosen_comment is None:
+            continue
+        if len(attempts) != 1:
+            continue
+        remainder = attempts[0]
+        letter_match = re.fullmatch(r"[A-Za-z]", remainder)
+        if letter_match:
+            index = OPTION_LETTERS.index(remainder.upper())
+            if index < len(row["options"]):
+                row["status"] = "answered"
+                row["answer"] = remainder.upper()
+                row["comment"] = chosen_comment["url"]
+                changed_rows.append(row)
+                continue
+        other_match = re.match(r"(?i)^other\s*:\s*(.*)$", remainder)
+        if other_match and other_match.group(1).strip():
+            key = f"{row['q']}@{chosen_comment['url']}"
+            if key not in paraphrases:
+                selected = _scrub(other_match.group(1).strip(), root)
+                needs_paraphrase.append(
+                    {"q": row["q"], "comment": chosen_comment["url"], "text": selected}
+                )
+                continue
+            summary = paraphrases[key]
+            row["status"] = "answered"
+            row["answer"] = f"other: {summary}"
+            row["comment"] = chosen_comment["url"]
+            changed_rows.append(row)
+            continue
+
+    if needs_paraphrase:
+        return {
+            "hash": current_hash,
+            "authoritativeMissing": False,
+            "bodyChanged": body_changed,
+            "needsRederivation": False,
+            "needsParaphrase": needs_paraphrase,
+            "resolved": [
+                _row_view(row)
+                for row in sorted(rows, key=lambda item: item["q_number"])
+                if row["status"] == "answered"
+            ],
+            "open": [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"],
+            "hasNewTrustedReply": False,
+            "reparkRequired": False,
+            "commentBody": None,
+        }
+
+    open_qs = [row["q"] for row in sorted(rows, key=lambda item: item["q_number"]) if row["status"] == "open"]
+    open_numbers = {row["q_number"] for row in rows if row["status"] == "open"}
+    has_new_reply = any(
+        any(number in parsed_attempts[comment["id"]] for number in open_numbers)
+        for comment in eligible
+    )
+    repark = bool(open_qs and has_new_reply)
+    comment_body = (
+        _render_questions_comment(rows, current_hash, open_qs) if repark else None
+    )
+    if comment_body is not None and len(comment_body) > MAX_COMMENT:
+        raise LocalError("comment-too-large", "rendered questions comment exceeds the size limit")
+    if changed_rows:
+        updated = _apply_answer_rows(lines, rows, shared_rows, changed_rows)
+        updated_text = "".join(updated)
+        if updated_text != "".join(lines):
+            _atomic_write(register, updated_text)
+    return {
+        "hash": current_hash,
+        "authoritativeMissing": False,
+        "bodyChanged": False,
+        "needsRederivation": False,
+        "needsParaphrase": [],
+        "resolved": [
+            _row_view(row)
+            for row in sorted(rows, key=lambda item: item["q_number"])
+            if row["status"] == "answered"
+        ],
+        "open": open_qs,
+        "hasNewTrustedReply": has_new_reply,
+        "reparkRequired": repark,
+        "commentBody": comment_body,
+    }
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="codeops_deliver.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -926,6 +1226,15 @@ def _build_parser() -> argparse.ArgumentParser:
     park.add_argument("--issue-file", required=True)
     park.add_argument("--visibility", choices=VISIBILITIES, required=True)
     park.add_argument("--questions", required=True)
+    answers = commands.add_parser("resolve-answers", help="resolve trusted answers from issue comments")
+    answers.add_argument("--root", required=True)
+    answers.add_argument("--plan-dir", required=True)
+    answers.add_argument("--issue", required=True, type=int)
+    answers.add_argument("--issue-file", required=True)
+    answers.add_argument("--login", required=True)
+    answers.add_argument("--visibility", choices=VISIBILITIES, required=True)
+    answers.add_argument("--rederived")
+    answers.add_argument("--paraphrases")
     return parser
 
 
@@ -941,6 +1250,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             root = _resolve_root(args.root)
             return _ok(
                 _park(root, args.plan_dir, args.issue, args.issue_file, args.visibility, args.questions)
+            )
+        if args.command == "resolve-answers":
+            root = _resolve_root(args.root)
+            return _ok(
+                _resolve_answers(
+                    root, args.plan_dir, args.issue, args.issue_file, args.login,
+                    args.visibility, args.rederived, args.paraphrases,
+                )
             )
         raise LocalError("invalid-input", "unknown command")
     except LocalError as error:

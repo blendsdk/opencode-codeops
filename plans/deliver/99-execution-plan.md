@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 18:09
-> **Progress**: 36/135 tasks (27%)
+> **Last Updated**: 2026-12-21 18:10
+> **Progress**: 40/135 tasks (30%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -238,10 +238,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-02](03-02-deterministic-deliver-helpers.md) §Comment and answer grammars, §`resolve-answers` · ST-22 · AR-17, AR-21
 **Objective**: Implement authoritative marker selection, trust, ordering, attempts, and consumed-answer rules.
 
-- [ ] 2.5.1 [spec-author] Write `scripts/codeops_deliver_answers.spec.test.mjs` (ST-22) — `scripts/codeops_deliver_answers.spec.test.mjs`
-- [ ] 2.5.2 [red-phase] Run `scripts/codeops_deliver_answers.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_answers.spec.test.mjs`
-- [ ] 2.5.3 Implement `resolve-answers` base: `--issue-file` validation, authoritative own-account marker, trust/ordering/tie-break, attempt invalidation, consumed URLs, and atomic register updates/no-write refusals — `scripts/codeops_deliver.py`
-- [ ] 2.5.4 Run `scripts/codeops_deliver_answers.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_answers.spec.test.mjs`
+- [x] 2.5.1 [spec-author] Write `scripts/codeops_deliver_answers.spec.test.mjs` (ST-22) — `scripts/codeops_deliver_answers.spec.test.mjs` ✅ (completed: 2026-12-21 18:10; answers spec written)
+- [x] 2.5.2 [red-phase] Run `scripts/codeops_deliver_answers.spec.test.mjs` and record the expected red result — `scripts/codeops_deliver_answers.spec.test.mjs` ✅ (completed: 2026-12-21 18:10; red confirmed: resolve-answers absent)
+- [x] 2.5.3 Implement `resolve-answers` base: `--issue-file` validation, authoritative own-account marker, trust/ordering/tie-break, attempt invalidation, consumed URLs, and atomic register updates/no-write refusals — `scripts/codeops_deliver.py` ✅ (completed: 2026-12-21 18:10; resolve-answers core implemented)
+- [x] 2.5.4 Run `scripts/codeops_deliver_answers.spec.test.mjs` green and complete the slice verification — `scripts/codeops_deliver_answers.spec.test.mjs` ✅ (completed: 2026-12-21 18:10; answers spec 6/6 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_deliver_answers.spec.test.mjs`
