@@ -222,7 +222,7 @@ export function baseConfig() {
 
 /** Repository metadata used by the visibility and permission checks. */
 export function metadata(visibility = "private", permissions = { pull: true, push: true, triage: true }) {
-  return { visibility, permissions }
+  return { visibility, permissions, default_branch: "main" }
 }
 
 /** A successful fake `gh api` response carrying JSON. */
@@ -246,6 +246,7 @@ export function githubGh(responses = {}) {
     version: "2.103.0",
     signedIn: true,
     responses: {
+      "api:GET /user": ok({ login: "alice" }),
       "api:GET /repos/org/proj": ok(metadata()),
       "api:GET /repos/org/proj/issues": ok([]),
       "api:GET /repos/org/proj/issues/101": ok(

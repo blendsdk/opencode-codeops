@@ -8,7 +8,7 @@ is scrubbed, credentials embedded in URLs are removed, provider API paths are
 restricted to an internal allowlist, and every subprocess is an argument list.
 
 Usage:
-    python3 codeops_repo.py detect [--root DIR]
+    python3 codeops_repo.py detect [--strict] [--branch NAME] [--root DIR]
     python3 codeops_repo.py doctor [--format json|table] [--root DIR]
     python3 codeops_repo.py issue get NUMBER [--root DIR]
     python3 codeops_repo.py issue list [--label NAME] [--state open|closed|all] [--page N] [--full]
@@ -136,7 +136,9 @@ AZURE_WARNING = "Azure DevOps support arrives in CodeOps 4.1.0"
 SETUP_REPO_WARNING = "repository integration is disabled; run setup-repo to enable it"
 
 API_TEMPLATES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
+    ("GET", re.compile(r"^/user$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+$")),
+    ("GET", re.compile(r"^/repos/[^/]+/[^/]+/branches/[^/]+$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues$")),
     ("POST", re.compile(r"^/repos/[^/]+/[^/]+/issues$")),
     ("GET", re.compile(r"^/repos/[^/]+/[^/]+/issues/\d+$")),
@@ -307,6 +309,10 @@ class Context:
     #: Remote names with a structured host and repository, never a raw URL.
     remotes: List[Dict[str, Optional[str]]] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    #: Cached authenticated login read once per run.
+    account_login: Optional[str] = None
+    #: Cached issue-repository default branch read once per run.
+    issue_default_branch: Optional[str] = None
 
     @property
     def repo_config(self) -> Dict[str, Any]:
@@ -1661,21 +1667,100 @@ def _issue_by_number(context: Context, number: int) -> Dict[str, Any]:
     return raw
 
 
-def command_detect(context: Context) -> Dict[str, Any]:
+def _account_login(context: Context) -> str:
+    """Return the authenticated provider login, caching the one provider read."""
+    if context.account_login:
+        return context.account_login
+    runner = Runner(context.settings, context)
+    raw = runner.api("GET", "/user")
+    if not isinstance(raw, dict):
+        raise RepoError("cli-error", "malformed provider response: /user")
+    login = raw.get("login")
+    if not isinstance(login, str) or not login.strip():
+        raise RepoError(
+            "invalid-input", "account: the provider user response has no login"
+        )
+    context.account_login = login.strip()
+    return context.account_login
+
+
+def _resolve_push_target(context: Context, branch: Optional[str]) -> Tuple[str, str]:
+    """Resolve a branch's push remote and repository in Git configuration order.
+
+    The order matches `resolve_context` and Git's own precedence:
+    `branch.<name>.pushRemote`, then `remote.pushDefault`, then
+    `branch.<name>.remote`, then the origin/issue-remote fallback. The
+    context's own `branch` and current-branch resolution are left unchanged.
+    """
+    runner = Runner(context.settings, context)
+    remotes = _git_remotes(runner)
+    selected = branch if branch is not None else context.branch
+    push_remote: Optional[str] = None
+    if selected:
+        push_remote = _git_config(runner, f"branch.{selected}.pushRemote")
+    push_remote = push_remote or _git_config(runner, "remote.pushDefault")
+    if selected:
+        push_remote = push_remote or _git_config(runner, f"branch.{selected}.remote")
+    fallback = "origin" if "origin" in remotes else context.issue_remote
+    push_remote = push_remote or fallback
+    if push_remote not in remotes:
+        push_remote = context.issue_remote or fallback
+    repository = None
+    if isinstance(push_remote, str) and push_remote in remotes:
+        _, _, owner, name = parse_remote(remotes[push_remote])
+        if owner and name:
+            repository = f"{owner}/{name}"
+    return push_remote or "", repository or ""
+
+
+def command_detect(
+    context: Context, strict: bool = False, branch: Optional[str] = None
+) -> Dict[str, Any]:
     """Return the provider, repositories, visibility, CLI, and sign-in report."""
     runner = Runner(context.settings, context)
+    selected_branch = context.branch
+    if branch is not None:
+        selected_branch = _validate_ref(branch, "branch")
+    if strict:
+        require_provider(context)
     if context.provider == "azure":
         context.warnings.append(AZURE_WARNING)
     elif context.provider is None:
         context.warnings.append("no-provider: no supported hosting provider was detected")
+    default_branch: Optional[str] = None
     if context.provider == "github" and context.issue_repository and context.signed_in:
         try:
             metadata = runner.api("GET", f"/repos/{context.issue_repository}")
         except RepoError as error:
+            if strict:
+                raise
             context.warnings.append(f"{error.code}: {error.message}")
         else:
-            if isinstance(metadata, dict):
+            if not isinstance(metadata, dict):
+                if strict:
+                    raise RepoError("cli-error", "malformed repository metadata response")
+                context.warnings.append("cli-error: malformed repository metadata response")
+            else:
                 context.visibility = metadata.get("visibility")
+                candidate = metadata.get("default_branch")
+                if isinstance(candidate, str) and candidate.strip():
+                    default_branch = candidate.strip()
+                    context.issue_default_branch = default_branch
+                else:
+                    message = (
+                        "default-branch: the issue repository metadata has no default branch"
+                    )
+                    if strict:
+                        raise RepoError("invalid-input", message)
+                    context.warnings.append(message)
+        try:
+            _account_login(context)
+        except RepoError as error:
+            if strict:
+                raise
+            context.warnings.append(f"{error.code}: {error.message}")
+    push_remote, push_repository = _resolve_push_target(context, selected_branch)
+    account = {"login": context.account_login} if context.account_login else None
     cli = None
     if context.cli_path:
         cli = {"path": context.cli_path, "version": context.cli_version}
@@ -1683,12 +1768,16 @@ def command_detect(context: Context) -> Dict[str, Any]:
         "provider": context.provider,
         "host": context.host,
         "issueRepository": context.issue_repository,
-        "pushRepository": context.push_repository,
+        "pushRepository": push_repository or context.push_repository,
         "issueRemote": context.issue_remote,
         "remotes": context.remotes,
         "visibility": context.visibility,
         "cli": cli,
         "signedIn": context.signed_in,
+        "account": account,
+        "issueDefaultBranch": default_branch,
+        "pushRemote": push_remote or context.push_remote,
+        "branch": selected_branch,
     }
 
 
@@ -3911,6 +4000,8 @@ def build_parser() -> argparse.ArgumentParser:
     detect = commands.add_parser("detect", help="report provider, repositories, and CLI state")
     detect.add_argument("--host")
     detect.add_argument("--remote")
+    detect.add_argument("--branch")
+    detect.add_argument("--strict", action="store_true")
 
     doctor = commands.add_parser("doctor", help="report integration health")
     doctor.add_argument("--format", choices=("json", "table"), default="json")
@@ -4027,7 +4118,7 @@ def build_parser() -> argparse.ArgumentParser:
 def run_command(context: Context, args: argparse.Namespace) -> Any:
     """Dispatch one parsed command to its handler."""
     if args.command == "detect":
-        return command_detect(context)
+        return command_detect(context, strict=bool(args.strict), branch=args.branch)
     if args.command == "doctor":
         result = command_doctor(context)
         if args.format == "table":

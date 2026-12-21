@@ -2,8 +2,8 @@
 
 > **Document**: 99-execution-plan.md
 > **Parent**: [Index](00-index.md)
-> **Last Updated**: 2026-12-21 15:40
-> **Progress**: 0/135 tasks (0%)
+> **Last Updated**: 2026-12-21 17:49
+> **Progress**: 4/135 tasks (3%)
 > **CodeOps Artifact Schema**: 1
 
 ## Overview
@@ -73,7 +73,8 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 
 ## Phase 1: Adapter Deliver Extensions and Comment Safety
 
-> **Phase baseline tree**: _(recorded by exec-plan from the phase-start snapshot)_
+> **Phase baseline tree**: `9f73c3205243ce200a7f2e5b14c414e474cc0aa0` (strict scope)
+> **Expected modification set** (strict scope): `scripts/codeops_repo.py`, `scripts/codeops_repo_fixtures.mjs`, `scripts/codeops_repo_detect.spec.test.mjs`, `scripts/codeops_repo_branch.spec.test.mjs`, `scripts/codeops_repo_pr.spec.test.mjs`, `scripts/codeops_repo_comment.spec.test.mjs`, `scripts/codeops_repo_issues.spec.test.mjs`, `scripts/codeops_repo_close.spec.test.mjs`, `scripts/codeops_repo.impl.test.mjs`, `scripts/codeops_repo_deliver.impl.test.mjs`, `codeops/file-size-decisions.md` (possible), `plans/deliver/99-execution-plan.md`, `plans/deliver/05-findings.md` (possible), `plans/00-roadmap.md`
 > **Reasoning**: high — provider mutation, allowlist, ref/head validation, and security-sensitive comment dedupe.
 
 ### Step 1.1: Detect and Read Extensions
@@ -81,10 +82,10 @@ verify passed on the prior tree with 1,758 tests and version `5.2.0`.
 **Reference**: [03-01](03-01-adapter-deliver-extensions.md) §Proposed Changes 1–4 · [07](07-testing-strategy.md) ST-1, ST-2, ST-14…16 · AR-22
 **Objective**: Add allowlist/user/default-branch/push-remote reads and strict detect.
 
-- [ ] 1.1.1 [spec-author] Write `scripts/codeops_repo_detect.spec.test.mjs` (ST-1, ST-2, ST-14, ST-15, malformed `/user` part of ST-16) and extend `scripts/codeops_repo_fixtures.mjs` minimally — `scripts/codeops_repo_detect.spec.test.mjs`, `scripts/codeops_repo_fixtures.mjs`
-- [ ] 1.1.2 [red-phase] Run `scripts/codeops_repo_detect.spec.test.mjs` and record the expected red result (expected failures only) — `scripts/codeops_repo_detect.spec.test.mjs`
-- [ ] 1.1.3 Implement `/user` + branch allowlist, additive `detect` fields (`account`, `issueDefaultBranch`, `pushRemote`, `pushRepository`, `branch`) + `--branch` + `--strict` (stable `account:`/`default-branch:` prefixes), and reuse existing `require_capture` — `scripts/codeops_repo.py`
-- [ ] 1.1.4 Run `scripts/codeops_repo_detect.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_detect.spec.test.mjs`
+- [x] 1.1.1 [spec-author] Write `scripts/codeops_repo_detect.spec.test.mjs` (ST-1, ST-2, ST-14, ST-15, malformed `/user` part of ST-16) and extend `scripts/codeops_repo_fixtures.mjs` minimally — `scripts/codeops_repo_detect.spec.test.mjs`, `scripts/codeops_repo_fixtures.mjs` ✅ (completed: 2026-12-21 17:49; spec and minimal fixtures written)
+- [x] 1.1.2 [red-phase] Run `scripts/codeops_repo_detect.spec.test.mjs` and record the expected red result (expected failures only) — `scripts/codeops_repo_detect.spec.test.mjs` ✅ (completed: 2026-12-21 17:49; red confirmed: detect extensions absent)
+- [x] 1.1.3 Implement `/user` + branch allowlist, additive `detect` fields (`account`, `issueDefaultBranch`, `pushRemote`, `pushRepository`, `branch`) + `--branch` + `--strict` (stable `account:`/`default-branch:` prefixes), and reuse existing `require_capture` — `scripts/codeops_repo.py` ✅ (completed: 2026-12-21 17:49; detect strict/read fields implemented)
+- [x] 1.1.4 Run `scripts/codeops_repo_detect.spec.test.mjs` green and complete the slice verification — `scripts/codeops_repo_detect.spec.test.mjs` ✅ (completed: 2026-12-21 17:49; detect spec 11/11 green)
 
 **Test slices**: `scripts.tooling` (task)
 **Red verify**: `node --test scripts/codeops_repo_detect.spec.test.mjs`
