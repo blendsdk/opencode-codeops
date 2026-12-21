@@ -27,3 +27,5 @@
 | RV-004 | 4 | MINOR | README.md, scripts/deliver-docs-content.spec.test.mjs | fixed |
 | RV-005 | 4 | MINOR | _shared/issue-capture.md, scripts/deliver-shared-contracts-content.spec.test.mjs | fixed |
 | RV-006 | 4 | MINOR | scripts/deliver-make-plan-content.spec.test.mjs, scripts/deliver-shared-contracts-content.spec.test.mjs | fixed |
+| RV-007 | 4 | MAJOR | README.md, scripts/deliver-docs-content.spec.test.mjs | fixed |
+| RV-008 | 4 | MINOR | scripts/deliver-docs-content.spec.test.mjs | fixed |
