@@ -98,7 +98,7 @@ watcher from the current session within its existing 30-minute deadline and neve
 watcher; with no running watcher it status-checks once. `watching` after that check stops
 `ci-watch-active` for rerun status-check; unresolved red (ours)/uncertain/fix failure stops
 `ci-red`; green/timed-out/no-CI/not-triggered and red (unrelated)/red (infrastructure) are settled
-per the owner protocol. Do not restate the watch rules elsewhere.
+per the owner protocol. These watch rules are owned here and are not restated elsewhere.
 
 ## Ledger
 

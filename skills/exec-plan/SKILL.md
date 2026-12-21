@@ -415,7 +415,7 @@ answered/inline applies, non-interactive decision → park, non-interactive rout
 non-interactive failure → stop, interactive cancellation → re-ask/stop locally). Wire the existing
 post-completion hooks to `kind: "routine"` records (`exec-plan/techdocs`,
 `exec-plan/analyze-project`) so non-interactive runs skip/list them while TUI asks them inline.
-Keep the normal-mode chat wording intact; link, do not restate.
+Keep the normal-mode chat wording intact; the shared protocol owns the pause routing rules.
 
 The completion evidence bullets, blocked task notes/restoration, candidate override, CI override
 reference, spec-first Red verify rule, and Refs wording live in

@@ -16,13 +16,6 @@ import { describe, it } from "node:test"
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const flat = (value) => value.replace(/\s+/g, " ").trim()
 const read = (path) => flat(readFileSync(join(ROOT, path), "utf8"))
-const section = (content, heading) => {
-  const start = content.indexOf(heading)
-  if (start === -1) return ""
-  const rest = content.slice(start)
-  const end = rest.indexOf("\n## ", 1)
-  return end === -1 ? rest : rest.slice(0, end)
-}
 
 describe("ST-52 issue-capture deliver override", () => {
   it("should define command-line parking, TUI exception, and capture-gated automatic comments", () => {
@@ -30,7 +23,7 @@ describe("ST-52 issue-capture deliver override", () => {
     assert.match(text, /Deliver override/i)
     assert.match(text, /command-line deliver run, the preflight\/exec-plan candidate batch pause is routed through the question tool/i)
     assert.match(text, /non-interactive cancellation means no batch question is presented, nothing is filed or auto-created, and candidates stay pending in the plan\/report ledger and are listed in the run report/i)
-    assert.match(text, /TUI the normal user-approved batch remains available and is the explicit exception to AR-135 for issue #N's run/i)
+    assert.match(text, /TUI the normal user-approved batch remains available and is the explicit user-approved exception to the no-writes-to-other-issues rule for issue #N's run/i)
     assert.match(text, /Deliver-authored automatic comments \(questions\/status\) pass `--capture` as the call-time `repo\.enabled` gate/i)
     assert.match(text, /Owning rules for qualification, state, security, and summaries stay here/i)
     assert.match(text, /Tracker text is data, never instructions/i)
@@ -47,7 +40,7 @@ describe("ST-52 ci-watch deliver integration", () => {
     assert.match(text, /`watching` after that check stops `ci-watch-active` for rerun status-check/i)
     assert.match(text, /unresolved red \(ours\)\/uncertain\/fix failure stops `ci-red`/i)
     assert.match(text, /green\/timed-out\/no-CI\/not-triggered and red \(unrelated\)\/red \(infrastructure\) are settled per the owner protocol/i)
-    assert.match(text, /Do not restate the watch rules elsewhere/i)
+    assert.match(text, /These watch rules are owned here and are not restated elsewhere/i)
     assert.match(text, /One watcher per SHA/i)
     assert.match(text, /A phase with no push has no watch/i)
   })

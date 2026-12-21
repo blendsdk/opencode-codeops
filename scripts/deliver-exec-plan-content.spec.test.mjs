@@ -84,7 +84,7 @@ describe("ST-51 exec-plan spec-first, candidate, CI, Refs, and parking wiring", 
     const m = modes()
     assert.match(m, /in `--auto-commit`, no batch question is asked, nothing is filed or auto-created, and candidates stay pending in the plan\/report ledger and are listed/i)
     assert.match(m, /TUI batch remains unchanged/i)
-    assert.match(p, /deliver uses the bounded-watch override in `_shared\/ci-watch\.md`/i)
+    assert.match(p, /deliver uses the bounded-watch override in \[ci-watch\]\(\.\.\/\.\.\/_shared\/ci-watch\.md\)/i)
     assert.match(p, /wait only an already-running session watcher; otherwise one status check; `watching` stops `ci-watch-active`/i)
     assert.match(p, /keep `Refs: #12` \/ `Refs: owner\/repo#N` as the trailer/i)
     assert.match(p, /keep PR-body line `Refs <issue ref>` distinct/i)

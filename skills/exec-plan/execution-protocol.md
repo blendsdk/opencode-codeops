@@ -567,16 +567,17 @@ tagged `[spec-author]`/`[red-phase]`. `[spec-author]` tasks author the declared 
 from `Red verify` only (a red-phase evidence pass, not a green test run) and record them. Both are
 evidence tasks marked complete without committing; the slice's green task runs `Task verify` green,
 promotes `[x]`, and commits the spec and implementation together so the full gate never sees a
-committed red spec. The deliver plan execution rule lives in commit-modes.md; ST-51 pins this.
+committed red spec. The deliver plan execution rule in commit-modes.md governs these evidence tasks.
 
-**Candidate batch.** Note the deliver command-line override in commit-modes/issue capture points;
-in `--auto-commit`, no batch question is asked, nothing is filed or auto-created, and candidates
-stay pending in the plan/report ledger and are listed in the report; the TUI batch remains
-unchanged.
+**Candidate batch override.** In a command-line deliver run, the preflight/exec-plan candidate
+batch pause is routed through the question tool; in `--auto-commit`, no batch question is asked,
+nothing is filed or auto-created, and candidates stay pending in the plan/report ledger and are
+listed in the report. The TUI batch remains unchanged.
 
-**Plan-end/CI.** Deliver uses the bounded-watch override in `_shared/ci-watch.md` (wait only an
-already-running session watcher; otherwise one status check; `watching` stops `ci-watch-active`) and
-uses the existing plan-end hooks; no duplicated CI rules.
+**Plan-end/CI.** Deliver uses the bounded-watch override in
+[ci-watch](../../_shared/ci-watch.md) (wait only an already-running session watcher; otherwise one
+status check; `watching` stops `ci-watch-active`) and uses the existing plan-end hooks; no
+duplicated CI rules.
 
 **Commit format.** Keep `Refs: #12` / `Refs: owner/repo#N` as the trailer; keep PR-body line
 `Refs <issue ref>` distinct; no closing keyword.

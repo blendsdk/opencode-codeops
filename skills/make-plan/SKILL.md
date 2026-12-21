@@ -211,8 +211,8 @@ validated before reading: resolve against the repository root, reject absolute p
 components, and symlink escapes, require `--rd` under the layout's requirements root,
 `--plan-dir` under the layout's plans root, and `--scope-baseline` under the validated repository
 scratch root `codeops/tmp/<runtime-id>/` (deliver converts the `$CODEOPS_TMPDIR` path to its
-repo-relative form); test traversal, absolute `$CODEOPS_TMPDIR` rejection, and symlink negative
-cases.
+repo-relative form). An absolute `$CODEOPS_TMPDIR` path is rejected; traversal, parent, symlink, and
+wrong-root paths are rejected as `invalid-input`.
 
 - `--rd <path>` — a validated repo-relative RD path. When combined with `--issues`, read it as
   source context without the RD-selection question: keep `Implements` as the member issue(s) and
@@ -244,8 +244,8 @@ creation ask is **not** skipped by deliver and follows normal question-tool rout
 existing plan/register with recorded answers; plan folder `issue-N` when new; fork-qualified
 `Implements` matching handled by the parser (`gh:N` or `gh:<issueRepository>#N`). Normal-mode chat
 question-round wording is preserved and the new pause routing is scoped to the deliver invocation
-context. Link the shared auto-design (`_shared/auto-design.md`) and layout
-(`_shared/layout-convention.md`) docs; do not duplicate gate rules.
+context. Authority and path rules are owned by [shared auto-design](../../_shared/auto-design.md)
+and [layout convention](../../_shared/layout-convention.md).
 
 **Post-plan roadmap ask and apply.** When a deliver run creates a plan and the roadmap is missing,
 emit the canonical shared pending decision

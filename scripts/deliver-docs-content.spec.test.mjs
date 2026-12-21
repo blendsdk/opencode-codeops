@@ -24,7 +24,7 @@ describe("ST-53 README entry points and headless setup", () => {
   it("should list the deliver skill and /deliver command", () => {
     const text = readme()
     assert.match(text, /\| `deliver` \|/)
-    assert.match(text, /\| `\/deliver <#N\|N> \[follow-up\]` \|/)
+    assert.ok(text.includes("/deliver <#N\\|N> [follow-up]"))
   })
 
   it("should document both entry points, deny rules, timeout, batching, outcomes, and parking", () => {
@@ -51,7 +51,7 @@ describe("ST-53 README entry points and headless setup", () => {
     assert.match(text, /_shared\/ci-watch\.md/)
     assert.match(text, /routine asks/i)
     assert.match(text, /skipped and listed/i)
-    assert.match(text, /asked inline/i)
+    assert.match(text, /asks them inline/i)
   })
 
   it("should include the recorded sandbox checklist with observable outputs and evidence", () => {
@@ -72,11 +72,11 @@ describe("ST-53 README entry points and headless setup", () => {
     ]) {
       assert.ok(text.toLowerCase().includes(label.toLowerCase()), label)
     }
-    assert.match(text, /prerequisites/i)
-    assert.match(text, /commands/i)
+    assert.match(text, /fixture/i)
+    assert.match(text, /command/i)
+    assert.match(text, /action/i)
     assert.match(text, /observable outputs/i)
     assert.match(text, /pass criteria/i)
-    assert.match(text, /05-findings\.md/)
     assert.match(text, /<!-- codeops:deliver-questions v1 body=/)
     assert.match(text, /<!-- codeops:deliver-status v1 -->/)
     assert.match(text, /feature-required/)

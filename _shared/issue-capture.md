@@ -269,8 +269,7 @@ close-check is green; a row without proof produces no close line.
 In a command-line deliver run, the preflight/exec-plan candidate batch pause is routed through the
 question tool; a non-interactive cancellation means no batch question is presented, nothing is filed
 or auto-created, and candidates stay pending in the plan/report ledger and are listed in the run
-report. In the TUI the normal user-approved batch remains available and is the explicit exception to
-AR-135 for issue #N's run. Deliver-authored automatic comments (questions/status) pass `--capture`
+report. In the TUI the normal user-approved batch remains available and is the explicit user-approved exception to the no-writes-to-other-issues rule for issue #N's run. Deliver-authored automatic comments (questions/status) pass `--capture`
 as the call-time `repo.enabled` gate. Owning rules for qualification, state, security, and summaries
 stay here.
 

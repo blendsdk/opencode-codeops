@@ -75,6 +75,7 @@ Every finding gets a numbered, structured entry.
 > **Codebase Grounded**: [N] source files examined, [M] references verified
 > **Independence**: mixed-model | mixed-effort | uniform-effort
 > Effort: <requested>→<applied> (<mapping>)
+> **Plan digest**: <64 hex>
 > **Last Updated**: [Date]
 
 ### Codebase Context Summary
@@ -309,9 +310,10 @@ audit-specific Deferred selection, the kind map, and the placement rules.
 
 Preflight writes the canonical plan report header fields used by deliver:
 
-- `> **Status**: ✅ PREFLIGHT PASSED — …` (or `✅ PREFLIGHT PASSED WITH NOTES — …`)
-- `❌ PREFLIGHT BLOCKED — …`
-- `REVIEW IN PROGRESS — …`
+- `> **Status**: ✅ PREFLIGHT PASSED — …`
+- `> **Status**: ✅ PREFLIGHT PASSED WITH NOTES — …`
+- `> **Status**: ❌ PREFLIGHT BLOCKED — …`
+- `> **Status**: REVIEW IN PROGRESS — …`
 - `> **Plan digest**: <64 hex>` computed by
   `python3 "${CODEOPS_PLUGIN_ROOT}/scripts/codeops_deliver.py" plan-digest --root . --plan-dir <plan>`
   over the design artifacts defined in the deliver helper contract.

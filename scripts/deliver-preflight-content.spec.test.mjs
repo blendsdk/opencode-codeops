@@ -24,9 +24,9 @@ describe("ST-50 preflight report digest and staleness contract", () => {
   it("should define canonical status headers and the plan digest field", () => {
     const text = format()
     assert.match(text, /`> \*\*Status\*\*: ✅ PREFLIGHT PASSED — …`/)
-    assert.match(text, /`✅ PREFLIGHT PASSED WITH NOTES — …`/)
-    assert.match(text, /`❌ PREFLIGHT BLOCKED — …`/)
-    assert.match(text, /`REVIEW IN PROGRESS — …`/)
+    assert.match(text, /`> \*\*Status\*\*: ✅ PREFLIGHT PASSED WITH NOTES — …`/)
+    assert.match(text, /`> \*\*Status\*\*: ❌ PREFLIGHT BLOCKED — …`/)
+    assert.match(text, /`> \*\*Status\*\*: REVIEW IN PROGRESS — …`/)
     assert.match(text, /`> \*\*Plan digest\*\*: <64 hex>`/)
     assert.match(text, /codeops_deliver\.py" plan-digest --root \. --plan-dir <plan>/)
     assert.match(text, /Preflight writes the digest when it saves the report/i)

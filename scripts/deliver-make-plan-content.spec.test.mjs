@@ -17,13 +17,6 @@ import { describe, it } from "node:test"
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const flat = (value) => value.replace(/\s+/g, " ").trim()
 const skill = () => flat(readFileSync(join(ROOT, "skills/make-plan/SKILL.md"), "utf8"))
-const section = (content, heading) => {
-  const start = content.indexOf(heading)
-  if (start === -1) return ""
-  const rest = content.slice(start)
-  const end = rest.indexOf("\n## ", 1)
-  return end === -1 ? rest : rest.slice(0, end)
-}
 
 describe("ST-49 make-plan deliver inputs", () => {
   it("should define validated --rd, --plan-dir, and --scope-baseline inputs", () => {
@@ -49,7 +42,8 @@ describe("ST-49 make-plan deliver inputs", () => {
     assert.match(text, /--plan-dir` under the layout's plans root/i)
     assert.match(text, /--scope-baseline` under the validated repository scratch root `codeops\/tmp\/<runtime-id>\/`/i)
     assert.match(text, /deliver converts the `\$CODEOPS_TMPDIR` path to its repo-relative form/i)
-    assert.match(text, /absolute `\$CODEOPS_TMPDIR` rejection/i)
+    assert.match(text, /traversal, parent, symlink, and wrong-root paths are rejected as `invalid-input`/i)
+    assert.match(text, /absolute `\$CODEOPS_TMPDIR` path is rejected/i)
   })
 
   it("should define the trusted scope baseline schema and live validation", () => {

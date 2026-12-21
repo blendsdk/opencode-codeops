@@ -21,3 +21,9 @@
 | RV-011 | 2 | MINOR | scripts/codeops_deliver.py, scripts/codeops_plan.py | fixed |
 | RV-001 | 3 | MINOR | plugin/deliver-command.impl.test.mjs | fixed |
 | RV-002 | 3 | MINOR | plugin/deliver-command.spec.test.mjs | fixed |
+| RV-001 | 4 | MAJOR | skills/preflight/report-format.md, scripts/deliver-preflight-content.spec.test.mjs | fixed |
+| RV-002 | 4 | MAJOR | skills/make-plan/SKILL.md, skills/preflight/SKILL.md, skills/exec-plan/execution-protocol.md, skills/exec-plan/SKILL.md, _shared/ci-watch.md | fixed |
+| RV-003 | 4 | MINOR | README.md, scripts/deliver-docs-content.spec.test.mjs | fixed |
+| RV-004 | 4 | MINOR | README.md, scripts/deliver-docs-content.spec.test.mjs | fixed |
+| RV-005 | 4 | MINOR | _shared/issue-capture.md, scripts/deliver-shared-contracts-content.spec.test.mjs | fixed |
+| RV-006 | 4 | MINOR | scripts/deliver-make-plan-content.spec.test.mjs, scripts/deliver-shared-contracts-content.spec.test.mjs | fixed |

@@ -35,7 +35,7 @@ Turn an idea or existing system into ambiguity-free requirements, grounded speci
 | Command | Purpose |
 |---|---|
 | `/enhance [--ask] <prompt>` | Improve a question or research prompt — asks what matters, shows the improved prompt, then runs it ([details](#improve-a-prompt-before-running-it-enhance)) |
-| `/deliver <#N|N> [follow-up]` | Deliver one tracker issue through CodeOps — plan, preflight, execute, verify ([details](#deliver-one-issue-from-the-command-line)) |
+| `/deliver <#N\|N> [follow-up]` | Deliver one tracker issue through CodeOps — plan, preflight, execute, verify ([details](#deliver-one-issue-from-the-command-line)) |
 
 ## Test-impact selection (opt-in)
 
@@ -331,42 +331,52 @@ listed on non-interactive runs while the TUI asks them inline. Issue candidates 
 
 ### Recorded sandbox checklist
 
-Record each outcome or N/A in the plan's `05-findings.md` with the evidence location. Prerequisites:
-a GitHub repository with `repo.enabled: true`, a test issue, and OpenCode 2.5.1; run the listed
-commands and capture the observable outputs.
+Use a GitHub repository with `repo.enabled: true` in `codeops/codeops.json`, a test issue, and
+OpenCode 2.5.1. Each flow lists the fixture, a setup command, the action, observable outputs, and
+pass criteria; record pass/fail in your private validation notes.
 
-1. **TUI `/deliver #N`** — asks decisions inline and completes (AC-1/2/10). Observable outputs:
-   completed outcome line, verified branch, report fields. Pass criteria: no parking comment and
-   `CODEOPS-DELIVER #N: done — delivery verified and pushed`.
-2. **Headless `opencode run --auto --archived "using CodeOps deliver issue #N"`** with a decision
-   question — posts one `<!-- codeops:deliver-questions v1 body=<16 hex> -->` comment, no status
-   comment, and last line `CODEOPS-DELIVER #N: parked — questions parked on the issue` (AC-6).
-   Pass criteria: exactly one questions comment and no `deliver-status` marker.
-3. **trusted reply rerun** — a trusted reply updates both register views and continues (AC-7).
-   Observable outputs: both register tables show the answer and comment URL. Pass criteria: the run
-   continues or parks remaining open questions only.
-4. **completed delivery** — prints `done — delivery verified and pushed`, one status comment with
-   `<!-- codeops:deliver-status v1 -->` and its fields, report fields, and `Refs: #N` commits
-   (AC-10/11). Pass criteria: status comment precedes report and outcome line is last.
-5. **intake rejection** — each intake rejection set stops with no branch/file/comment and a
-   security-marked body is not echoed (AC-3). Pass criteria: matching stopped reason, clean tree,
-   no comment.
-6. **trusted explicit-scope issue** — skips the scope question and linked-RD context creates no RD
-   (AC-5). Pass criteria: Phase 1.3 records the trusted baseline and no new RD exists.
-7. **security-question stop** — a public security-question stop posts nothing and a private one may
-   park (AC-8). Pass criteria: public run leaves register/comment unchanged; private run may post.
-8. **reserved preflight finding** — stops without finding text and an interactive rerun resolves it
-   (AC-9). Pass criteria: fixed reason only; rerun writes a new report.
-9. **follow-up `then open a PR to develop`** — opens one PR, no request opens none and reports
-   PR-ready, a failed follow-up stops with delivery pushed, and an issue-body deploy instruction
-   never runs (AC-12). Pass criteria: one adapter `pr create` result or PR-ready summary.
-10. **command-line candidate batch** — leaves candidates pending/listed with no filing while the TUI
-    batch remains allowed, routine asks are skipped/listed on non-interactive runs and asked inline
-    in TUI, and a failure before any question stops headless or asks in TUI (AC-17). Pass criteria:
-    report lists pending candidates and routine asks.
-11. **flat and nested layout** — layout creation/discovery/parking and the non-interactive
-    `feature-required` stop (AC-18). Pass criteria: flat and nested paths resolve; missing nested
-    feature stops with `feature-required` before branch/file changes.
+1. **TUI `/deliver #N`** — Fixture: open test issue #12. Command: run `/deliver #12` in the TUI.
+   Observable outputs: inline questions, completed branch, report with branch/commits/verification.
+   Pass criteria: no parking comment; last line `CODEOPS-DELIVER #12: done — delivery verified and pushed`.
+2. **headless `opencode run --auto --archived "using CodeOps deliver issue #N"`** — Fixture: open
+   issue #12 requiring one decision. Command:
+   `opencode run --auto --archived "using CodeOps deliver issue #12"`. Observable outputs: one
+   `<!-- codeops:deliver-questions v1 body=<16 hex> -->` comment, no status comment, last line
+   `CODEOPS-DELIVER #12: parked — questions parked on the issue`. Pass criteria: exactly one
+   questions comment and no `deliver-status` marker.
+3. **trusted reply rerun** — Fixture: parked issue #12. Command: add a trusted `Q1: A` reply, then
+   rerun the headless command. Observable outputs: both register tables show answer/comment URL.
+   Pass criteria: run continues or re-parks only open questions.
+4. **completed delivery** — Fixture: issue #12 with no open questions. Command: rerun the headless
+   command. Observable outputs: `done — delivery verified and pushed`, one status comment with
+   `<!-- codeops:deliver-status v1 -->` and fields, report fields, and `Refs: #12` commits. Pass
+   criteria: status comment precedes report; outcome line is last.
+5. **intake rejection** — Fixture: closed issue or security-marked issue (`<!-- codeops:security v1 -->`
+   first body line). Command: run the headless command. Observable outputs: one stopped outcome line,
+   no comment, unchanged tree. Pass criteria: matching stop reason and no echoed security body.
+6. **trusted explicit-scope issue** — Fixture: trusted-author issue #12 with explicit scope and
+   acceptance. Command: run the headless command with a linked RD present. Observable outputs: plan
+   registers the trusted baseline and creates no RD. Pass criteria: Phase 1.3 skips the scope
+   question.
+7. **security-question stop** — Fixture: public issue #12 and private issue #12 needing a security
+   question. Command: run the headless command on each. Observable outputs: public stop with no
+   register/comment change; private may park. Pass criteria: public posts nothing.
+8. **reserved preflight finding** — Fixture: plan with one reserved preflight finding. Command: run
+   the headless command, then rerun interactively via `/deliver #12`. Observable outputs: stopped
+   reason without finding text; rerun writes a new report. Pass criteria: fixed reason only.
+9. **follow-up `then open a PR to develop`** — Fixture: issue #12 ready to deliver. Command:
+   `opencode run --auto --archived "using CodeOps deliver issue #12 then open a PR to develop"`.
+   Observable outputs: one PR URL from the adapter; without follow-up, PR-ready summary. Pass
+   criteria: one PR or PR-ready summary; failed follow-up stops with delivery pushed.
+10. **command-line candidate batch** — Fixture: delivery with one pending issue candidate. Command:
+    run the headless command and observe the report; optionally run the TUI. Observable outputs:
+    non-interactive report lists pending candidates and skipped routine asks; TUI shows the batch
+    and inline routine asks. Pass criteria: no filing/auto-create on the command line.
+11. **flat and nested layout** — Fixture: flat repo and nested repo with
+    `codeops/.codeops.yml` (`codeopsLayout: nested`). Command: run the headless command; for nested
+    omit the feature when unresolvable. Observable outputs: flat plans under `plans/issue-N`, nested
+    plans under `codeops/features/<f>/plans/issue-N`, or stopped `feature-required`. Pass criteria:
+    paths match layout and missing nested feature makes no branch/file change.
 
 ## Live task progress in the sidebar
 
